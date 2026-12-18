@@ -1,0 +1,6 @@
+# Market Day shared UI and PWA
+Use base.html and design-system.css; retain page-specific layouts until their domain milestone. Green/neutral tokens, system fonts, 44px primary controls, visible focus, reduced motion and light/dark preference. Do not introduce placeholder actions into navigation. The assistant_panel component is presentation-only and intentionally not mounted in live navigation until an authorized assistant workflow exists. Future errand and fulfillment roles require explicit grants; no role or action inferred from assistant UI.
+
+PWA caches only the anonymous offline document. No queued mutations or private data in Cache Storage. HTTPS or localhost required. Existing icon CDN and legacy CSS remain; do not claim measured bandwidth improvements.
+
+Acceptance: run Django suite; inspect home and each role dashboard at 320, 390, 768 and 1440 CSS pixels, both themes; verify no horizontal document overflow, visible focus, keyboard navigation, cart and account links. In Chromium DevTools Application confirm manifest/icons, worker activation, offline navigation fallback and Cache Storage containing only /pwa/offline/. Verify reconnect restores live navigation. Test install on supported browser. Record evidence; do not claim WCAG compliance from endpoint tests.
