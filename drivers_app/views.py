@@ -3,19 +3,20 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from core_app.decorators import role_required
+from core_app.policies import driver_assignments
 from core_app.models import DeliveryAssignment, DriverProfile
 
 
 @login_required
-@role_required(['DRIVER', 'SUPER_USER', 'ADMIN_STAFF'])
+@role_required(['DRIVER'])
 def dashboard(request):
     DriverProfile.objects.get_or_create(user=request.user)
-    assignments = DeliveryAssignment.objects.filter(driver=request.user)
+    assignments = driver_assignments(request.user)
     return render(request, 'drivers_app/dashboard.html', {'assignments': assignments})
 
 
 @login_required
-@role_required(['DRIVER', 'SUPER_USER', 'ADMIN_STAFF'])
+@role_required(['DRIVER'])
 def profile_setup(request):
     profile, created = DriverProfile.objects.get_or_create(user=request.user)
     if request.method == 'POST':
@@ -29,9 +30,9 @@ def profile_setup(request):
 
 
 @login_required
-@role_required(['DRIVER', 'SUPER_USER', 'ADMIN_STAFF'])
+@role_required(['DRIVER'])
 def assignment_detail(request, assignment_id):
-    assignment = get_object_or_404(DeliveryAssignment, id=assignment_id, driver=request.user)
+    assignment = get_object_or_404(driver_assignments(request.user), id=assignment_id)
     if request.method == 'POST':
         action = request.POST.get('action')
         if action == 'accept':
