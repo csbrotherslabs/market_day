@@ -10,7 +10,7 @@ class DomainFoundationTests(TestCase):
     def actor(self, name, role):
         user = User.objects.create_user(username=name)
         Profile.objects.update_or_create(user=user, defaults={"role": role})
-        return user
+        return User.objects.get(pk=user.pk)
 
     def test_roles_and_ownership(self):
         seller = self.actor("seller", "SELLER")
@@ -49,4 +49,5 @@ class DomainFoundationTests(TestCase):
         self.assertEqual(list(qa_orders(qa)), [order])
         profile.active = False
         profile.save()
+        qa = User.objects.get(pk=qa.pk)
         self.assertFalse(qa_orders(qa).exists())
