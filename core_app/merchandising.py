@@ -36,11 +36,20 @@ def homepage_context(request):
     recent = products.order_by('-created_at', '-pk')
     stores = SellerStore.objects.filter(active=True, seller__active=True, seller__user__is_active=True,
         market__in=markets, products__in=products).distinct().select_related('market', 'seller').order_by('-created_at', '-pk')
+    categories = list(Category.objects.filter(active=True, product__in=products).distinct().order_by('name')[:12])
+    from .models import CatalogProduct
+    images = CatalogProduct.objects.filter(category__in=categories, active=True, image_approved=True).exclude(image='').order_by('category_id', 'pk')
+    by_category = {}
+    for item in images.iterator():
+        if item.category_id not in by_category:
+            by_category[item.category_id] = item.image
+    for category in categories:
+        category.catalog_image = by_category.get(category.pk)
     return {
         'selected_city': loc['city'], 'selected_region': loc['region'],
         'location_set': any(loc.values()), 'no_city_match': bool(any(loc.values()) and not markets.exists()),
         'markets': markets.order_by('name')[:8],
-        'categories': Category.objects.filter(active=True, product__in=products).distinct().order_by('name')[:12],
+        'categories': categories,
         'daily_products': daily_selection(products)[:8],
         'featured_products': recent.filter(featured=True)[:8],
         'discounted_products': recent.filter(discount_price__gte=0, discount_price__lt=F('price'))[:8],
