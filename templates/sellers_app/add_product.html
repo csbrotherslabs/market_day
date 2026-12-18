@@ -15,10 +15,10 @@
           {% endfor %}
         </select>
       </label>
-      <label><span>Catalog product</span><select name="catalog" required><option value="">Select product</option>{% for item in catalog_products %}<option value="{{ item.pk }}">{{ item.name }} · per {{ item.unit }}</option>{% endfor %}</select></label>
+      <label><span>Catalog product</span><input type="search" id="catalogSearch" placeholder="Search product names" aria-label="Search catalog"><select id="catalogSelect" name="catalog" required><option value="">Select product</option>{% for item in catalog_products %}<option value="{{ item.pk }}" data-unit="{{ item.unit }}" data-aliases="{{ item.aliases }}" {% if item.image_approved and item.image %}data-image="{{ item.image.url }}"{% endif %}>{{ item.name }} · per {{ item.unit }}</option>{% endfor %}</select></label>
       <label><span>Price</span><input type="number" step="0.01" min="0" name="price" required></label>
       <label><span>Available qty</span><input type="number" min="0" name="available_qty" value="0"></label>
-      <p>Product name, unit and approved image are managed by Market Day.</p>
+      <div class="full-span"><img id="catalogPreview" hidden width="96" height="96" alt="Representative catalog image"><p id="catalogUnit" aria-live="polite">Product name, unit and approved image are managed by Market Day.</p></div>
       <label class="full-span"><span>Description</span><textarea name="description" rows="4"></textarea></label>
       <div class="full-span"><button class="btn btn-primary" type="submit">Create product</button></div>
     </form>
@@ -27,4 +27,5 @@
     <div class="hero-actions" style="margin-top:16px;"><a class="btn btn-primary" href="{% url 'seller_store_setup' %}">Create store</a></div>
   {% endif %}
 </div>
+{% load static %}<script defer src="{% static 'js/catalog-picker.js' %}"></script>
 {% endblock %}
