@@ -1,6 +1,6 @@
 # Compatible release ranges; periodically refresh a reviewed, hash-locked deployment lockfile.
 Django>=5.2.9,<5.3
-Pillow>=11.3,<13
+Pillow>=13.0.0,<14
 geopy>=2.4,<3
 psycopg[binary]>=3.2,<4
 celery[redis]>=5.5,<6
