@@ -41,7 +41,10 @@ class Command(BaseCommand):
                     with path.open('rb') as source:
                         item.image.save(path.name, File(source), save=False)
                     item.image_approved = False
-                if options['approve_reviewed']:
+                if options['approve_reviewed'] and item.image.name:
+                    with item.image.open('rb') as stored:
+                        if stored.read() != path.read_bytes():
+                            raise CommandError(f'{item.code}: stored image differs from reviewed asset')
                     item.image_approved = True
                 item.save(update_fields=['image', 'image_approved'])
         self.stdout.write(self.style.SUCCESS(f'{len(assets)} catalog assets validated.'))
