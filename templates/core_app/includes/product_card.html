@@ -1,6 +1,6 @@
 <article class="md-product-card">
   <div class="md-product-media">
-    {% if product.image %}<img loading="lazy" decoding="async" src="{{ product.image.url }}" alt="{{ product.name }}">{% else %}<div class="md-product-placeholder"><i class="fa-solid fa-basket-shopping"></i></div>{% endif %}
+    {% if product.approved_image %}<img loading="lazy" decoding="async" src="{{ product.approved_image.url }}" alt="Representative image of {{ product.name }}">{% else %}<div class="md-product-placeholder"><i class="fa-solid fa-basket-shopping"></i></div>{% endif %}
     {% if is_sponsored_collection or product.promoted %}<span class="md-sponsored-badge">Sponsored</span>{% endif %}
   </div>
   <div class="md-product-content">
