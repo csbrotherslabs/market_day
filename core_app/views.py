@@ -68,7 +68,7 @@ def _apply_product_filters(request, products):
     sort = request.GET.get('sort', 'recommended')
     if query:
         products = products.filter(
-            Q(name__icontains=query) | Q(description__icontains=query) |
+            Q(name__icontains=query) | Q(catalog__name__icontains=query) | Q(catalog__aliases__icontains=query) | Q(description__icontains=query) |
             Q(store__name__icontains=query) | Q(store__market__name__icontains=query)
         )
     if market_id.isdigit():
@@ -102,7 +102,7 @@ def public_storefront(request, store_id):
     )
     base_products = Product.objects.filter(
         store=store, active=True, available_qty__gt=0
-    ).select_related('seller', 'seller__user', 'store', 'store__market', 'category')
+    ).select_related('seller', 'seller__user', 'store', 'store__market', 'category', 'catalog')
     categories = (
         base_products.filter(category__isnull=False)
         .values('category_id', 'category__name')
@@ -150,7 +150,7 @@ def product_collection(request, collection):
     collection_product_count = collection_products_base.count()
     collection_market_count = collection_products_base.values('store__market_id').distinct().count()
     collection_store_count = collection_products_base.values('store_id').distinct().count()
-    collection_hero_product = collection_products_base.filter(image__isnull=False).order_by('-featured', '-created_at').first()
+    collection_hero_product = collection_products_base.filter(catalog__image_approved=True).exclude(catalog__image='').order_by('-featured', '-created_at').first()
     products, query, sort = _apply_product_filters(request, collection_products_base)
     if collection == 'daily' and sort == 'recommended':
         products = daily_selection(products)
@@ -177,7 +177,7 @@ def category_products(request, category_id):
     category_product_count = category_products_base.count()
     category_market_count = category_products_base.values('store__market_id').distinct().count()
     category_store_count = category_products_base.values('store_id').distinct().count()
-    category_hero_product = category_products_base.filter(image__isnull=False).order_by('-featured', '-created_at').first()
+    category_hero_product = category_products_base.filter(catalog__image_approved=True).exclude(catalog__image='').order_by('-featured', '-created_at').first()
     products, query, sort = _apply_product_filters(request, category_products_base)
     return render(request, 'core_app/product_listing.html', {
         'page_title': category.name,
