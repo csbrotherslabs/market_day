@@ -16,3 +16,15 @@ body{background:var(--bg);font-family:system-ui,-apple-system,BlinkMacSystemFont
 .md-assistant-panel{display:grid;gap:12px;padding:16px;border:1px solid var(--border);border-radius:var(--md-radius);background:var(--panel)}
 @media(max-width:700px){.main{padding:12px}.topbar{gap:8px;padding:10px;flex-wrap:wrap}.topbar-left,.topbar-right{gap:8px;flex-wrap:wrap}.search-wrap{min-width:0;max-width:100%}.card{padding:16px}.md-product-description{font-size:12px!important;height:auto!important;max-height:none!important;min-height:36px!important}.md-cart-button{font-size:12px!important}input,select,textarea{font-size:16px}.profile-copy{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* Compact navigation and shared form rhythm. */
+.md-home-link{font-size:16px;font-weight:750;white-space:nowrap}
+.topbar-left{flex:1}
+.topbar-right{flex-shrink:0}
+.profile-trigger{min-height:44px}
+.account-panel a{min-height:44px}
+.location-card input{min-height:44px;padding:10px 12px;border:1px solid var(--border);border-radius:10px}
+.md-assistant-panel h2{margin:0;font-size:18px}
+.md-assistant-panel p{margin:0;color:var(--muted)}
+@media(max-width:900px){.app-shell,.app-shell.collapsed{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.topbar{flex-wrap:nowrap}.topbar-left,.topbar-right{flex-wrap:nowrap;gap:6px}.md-home-link{font-size:14px}.topbar .profile-trigger{padding:0;border:0;background:none}.topbar .avatar{width:44px;height:44px}.main{padding:8px}.topbar{padding:8px}.topbar-right .navbar-cart{padding:0}.md-product-name{font-size:15px!important}.md-product-description{overflow-wrap:anywhere}}
