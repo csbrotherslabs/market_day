@@ -1,4 +1,5 @@
-from django.db.models import F, Q
+from django.db.models import F, Q, Window
+from django.db.models.functions import RowNumber
 from django.db.models.functions import Mod
 from django.utils import timezone
 from .models import Category, Market, Product, SellerStore
@@ -29,6 +30,17 @@ def daily_selection(products):
     day = timezone.localdate().toordinal()
     return products.annotate(daily_rank=Mod(F('pk') * 7919 + day * 104729, 100003)).order_by('daily_rank', 'pk')
 
+def diverse_offers(products, limit=8):
+    # Partition by catalog identity; unmapped legacy offers remain independent.
+    from django.db.models import Case, When, Value, IntegerField
+    ordering = products.query.order_by or ('pk',)
+    return products.annotate(
+        identity_kind=Case(When(catalog_id__isnull=True, then=Value(0)), default=Value(1), output_field=IntegerField()),
+        identity_id=Case(When(catalog_id__isnull=True, then=F('pk')), default=F('catalog_id')),
+    ).annotate(identity_rank=Window(expression=RowNumber(),
+        partition_by=[F('identity_kind'), F('identity_id')], order_by=list(ordering)
+    )).filter(identity_rank=1)[:limit]
+
 def homepage_context(request):
     loc = location(request)
     markets = scoped_markets(request)
@@ -50,14 +62,9 @@ def homepage_context(request):
         'location_set': any(loc.values()), 'no_city_match': bool(any(loc.values()) and not markets.exists()),
         'markets': markets.order_by('name')[:8],
         'categories': categories,
-        'daily_products': daily_selection(products)[:8],
-        'featured_products': recent.filter(featured=True)[:8],
-        'discounted_products': recent.filter(discount_price__gte=0, discount_price__lt=F('price'))[:8],
-        'fresh_products': recent[:8],
-        'popular_products': products.order_by('-available_qty', '-pk')[:8],
-        'promoted_products': recent.filter(promoted=True)[:8],
+        'daily_products': diverse_offers(daily_selection(products)),
+        'featured_products': diverse_offers(recent.filter(featured=True)),
+        'discounted_products': diverse_offers(recent.filter(discount_price__gte=0, discount_price__lt=F('price'))),
+        'promoted_products': diverse_offers(recent.filter(promoted=True)),
         'featured_stores': stores[:6],
-        'wholesale_products': recent.filter(is_wholesale=True)[:8],
-        'made_in_ghana_products': recent.filter(made_in_ghana=True)[:8],
-        'new_products': recent[:8],
     }
