@@ -67,4 +67,7 @@ def homepage_context(request):
         'discounted_products': diverse_offers(recent.filter(discount_price__gte=0, discount_price__lt=F('price'))),
         'promoted_products': diverse_offers(recent.filter(promoted=True)),
         'featured_stores': stores[:6],
+        'market_finds': diverse_offers(recent),
+        'bulk_finds': diverse_offers(recent.filter(is_wholesale=True), 5),
+        'ghana_finds': diverse_offers(recent.filter(made_in_ghana=True), 5),
     }
