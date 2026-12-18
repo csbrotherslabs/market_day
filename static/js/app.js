@@ -15,9 +15,7 @@ const writePreference = (key, value) => { try { localStorage.setItem(key, value)
 const savedTheme = readPreference('marketflow-theme');
 const savedSidebar = readPreference('marketflow-sidebar');
 
-if (savedTheme === 'light' || (!savedTheme && !window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-  body.classList.add('light');
-}
+body.classList.toggle('light', savedTheme === 'light' || (!savedTheme && (body.classList.contains('public-market') || !window.matchMedia('(prefers-color-scheme: dark)').matches)));
 
 if (savedSidebar === 'collapsed' && window.innerWidth > 900 && appShell) {
   appShell.classList.add('collapsed');
