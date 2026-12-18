@@ -1,0 +1,18 @@
+/* Shared Market Day tokens; legacy page layouts remain intact. */
+:root{--bg:#101d18;--bg-2:#14251c;--panel:#192d23;--panel-strong:#20382b;--text:#f1f7f2;--muted:#b2c8b8;--primary:#91dcb0;--secondary:#b5d8a1;--accent:#e8bd65;--border:#40584a;--primary-soft:#294737;--secondary-soft:#294737;--shadow:0 8px 24px #0003;--md-focus:#f1c76b;--md-radius:16px;--md-space:16px;--btn-green:#087a43;--btn-green-dark:#08643d}
+body.light{--bg:#f5f7f4;--bg-2:#edf2ed;--panel:#fff;--panel-strong:#fff;--text:#172d24;--muted:#4c6355;--primary:#08643d;--secondary:#315e43;--accent:#805400;--border:#d1ded4;--primary-soft:#e2f1e6;--secondary-soft:#edf4ed;--shadow:0 6px 22px #173b2410;--md-focus:#08643d;--btn-green:#087a43;--btn-green-dark:#08643d}
+body{background:var(--bg);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.5}
+.main,.topbar-left,.topbar-right{min-width:0}
+.card,.topbar,.sidebar{backdrop-filter:none;background:var(--panel);box-shadow:var(--shadow)}
+.card,.topbar{border-radius:var(--md-radius)}
+.brand-badge{background:#08643d;color:#fff;box-shadow:none}
+:where(a,button,input,select,textarea,[tabindex]):focus-visible{outline:3px solid var(--md-focus)!important;outline-offset:3px}
+.md-skip-link{position:fixed;top:8px;left:8px;transform:translateY(-160%);z-index:99999;background:var(--panel-strong);color:var(--text);padding:12px 18px;border-radius:8px}
+.md-skip-link:focus{transform:none}
+.icon-btn,.navbar-cart,.md-cart-button,.btn{min-height:44px!important}
+.icon-btn,.navbar-cart{min-width:44px!important}
+.md-status{padding:10px 14px;border:1px solid var(--border);border-radius:12px;background:var(--panel);color:var(--text)}
+.md-status[hidden]{display:none}
+.md-assistant-panel{display:grid;gap:12px;padding:16px;border:1px solid var(--border);border-radius:var(--md-radius);background:var(--panel)}
+@media(max-width:700px){.main{padding:12px}.topbar{gap:8px;padding:10px;flex-wrap:wrap}.topbar-left,.topbar-right{gap:8px;flex-wrap:wrap}.search-wrap{min-width:0;max-width:100%}.card{padding:16px}.md-product-description{font-size:12px!important;height:auto!important;max-height:none!important;min-height:36px!important}.md-cart-button{font-size:12px!important}input,select,textarea{font-size:16px}.profile-copy{display:none}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
