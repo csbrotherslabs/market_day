@@ -1,0 +1,20 @@
+{% load static %}
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}Market Day{% endblock %}</title>
+<link rel="manifest" href="{% url 'pwa_manifest' %}"><meta name="theme-color" content="#08643d">
+<link rel="apple-touch-icon" href="{% url 'pwa_icon' 192 %}">
+<link rel="stylesheet" href="{% static 'css/styles.css' %}"><link rel="stylesheet" href="{% static 'css/design-system.css' %}"><link rel="stylesheet" href="{% static 'css/public-market.css' %}">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+</head><body class="public-market light">
+<a class="md-skip-link" href="#mainContent">Skip to content</a>
+<header class="public-header"><div class="public-header-inner">
+<a class="public-brand" href="{% url 'home' %}"><span class="brand-badge">M</span><strong>Market Day</strong></a>
+<nav aria-label="Shopping"><a href="{% url 'home' %}#markets">Markets</a>{% if user.is_authenticated %}<a href="{% url 'buyer_cart' %}">Cart</a><a href="{% url 'profile' %}">Account</a>{% else %}<a href="{% url 'login' %}">Sign in</a>{% endif %}</nav>
+<button type="button" class="icon-btn" id="themeToggle" aria-label="Toggle theme" aria-pressed="true">◐</button>
+</div></header>
+<main id="mainContent" class="public-main" tabindex="-1">
+{% if messages %}<div role="status" class="message-stack">{% for message in messages %}<div class="flash {{ message.tags }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+{% block content %}{% endblock %}
+</main><footer class="public-footer"><strong>Market Day</strong><span>Ghana's local marketplace</span></footer>
+<script defer src="{% static 'js/app.js' %}"></script><script defer src="{% static 'js/pwa.js' %}"></script>
+</body></html>
