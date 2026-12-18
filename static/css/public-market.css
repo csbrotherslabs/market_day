@@ -124,3 +124,15 @@ body.public-market{overflow-x:clip}
 .public-market .md-market-link{display:block;min-height:2.6em}
 @media(min-width:1200px){.public-market .market-product-rail,.public-market .listing-grid{grid-template-columns:repeat(5,minmax(0,1fr))!important}}
 @media(max-width:600px){.public-market .md-seller-panel{min-height:104px}.public-market .md-price-saving{font-size:10px}}
+
+/* Compact title and seller identity; preserve the reserved discount track. */
+.public-market .md-product-name{min-height:0!important;height:auto!important;margin:0!important;line-height:1.3;white-space:nowrap!important;display:block;text-overflow:ellipsis}
+.public-market .md-product-content{gap:5px!important}
+.public-market .md-store-identity{min-height:0!important;line-height:1.3;margin:0!important}
+.public-market .md-store-identity a{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.public-market .md-seller-rating{margin:2px 0!important;line-height:1.3}
+.public-market .md-market-link{min-height:0!important;margin:0!important}
+.public-market .md-seller-panel{min-height:76px}
+.public-market .md-verified{color:#16865a;font-size:13px;line-height:1.3}
+.public-market .md-unverified{color:var(--muted);font-size:10px;line-height:1.3}
+@media(max-width:600px){.public-market .md-seller-panel{min-height:76px}}
