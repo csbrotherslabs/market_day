@@ -27,3 +27,9 @@ For each command: environment/Python version, Git SHA, command, exit code, redac
 
 ## Dependency policy
 `requirements.txt` contains bounded compatible constraints, **not a reproducible hash lock**. Before production use generate and review a pinned lock/constraints artifact with hashes, scan transitive dependencies, and verify platform-specific wheels in CI. Do not upgrade Django to 6 until compatibility validation. Do not silently change production dependencies.
+
+## Security and compatibility follow-ups
+- Review production settings with `python manage.py check --deploy` after setting `DJANGO_ENV=production`, HTTPS host/origins and a production email transport. Production trust proxy only when the trusted load balancer strips client-controlled forwarding headers.
+- The project currently uses Django's built-in user and session login. Role authorization weaknesses, persistent audit records and explicit record scope are MD1 Batch B/MD2 work, **not evidence of hardened access yet**.
+- Verify seeded demo operations only against a disposable local database. Sample/real customer data must not enter the repository, CI artifacts or screenshots.
+- If using Python 3.12 on Windows, use a supported virtual environment and WSL2 for worker processes; do not run Celery background services from an unsupervised production shell.
