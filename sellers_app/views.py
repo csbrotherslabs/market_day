@@ -4,6 +4,10 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 from django.db.models import Q
 from core_app.decorators import role_required
+from core_app.policies import seller_products, seller_stores
+from core_app.services import validate_price, set_seller_price, record_audit
+from django.core.exceptions import ValidationError
+from django.db import transaction
 from core_app.models import Category, Market, Order, Product, SellerProfile, SellerStore
 
 
@@ -102,7 +106,7 @@ def _merged_store_values(store, posted=None):
 
 
 @login_required
-@role_required(['SELLER', 'SUPER_USER', 'ADMIN_STAFF'])
+@role_required(['SELLER'])
 def dashboard(request):
     seller_profile = _get_seller_profile(request.user)
     stores = SellerStore.objects.filter(seller=seller_profile).select_related('market').order_by('name')
@@ -118,12 +122,12 @@ def dashboard(request):
 
 
 @login_required
-@role_required(['SELLER', 'SUPER_USER', 'ADMIN_STAFF'])
+@role_required(['SELLER'])
 def store_setup(request, store_id=None):
     seller_profile = _get_seller_profile(request.user)
     store = None
     if store_id is not None:
-        store = get_object_or_404(SellerStore, id=store_id, seller=seller_profile)
+        store = get_object_or_404(seller_stores(request.user), id=store_id)
 
     markets = Market.objects.filter(active=True).order_by('name')
     selected_template = (
@@ -232,10 +236,10 @@ def store_setup(request, store_id=None):
 
 
 @login_required
-@role_required(['SELLER', 'SUPER_USER', 'ADMIN_STAFF'])
+@role_required(['SELLER'])
 def change_store_design(request, store_id):
     seller_profile = _get_seller_profile(request.user)
-    store = get_object_or_404(SellerStore, id=store_id, seller=seller_profile)
+    store = get_object_or_404(seller_stores(request.user), id=store_id)
     current_key = store.template_key or 'fresh_simple'
 
     selected_key = (
@@ -310,7 +314,7 @@ def change_store_design(request, store_id):
 
 
 @login_required
-@role_required(['SELLER', 'SUPER_USER', 'ADMIN_STAFF'])
+@role_required(['SELLER'])
 def product_list(request):
     seller_profile = _get_seller_profile(request.user)
     base_products = Product.objects.filter(seller=seller_profile).select_related('store', 'store__market', 'category')
@@ -365,7 +369,8 @@ def product_list(request):
 
 
 @login_required
-@role_required(['SELLER', 'SUPER_USER', 'ADMIN_STAFF'])
+@role_required(['SELLER'])
+@transaction.atomic
 def add_product(request):
     seller_profile = _get_seller_profile(request.user)
     categories = Category.objects.filter(active=True)
@@ -389,11 +394,11 @@ def add_product(request):
             messages.error(request, 'Name and price are required.')
         else:
             try:
-                parsed_price = Decimal(price)
+                parsed_price = validate_price(price)
                 parsed_qty = int(available_qty or 0)
                 if parsed_price < 0 or parsed_qty < 0:
                     raise ValueError
-            except (InvalidOperation, ValueError):
+            except (InvalidOperation, ValueError, ValidationError):
                 messages.error(request, 'Enter a valid non-negative price and quantity.')
             else:
                 product = Product(
@@ -410,6 +415,7 @@ def add_product(request):
                 if request.FILES.get('image'):
                     product.image = request.FILES['image']
                 product.save()
+                record_audit(request.user, 'product.created', product)
                 messages.success(request, f'Product added to {store.name}.')
                 return redirect('seller_products')
 
@@ -417,10 +423,11 @@ def add_product(request):
 
 
 @login_required
-@role_required(['SELLER', 'SUPER_USER', 'ADMIN_STAFF'])
+@role_required(['SELLER'])
+@transaction.atomic
 def edit_product(request, product_id):
     seller_profile = _get_seller_profile(request.user)
-    product = get_object_or_404(Product, id=product_id, seller=seller_profile)
+    product = get_object_or_404(seller_products(request.user).select_for_update(), id=product_id)
     categories = Category.objects.filter(active=True)
     stores = SellerStore.objects.filter(seller=seller_profile, active=True).select_related('market').order_by('name')
 
@@ -431,16 +438,20 @@ def edit_product(request, product_id):
             messages.error(request, 'Select one of your stores.')
         else:
             try:
-                parsed_price = Decimal(request.POST.get('price', product.price))
+                parsed_price = validate_price(request.POST.get('price', product.price))
+                if product.discount_price is not None and product.discount_price >= parsed_price:
+                    raise ValueError
                 parsed_qty = int(request.POST.get('available_qty', product.available_qty) or 0)
                 if parsed_price < 0 or parsed_qty < 0:
                     raise ValueError
-            except (InvalidOperation, ValueError):
+            except (InvalidOperation, ValueError, ValidationError):
                 messages.error(request, 'Enter a valid non-negative price and quantity.')
             else:
                 product.store = store
                 product.name = request.POST.get('name', product.name).strip()
-                product.price = parsed_price
+                product = set_seller_price(request.user, product.pk, parsed_price)
+                product.store = store
+                product.name = request.POST.get('name', product.name).strip()
                 product.unit = request.POST.get('unit', product.unit).strip()
                 product.available_qty = parsed_qty
                 product.description = request.POST.get('description', product.description).strip()
@@ -460,7 +471,7 @@ def edit_product(request, product_id):
 
 
 @login_required
-@role_required(['SELLER', 'SUPER_USER', 'ADMIN_STAFF'])
+@role_required(['SELLER'])
 def order_list(request):
     seller_profile = _get_seller_profile(request.user)
     orders = Order.objects.filter(items__seller=seller_profile).distinct()
@@ -468,7 +479,7 @@ def order_list(request):
 
 
 @login_required
-@role_required(['SELLER', 'SUPER_USER', 'ADMIN_STAFF'])
+@role_required(['SELLER'])
 def order_detail(request, order_id):
     seller_profile = _get_seller_profile(request.user)
     order = get_object_or_404(Order.objects.filter(items__seller=seller_profile).distinct(), id=order_id)
