@@ -51,3 +51,17 @@ class DomainFoundationTests(TestCase):
         profile.save()
         qa = User.objects.get(pk=qa.pk)
         self.assertFalse(qa_orders(qa).exists())
+
+    def test_reference_api(self):
+        from django.urls import reverse
+        response = self.client.get(reverse("api_country_reference"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["meta"]["version"], "v1")
+        self.assertIn("GH", [row["code"] for row in response.json()["data"]])
+        self.assertEqual(self.client.post(reverse("api_country_reference")).status_code, 405)
+
+    def test_seller_workspace_rejects_admin(self):
+        from django.urls import reverse
+        admin = self.actor("operations", "ADMIN_STAFF")
+        self.client.force_login(admin)
+        self.assertRedirects(self.client.get(reverse("seller_products")), reverse("home"), fetch_redirect_response=False)
