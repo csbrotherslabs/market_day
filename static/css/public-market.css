@@ -151,3 +151,15 @@ body.public-market{overflow-x:clip}
 @media(max-width:900px){.public-market .market-product-rail.md-animated-rail{grid-auto-columns:calc((100% - 28px)/3)!important}}
 @media(max-width:600px){.public-market .public-header-inner{gap:8px}.public-market .public-header-inner .public-search{order:5;flex:1 0 100%;max-width:none}.public-market .public-header-inner .public-location{max-width:100%;flex:1}.public-market .public-header-inner nav{margin-left:0}.public-market .market-product-rail.md-animated-rail{grid-auto-columns:calc((100% - 10px)/2)!important}}
 @media(prefers-reduced-motion:reduce){.public-market .md-animated-rail{scroll-behavior:auto}}
+
+/* Compact rail header controls and theme-aware scrollbar. */
+.public-market .md-rail-header-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-shrink:0}
+.public-market .md-rail-header-actions .md-rail-controls{margin:0;gap:4px;align-items:center}
+.public-market .md-rail-controls button{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;font-weight:600}
+.public-market .md-rail-controls button:hover{background:var(--primary-soft);color:var(--primary)}
+.public-market .md-animated-rail{scrollbar-width:thin;scrollbar-color:#438866 rgba(127,140,132,.15)}
+.public-market .md-animated-rail::-webkit-scrollbar{height:8px}
+.public-market .md-animated-rail::-webkit-scrollbar-track{background:rgba(127,140,132,.15);border-radius:999px}
+.public-market .md-animated-rail::-webkit-scrollbar-thumb{background:#438866;border-radius:999px;border:2px solid transparent;background-clip:padding-box}
+.public-market .md-animated-rail::-webkit-scrollbar-thumb:hover{background:#16865a}
+@media(max-width:600px){.public-market .market-section-head:has(.md-rail-controls){flex-wrap:wrap}.public-market .market-section-head:has(.md-rail-controls) .md-rail-header-actions{width:100%;gap:8px}.public-market .md-rail-header-actions .market-see-all{margin-left:auto}}
