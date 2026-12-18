@@ -27,3 +27,21 @@ body.public-market{min-height:100vh;display:flex;flex-direction:column}
 .public-location{width:min(100% - 40px,1280px);margin:8px auto 0;display:flex;align-items:center;gap:12px;font-size:13px;color:var(--muted)}.public-location .btn{min-height:44px}.public-header nav{flex-wrap:wrap}.public-market .market-hero-art{background-color:#164d33}@media(max-width:600px){.public-location{width:calc(100% - 24px)}.public-header nav{margin-left:auto}.public-header-inner{justify-content:space-between}}
 
 .public-search{display:flex;gap:8px;width:min(100% - 40px,1280px);margin:0 auto 12px}.public-search input{flex:1;min-width:0;min-height:44px;border:1px solid var(--border);border-radius:10px;padding:10px 14px;background:var(--bg);color:var(--text)}.md-discovery{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 22px;background:var(--panel);border:1px solid var(--border);border-radius:16px}.md-discovery h1{font-size:clamp(22px,3vw,32px);margin:0}.md-discovery p{margin:4px 0;color:var(--muted);font-size:14px}.public-bottom-nav{display:none}.public-market .md-product-card{min-width:0}.public-market .md-product-description{display:none}.public-market .md-product-tags{display:none}@media(max-width:700px){.public-search{width:calc(100% - 24px)}.md-discovery{padding:12px;align-items:flex-start;flex-direction:column;gap:8px}.md-discovery h1{font-size:22px}.public-market .marketplace{gap:12px}.public-bottom-nav{position:sticky;bottom:0;z-index:20;display:flex;justify-content:space-around;background:var(--panel);border-top:1px solid var(--border);padding:4px 0 env(safe-area-inset-bottom)}.public-bottom-nav a{min-height:44px;display:flex;align-items:center;font-size:13px;font-weight:650}.public-market .md-product-content{padding:8px}.public-market .md-seller-row{min-width:0}.public-market .md-price-row{flex-wrap:wrap}.public-market .market-trust{display:none}}
+
+/* Catalog-first merchandising: scoped to public shopping surfaces. */
+body.public-market:not(.light){--bg:#171b19;--panel:#222824;--panel-strong:#292f2b;--border:#3b453e;--text:#f2f5f2;--muted:#b8c4bb}
+.public-market .public-main,.public-market .public-header-inner{width:min(100% - 32px,1600px)}
+.public-market .market-section{padding:16px!important;border-radius:14px!important;box-shadow:none!important}
+.public-market .market-section-head h2{font-size:21px}
+.public-market .market-product-rail{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(165px,1fr))!important;gap:12px!important}
+.public-market .md-product-card{display:flex!important;flex-direction:column;border:1px solid var(--border)!important;border-radius:12px!important;overflow:hidden;background:var(--panel)!important;box-shadow:none!important}
+.public-market .md-product-media{height:auto!important;aspect-ratio:1;max-height:220px;background:#fff!important}
+.public-market .md-product-media img{width:100%;height:100%;object-fit:contain!important}
+.public-market .md-product-content{display:flex;flex-direction:column;flex:1;padding:10px!important;gap:6px}
+.public-market .md-product-name{margin:0!important;font-size:15px!important;line-height:1.3}
+.public-market .md-seller-copy{font-size:12px;color:var(--muted);min-width:0;overflow-wrap:anywhere}
+.public-market .md-market{display:block}
+.public-market .md-price-group strong{font-size:19px!important;color:var(--text)!important}
+.public-market .md-cart-form,.public-market .md-cart-button{margin-top:auto}
+.public-market .md-cart-button{width:100%;border-radius:8px!important}
+@media(max-width:700px){.public-market .public-main,.public-market .public-header-inner{width:calc(100% - 24px)}.public-market .market-product-rail{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:minmax(148px,46%);overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:8px}.public-market .market-product-rail>.md-product-card{scroll-snap-align:start}.public-market .market-section{padding:10px!important}.public-market .market-section-head h2{font-size:18px}.public-market .md-product-media{max-height:170px}}
