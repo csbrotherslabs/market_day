@@ -47,3 +47,42 @@ body.public-market:not(.light){--bg:#171b19;--panel:#222824;--panel-strong:#292f
 @media(max-width:700px){.public-market .public-main,.public-market .public-header-inner{width:calc(100% - 24px)}.public-market .market-product-rail{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:minmax(148px,46%);overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:8px}.public-market .market-product-rail>.md-product-card{scroll-snap-align:start}.public-market .market-section{padding:10px!important}.public-market .market-section-head h2{font-size:18px}.public-market .md-product-media{max-height:170px}}
 
 .public-market .category-chip{flex:0 0 112px;padding:8px;border-radius:12px}.public-market .category-icon{width:80px;height:80px;background:#fff;overflow:hidden}.public-market .category-icon img{width:100%;height:100%;object-fit:contain}.public-market .store-tile,.public-market .market-card{border-radius:12px}.public-market .store-tile-image{height:120px}.public-market .market-card-visual{height:80px}.public-market .store-tile-image i{font-size:32px}
+
+/* C15: explicit viewport grid, overriding legacy shared card widths. */
+body.public-market{overflow-x:clip}
+.public-market .public-main{width:min(calc(100% - 32px),1440px);max-width:100%;box-sizing:border-box}
+.public-market .marketplace{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;max-width:100%;min-width:0}
+.public-market .market-section{min-width:0;padding:0!important;border:0!important;background:transparent!important}
+.public-market .market-section-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 12px}
+.public-market .market-section-head h2{margin:0;font-size:22px;line-height:1.25}
+.public-market .market-section-head p{margin:4px 0;color:var(--muted);font-size:13px}
+.public-market .market-see-all{display:flex;align-items:center;gap:6px;min-height:44px;color:var(--primary);font-weight:650;white-space:nowrap}
+.public-market .market-product-rail,.public-market .listing-grid{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;grid-auto-flow:row!important;grid-auto-columns:auto!important;overflow:visible!important;gap:14px!important;padding:0!important;min-width:0}
+.public-market .md-product-card{width:100%!important;min-width:0!important;max-width:none!important;box-sizing:border-box;margin:0!important}
+.public-market .md-product-media{width:100%;min-height:0!important;max-height:none!important;aspect-ratio:1}
+.public-market .md-product-content{min-width:0;gap:7px;padding:12px!important}
+.public-market .md-product-name{white-space:normal!important;overflow-wrap:anywhere;min-height:0!important;height:auto!important}
+.public-market .md-price-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px;margin:0!important}
+.public-market .md-price-group{display:flex;flex-wrap:wrap;gap:4px;align-items:baseline}
+.public-market .md-unit{font-size:12px;color:var(--muted)}
+.public-market .md-cart-button{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0!important;white-space:normal!important;font-size:13px!important}
+.public-market .md-discovery{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,30%);gap:16px;background:var(--primary-soft);padding:24px;border:0;align-items:center}
+.public-market .md-discovery img{width:100%;height:auto;max-height:180px;object-fit:contain;border-radius:12px;background:white}
+.public-market .md-discovery .btn{display:inline-flex;margin-top:12px}
+.public-market .md-kicker{font-size:11px;font-weight:750;letter-spacing:.08em;color:var(--primary)}
+.public-market .category-row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
+.public-market .category-chip{display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0;padding:8px;border:1px solid var(--border);background:var(--panel);border-radius:12px}
+.public-market .category-icon{margin:0 auto 6px;display:grid;place-items:center;max-width:100%}
+.public-market .market-card-grid,.public-market .store-grid-market{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.public-market .market-card,.public-market .store-tile{min-width:0;border:1px solid var(--border);background:var(--panel);overflow:hidden}
+.public-market .market-card-visual,.public-market .store-tile-image{display:grid;place-items:center;background:var(--primary-soft);color:var(--primary);font-size:28px}
+.public-market .store-tile-image img{width:100%;height:100%;object-fit:cover}
+.public-market .market-card-body,.public-market .store-tile-body{padding:12px}
+.public-market .market-card-body h3,.public-market .store-tile-body h3{font-size:15px;margin:0}
+.public-market .market-card-body p,.public-market .store-tile-body p{font-size:12px;color:var(--muted);margin:4px 0}
+.public-market .md-more{display:flex;flex-wrap:wrap;gap:12px}
+.public-market .md-more a{padding:12px;border:1px solid var(--border);border-radius:10px}
+@media(max-width:1439px){.public-market .market-product-rail,.public-market .listing-grid{grid-template-columns:repeat(5,minmax(0,1fr))!important}}
+@media(max-width:1199px){.public-market .market-product-rail,.public-market .listing-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
+@media(max-width:900px){.public-market .market-product-rail,.public-market .listing-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}.public-market .category-row{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:600px){.public-market .public-main{width:calc(100% - 24px)}.public-market .marketplace{gap:20px}.public-market .market-product-rail,.public-market .listing-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}.public-market .md-product-content{padding:9px!important}.public-market .md-discovery{padding:14px;grid-template-columns:minmax(0,1fr) minmax(0,28%)}.public-market .md-discovery h1{font-size:22px}.public-market .md-discovery p{font-size:12px}.public-market .category-icon{width:56px;height:56px}.public-market .category-chip strong{font-size:11px;overflow-wrap:anywhere}.public-market .market-card-grid,.public-market .store-grid-market{grid-template-columns:repeat(2,minmax(0,1fr))}.public-market .public-bottom-nav{position:sticky;bottom:0;order:10}.public-market .public-bottom-nav a{flex:1;flex-direction:column;justify-content:center;gap:3px;font-size:11px}.public-market .public-bottom-nav i{font-size:18px}.public-market .public-header nav{gap:8px}.public-market .market-section-head h2{font-size:19px}.public-market .collection-hero,.public-market .category-hero{min-height:0}.public-market .collection-hero-media,.public-market .category-hero-media{display:none}}
