@@ -3,6 +3,8 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.shortcuts import get_object_or_404, redirect, render
 from core_app.decorators import role_required
+from core_app.services import record_audit
+from django.db import transaction
 from core_app.models import AdminActionLog, DeliveryAssignment, Dispute, DriverProfile, Order
 
 
@@ -30,9 +32,10 @@ def order_list(request):
 
 @login_required
 @role_required(['ADMIN_STAFF'])
+@transaction.atomic
 def order_detail(request, order_id):
-    order = get_object_or_404(Order, id=order_id)
-    drivers = User.objects.filter(profile__role='DRIVER')
+    order = get_object_or_404(Order.objects.select_for_update() if request.method == 'POST' else Order.objects.all(), id=order_id)
+    drivers = User.objects.filter(profile__role='DRIVER', is_active=True)
     if request.method == 'POST':
         action = request.POST.get('action')
         if action == 'assign_driver':
@@ -45,16 +48,19 @@ def order_detail(request, order_id):
             order.status = 'DRIVER_ASSIGNED'
             order.save(update_fields=['status'])
             AdminActionLog.objects.create(admin_user=request.user, action_type='Assign Driver', target_type='Order', target_id=order.id, details=f'Driver: {driver.username}')
+            record_audit(request.user, 'order.driver.assigned', order)
             messages.success(request, 'Driver assigned successfully.')
         elif action == 'cancel_order':
             order.status = 'CANCELLED'
             order.save(update_fields=['status'])
             AdminActionLog.objects.create(admin_user=request.user, action_type='Cancel Order', target_type='Order', target_id=order.id)
+            record_audit(request.user, 'order.cancelled', order)
             messages.success(request, 'Order cancelled.')
         elif action == 'mark_disputed':
             order.status = 'DISPUTED'
             order.save(update_fields=['status'])
             AdminActionLog.objects.create(admin_user=request.user, action_type='Mark Disputed', target_type='Order', target_id=order.id)
+            record_audit(request.user, 'order.disputed', order)
             messages.success(request, 'Order marked as disputed.')
         return redirect('admin_order_detail', order_id=order.id)
     return render(request, 'adminops_app/order_detail.html', {'order': order, 'drivers': drivers})
@@ -69,17 +75,22 @@ def user_list(request):
 
 @login_required
 @role_required(['ADMIN_STAFF'])
+@transaction.atomic
 def dispute_list(request):
     disputes = Dispute.objects.select_related('order', 'opened_by').all()
     if request.method == 'POST':
         dispute_id = request.POST.get('dispute_id')
         status = request.POST.get('status')
         resolution_notes = request.POST.get('resolution_notes', '').strip()
-        dispute = get_object_or_404(Dispute, id=dispute_id)
+        if status not in dict(Dispute.STATUS_CHOICES):
+            messages.error(request, 'Invalid dispute status.')
+            return redirect('admin_disputes')
+        dispute = get_object_or_404(Dispute.objects.select_for_update(), id=dispute_id)
         dispute.status = status
         dispute.resolution_notes = resolution_notes
         dispute.save()
         AdminActionLog.objects.create(admin_user=request.user, action_type='Resolve Dispute', target_type='Dispute', target_id=dispute.id, details=status)
+        record_audit(request.user, 'dispute.updated', dispute)
         messages.success(request, 'Dispute updated successfully.')
         return redirect('admin_disputes')
     return render(request, 'adminops_app/disputes.html', {'disputes': disputes})
