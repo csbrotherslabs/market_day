@@ -9,16 +9,24 @@ from core_app.policies import seller_products
 @transaction.atomic
 def set_seller_price(actor, product_id, price):
     product = get_object_or_404(seller_products(actor).select_for_update(), pk=product_id)
+    amount = validate_price(price)
+    if product.discount_price is not None and product.discount_price >= amount:
+        raise ValidationError("Price must exceed existing discount price")
+    if product.price != amount:
+        product.price = amount
+        product.save(update_fields=["price"])
+        record_audit(actor, "product.price.updated", product)
+    return product
+
+def validate_price(price):
     try:
         amount = Decimal(str(price))
         if not amount.is_finite() or amount < 0 or amount > Decimal("99999999.99") or amount != amount.quantize(Decimal("0.01")):
             raise ValueError
     except (InvalidOperation, ValueError):
         raise ValidationError("Invalid price")
-    if product.discount_price is not None and product.discount_price >= amount:
-        raise ValidationError("Price must exceed existing discount price")
-    product.price = amount
-    product.save(update_fields=["price"])
-    AuditEvent.objects.create(actor=actor, action="product.price.updated", target_type="Product",
-                              target_id=str(product.pk), correlation_id=uuid4())
-    return product
+    return amount
+
+def record_audit(actor, action, target):
+    return AuditEvent.objects.create(actor=actor, action=action, target_type=target._meta.object_name,
+                                     target_id=str(target.pk), correlation_id=uuid4())
