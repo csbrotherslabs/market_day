@@ -101,3 +101,24 @@ class Rating(models.Model):
 
 class Review(models.Model):
     reviewer=models.ForeignKey(User,on_delete=models.CASCADE); order=models.ForeignKey(Order,on_delete=models.SET_NULL,null=True,blank=True); seller=models.ForeignKey(SellerProfile,on_delete=models.SET_NULL,null=True,blank=True); driver=models.ForeignKey(User,on_delete=models.SET_NULL,null=True,blank=True,related_name='driver_reviews'); rating=models.PositiveSmallIntegerField(default=5); comment=models.TextField(blank=True); review_image=models.ImageField(upload_to=review_image_path, blank=True, null=True); created_at=models.DateTimeField(auto_now_add=True)
+
+
+class Currency(models.Model):
+    code = models.CharField(max_length=3, primary_key=True)
+    minor_units = models.PositiveSmallIntegerField(default=2)
+
+class Country(models.Model):
+    code = models.CharField(max_length=2, primary_key=True)
+    name = models.CharField(max_length=120)
+    currency = models.ForeignKey(Currency, on_delete=models.PROTECT)
+    timezone = models.CharField(max_length=64)
+    active = models.BooleanField(default=True)
+
+class AuditEvent(models.Model):
+    actor = models.ForeignKey(User, null=True, on_delete=models.SET_NULL)
+    action = models.CharField(max_length=100)
+    target_type = models.CharField(max_length=100)
+    target_id = models.CharField(max_length=64)
+    correlation_id = models.UUIDField()
+    reason = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
