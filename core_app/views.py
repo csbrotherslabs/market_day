@@ -4,7 +4,7 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
-from django.db.models import Q, Sum, F
+from django.db.models import Q, Sum, F, Case, When
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -83,9 +83,9 @@ def _apply_product_filters(request, products):
     if request.GET.get('wholesale') == '1':
         products = products.filter(is_wholesale=True)
     if sort == 'price-low':
-        products = products.order_by('price', '-created_at')
+        products = products.annotate(effective_offer_price=Case(When(discount_price__gte=0, discount_price__lt=F('price'), then=F('discount_price')), default=F('price'))).order_by('effective_offer_price', '-created_at')
     elif sort == 'price-high':
-        products = products.order_by('-price', '-created_at')
+        products = products.annotate(effective_offer_price=Case(When(discount_price__gte=0, discount_price__lt=F('price'), then=F('discount_price')), default=F('price'))).order_by('-effective_offer_price', '-created_at')
     elif sort == 'newest':
         products = products.order_by('-created_at')
     else:
@@ -345,3 +345,4 @@ def manual_location_update(request):
     else:
         request.session.update({'current_city': city, 'current_region': region, 'current_country': country})
     return JsonResponse({'city': city, 'region': region, 'country': country, 'latitude': None, 'longitude': None})
+

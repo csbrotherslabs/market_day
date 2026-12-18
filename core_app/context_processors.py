@@ -24,5 +24,6 @@ def global_ui_context(request):
             'current_longitude': profile.current_longitude or location['current_longitude'],
         }
     cart = request.session.get('cart', {})
-    cart_count = sum(cart.values()) if cart else 0
+    cart_count = len(cart) if isinstance(cart, dict) else 0
     return {'global_markets': markets, 'cart_count': cart_count, **location}
+

@@ -4,7 +4,8 @@
 <div class="card">
   <div class="section-head"><h3>Checkout</h3><span class="pill">Secure</span></div>
   <form method="POST" class="form-grid two-col-form">
-    {% csrf_token %}
+    {% csrf_token %}<input type="hidden" name="quote" value="{{ quote }}">
+    <div class="full-span">{% for item in items %}<p>{{ item.product.name }} · {{ item.qty|floatformat:"-3" }} {{ item.product.unit }} · GHS {{ item.line_total }}</p>{% endfor %}</div>
     <label class="full-span"><span>Delivery address</span><input type="text" name="delivery_address" required></label>
     <label><span>Landmark</span><input type="text" name="delivery_landmark"></label>
     <label><span>Delivery phone</span><input type="text" name="delivery_phone" required></label>
@@ -13,3 +14,4 @@
   </form>
 </div>
 {% endblock %}
+

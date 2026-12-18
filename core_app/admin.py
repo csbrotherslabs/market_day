@@ -14,9 +14,22 @@ admin.site.register(QAProfile)
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
     exclude = ('image',)
-    readonly_fields = ('catalog', 'name', 'unit', 'category')
-admin.site.register(Order)
-admin.site.register(OrderItem)
+    readonly_fields = ('catalog', 'name', 'unit', 'category', 'price', 'discount_price', 'available_qty')
+@admin.register(Order)
+class OrderAdmin(admin.ModelAdmin):
+    readonly_fields = ("status", "buyer", "market", "subtotal", "delivery_fee", "total", "checkout_key")
+    def has_add_permission(self, request):
+        return False
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+@admin.register(OrderItem)
+class OrderItemAdmin(admin.ModelAdmin):
+    readonly_fields = tuple(field.name for field in OrderItem._meta.fields)
+    def has_add_permission(self, request):
+        return False
+    def has_delete_permission(self, request, obj=None):
+        return False
 admin.site.register(QAReport)
 admin.site.register(DeliveryAssignment)
 admin.site.register(Dispute)
@@ -50,6 +63,11 @@ class CatalogProductForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
+        from .measurements import RULES
+        if data.get('unit') not in RULES:
+            self.add_error('unit', 'Use kg, litre or piece.')
+        if self.instance.pk and 'unit' in self.changed_data and self.instance.offers.exists():
+            self.add_error('unit', 'Cannot change the unit of an existing offer.')
         if 'image' in self.changed_data:
             data['image_approved'] = False
         if data.get('image_approved') and not data.get('image'):
@@ -62,3 +80,4 @@ class CatalogProductAdmin(admin.ModelAdmin):
     list_display = ('code', 'name', 'unit', 'active', 'image_approved')
     search_fields = ('code', 'name', 'aliases')
     list_filter = ('active', 'image_approved', 'category')
+

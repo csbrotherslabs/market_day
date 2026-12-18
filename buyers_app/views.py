@@ -1,8 +1,12 @@
 from decimal import Decimal
+from django.views.decorators.http import require_POST
+from django.utils.http import url_has_allowed_host_and_scheme
+from core_app.measurements import decimal_text, offer_measurement
+from core_app.ordering import cart_values, purchasable_products, purchase_quantity, cart_lines, issue_quote, place_order
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
-from django.db.models import F, Q
+from django.db.models import F, Q, Case, When
 from django.shortcuts import get_object_or_404, redirect, render
 from core_app.decorators import role_required
 from core_app.models import Dispute, Market, Order, OrderItem, Product, Rating
@@ -11,7 +15,7 @@ SHOPPER_ROLES = ['BUYER', 'SELLER', 'DRIVER', 'QA', 'SUPER_USER', 'ADMIN_STAFF']
 
 
 def _get_cart(session):
-    return session.setdefault('cart', {})
+    return cart_values(session)
 
 
 def _save_cart(session, cart):
@@ -37,7 +41,7 @@ def market_products(request, market_id):
         seller__active=True,
         active=True,
         available_qty__gt=0,
-    ).select_related('seller', 'seller__user', 'store', 'store__market', 'category')
+    ).select_related('seller', 'seller__user', 'store', 'store__market', 'category', 'catalog', 'seller__user__profile')
 
     categories = (
         base_products.filter(category__isnull=False)
@@ -81,9 +85,9 @@ def market_products(request, market_id):
         products = products.filter(is_wholesale=True)
 
     if sort == 'price-low':
-        products = products.order_by('price', '-created_at')
+        products = products.annotate(effective_offer_price=Case(When(discount_price__gte=0, discount_price__lt=F('price'), then=F('discount_price')), default=F('price'))).order_by('effective_offer_price', '-created_at')
     elif sort == 'price-high':
-        products = products.order_by('-price', '-created_at')
+        products = products.annotate(effective_offer_price=Case(When(discount_price__gte=0, discount_price__lt=F('price'), then=F('discount_price')), default=F('price'))).order_by('-effective_offer_price', '-created_at')
     elif sort == 'newest':
         products = products.order_by('-created_at')
     elif sort == 'rating':
@@ -107,120 +111,120 @@ def market_products(request, market_id):
     })
 
 
+def _cart_return(request):
+    target = request.META.get("HTTP_REFERER", "")
+    if target and url_has_allowed_host_and_scheme(target, {request.get_host()}, require_https=request.is_secure()):
+        return redirect(target)
+    return redirect("buyer_cart")
+
+
 @login_required
 @role_required(SHOPPER_ROLES)
+@require_POST
 def add_to_cart(request, product_id):
-    product = get_object_or_404(Product, id=product_id, active=True)
-    qty = int(request.POST.get('qty', 1) or 1)
+    product = get_object_or_404(purchasable_products(), pk=product_id)
     cart = _get_cart(request.session)
-    product_key = str(product.id)
-    cart[product_key] = cart.get(product_key, 0) + max(1, qty)
+    key = str(product.pk)
+    ajax = request.headers.get("x-requested-with") == "XMLHttpRequest"
+    try:
+        requested = purchase_quantity(product, request.POST.get("qty", offer_measurement(product).minimum))
+        previous = purchase_quantity(product, cart[key]) if key in cart else Decimal("0")
+        amount = purchase_quantity(product, previous + requested)
+    except ValueError as exc:
+        if ajax:
+            return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+        messages.error(request, str(exc))
+        return _cart_return(request)
+    cart[key] = decimal_text(amount)
     _save_cart(request.session, cart)
-    cart_count = sum(cart.values())
-    if request.headers.get('x-requested-with') == 'XMLHttpRequest':
-        return JsonResponse({
-            'ok': True,
-            'product_id': product.id,
-            'product_name': product.name,
-            'cart_count': cart_count,
-            'product_qty': cart[product_key],
-        })
-    messages.success(request, f'{product.name} added to cart.')
-    return redirect(request.META.get('HTTP_REFERER', 'buyer_cart'))
+    if ajax:
+        return JsonResponse({"ok": True, "product_id": product.pk, "product_name": product.name,
+                             "cart_count": len(cart), "product_qty": cart[key]})
+    messages.success(request, f"{product.name} added to cart.")
+    return _cart_return(request)
 
 
 @login_required
 @role_required(SHOPPER_ROLES)
+@require_POST
 def remove_from_cart(request, product_id):
     cart = _get_cart(request.session)
     cart.pop(str(product_id), None)
     _save_cart(request.session, cart)
-    messages.success(request, 'Item removed from cart.')
-    return redirect('buyer_cart')
+    return redirect("buyer_cart")
+
+
+@login_required
+@role_required(SHOPPER_ROLES)
+@require_POST
+def clear_cart(request):
+    _save_cart(request.session, {})
+    return redirect("buyer_cart")
+
+
+@login_required
+@role_required(SHOPPER_ROLES)
+@require_POST
+def update_cart(request, product_id):
+    product = get_object_or_404(purchasable_products(), pk=product_id)
+    cart = _get_cart(request.session)
+    if str(product_id) in cart:
+        try:
+            cart[str(product_id)] = decimal_text(purchase_quantity(product, request.POST.get("qty")))
+            _save_cart(request.session, cart)
+        except ValueError as exc:
+            messages.error(request, str(exc))
+    return redirect("buyer_cart")
 
 
 @login_required
 @role_required(SHOPPER_ROLES)
 def cart_view(request):
     cart = _get_cart(request.session)
-    product_ids = [int(pid) for pid in cart.keys()] if cart else []
-    products = Product.objects.filter(id__in=product_ids).select_related('seller', 'store')
-    items = []
-    subtotal = Decimal('0.00')
-    for product in products:
-        qty = cart.get(str(product.id), 0)
-        unit_price = product.discount_price if product.discount_price is not None and product.discount_price < product.price else product.price
-        line_total = unit_price * qty
-        subtotal += line_total
-        items.append({'product': product, 'qty': qty, 'unit_price': unit_price, 'line_total': line_total})
-    delivery_fee = Decimal('15.00') if items else Decimal('0.00')
-    total = subtotal + delivery_fee
-    return render(request, 'buyers_app/cart.html', {
-        'items': items,
-        'subtotal': subtotal,
-        'delivery_fee': delivery_fee,
-        'total': total,
-    })
+    try:
+        items, subtotal, fee, total = cart_lines(cart) if cart else ([], Decimal("0"), Decimal("0"), Decimal("0"))
+        invalid = False
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        # Allow each stale line to be removed, without producing a misleading total.
+        items, subtotal, fee, total, invalid = [], None, None, None, True
+        for key, value in cart.items():
+            if isinstance(key, str) and key.isascii() and key.isdigit() and len(key) <= 18:
+                try:
+                    lines, _, _, _ = cart_lines({key: value})
+                    items.extend(lines)
+                except ValueError:
+                    items.append({"unavailable_id": key})
+    return render(request, "buyers_app/cart.html", {"items": items, "subtotal": subtotal,
+        "delivery_fee": fee, "total": total, "invalid": invalid})
 
 
 @login_required
 @role_required(SHOPPER_ROLES)
 def checkout(request):
     cart = _get_cart(request.session)
-    if not cart:
-        messages.error(request, 'Your cart is empty.')
-        return redirect('buyer_cart')
-
-    product_ids = [int(pid) for pid in cart.keys()]
-    products = Product.objects.filter(id__in=product_ids).select_related('seller', 'store__market')
-    subtotal = Decimal('0.00')
-    for product in products:
-        unit_price = product.discount_price if product.discount_price is not None and product.discount_price < product.price else product.price
-        subtotal += unit_price * cart[str(product.id)]
-    delivery_fee = Decimal('15.00')
-    total = subtotal + delivery_fee
-
-    if request.method == 'POST':
-        delivery_address = request.POST.get('delivery_address', '').strip()
-        delivery_landmark = request.POST.get('delivery_landmark', '').strip()
-        delivery_phone = request.POST.get('delivery_phone', '').strip()
-        if not delivery_address or not delivery_phone:
-            messages.error(request, 'Delivery address and phone are required.')
-        else:
-            first_product = products.first()
-            first_market = first_product.store.market if first_product and first_product.store else None
-            order = Order.objects.create(
-                buyer=request.user,
-                market=first_market,
-                status='CREATED',
-                delivery_address=delivery_address,
-                delivery_landmark=delivery_landmark,
-                delivery_phone=delivery_phone,
-                subtotal=subtotal,
-                delivery_fee=delivery_fee,
-                total=total,
-            )
-            for product in products:
-                qty = cart[str(product.id)]
-                unit_price = product.discount_price if product.discount_price is not None and product.discount_price < product.price else product.price
-                OrderItem.objects.create(
-                    order=order,
-                    product=product,
-                    seller=product.seller,
-                    qty_requested=qty,
-                    unit_price=unit_price,
-                    line_total=unit_price * qty,
-                )
-            request.session['cart'] = {}
-            request.session.modified = True
-            messages.success(request, f'Order #{order.id} placed successfully.')
-            return redirect('buyer_order_detail', order_id=order.id)
-
-    return render(request, 'buyers_app/checkout.html', {
-        'subtotal': subtotal,
-        'delivery_fee': delivery_fee,
-        'total': total,
-    })
+    if request.method == "POST":
+        try:
+            order, created = place_order(request.user, cart, request.POST.get("quote", ""),
+                request.POST.get("delivery_address", "").strip(),
+                request.POST.get("delivery_landmark", "").strip(),
+                request.POST.get("delivery_phone", "").strip())
+        except ValueError as exc:
+            messages.error(request, str(exc))
+            return redirect("buyer_cart")
+        if created:
+            _save_cart(request.session, {})
+        messages.success(request, f"Order #{order.id} placed successfully.")
+        return redirect("buyer_order_detail", order_id=order.id)
+    try:
+        items, subtotal, fee, total = cart_lines(cart)
+        if len({item["product"].store.market_id for item in items}) != 1:
+            raise ValueError("Please check out products from one market at a time.")
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        return redirect("buyer_cart")
+    return render(request, "buyers_app/checkout.html", {"items": items, "subtotal": subtotal,
+        "delivery_fee": fee, "total": total, "quote": issue_quote(request.user, items, total)})
 
 
 @login_required
@@ -270,3 +274,4 @@ def create_rating(request, order_id):
         messages.success(request, 'Thank you for your rating.')
         return redirect('buyer_order_detail', order_id=order.id)
     return render(request, 'buyers_app/create_rating.html', {'order': order})
+

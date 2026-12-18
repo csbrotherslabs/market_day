@@ -31,7 +31,9 @@
         <select class="market-sort" name="sort" onchange="this.form.submit()"><option value="recommended" {% if sort == 'recommended' %}selected{% endif %}>Recommended</option><option value="newest" {% if sort == 'newest' %}selected{% endif %}>Newest</option><option value="price-low" {% if sort == 'price-low' %}selected{% endif %}>Price: Low to high</option><option value="price-high" {% if sort == 'price-high' %}selected{% endif %}>Price: High to low</option><option value="rating" {% if sort == 'rating' %}selected{% endif %}>Seller rating</option></select>
         <button class="btn btn-secondary" type="submit">Search</button>
       </div>
-      <div class="market-product-grid">
+    </section>
+  </form>
+    <section><div class="market-product-grid">
         {% for product in products %}
           {% include 'core_app/includes/product_card.html' %}
         {% empty %}
@@ -39,6 +41,6 @@
         {% endfor %}
       </div>
     </section>
-  </form>
 </div>
 {% endblock %}
+

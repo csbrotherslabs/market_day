@@ -16,10 +16,12 @@
     </label>
     <p><strong>{{ product.name }}</strong> · per {{ product.unit }}</p>
     <label><span>Price</span><input type="number" step="0.01" min="0" name="price" value="{{ product.price }}" required></label>
-    <label><span>Available qty</span><input type="number" min="0" name="available_qty" value="{{ product.available_qty }}"></label>
+    <label><span>Available stock ({{ product.unit }})</span><input type="number" min="0" step="{{ stock_step }}" name="available_qty" value="{{ product.available_qty }}"></label>
+    <input type="hidden" name="stock_before" value="{{ product.available_qty|stringformat:"s" }}">
     <label class="full-span"><span>Description</span><textarea name="description" rows="4">{{ product.description }}</textarea></label>
     <label class="checkbox-row full-span"><input type="checkbox" name="active" {% if product.active %}checked{% endif %}> Active</label>
     <div class="full-span"><button class="btn btn-primary" type="submit">Save changes</button></div>
   </form>
 </div>
 {% endblock %}
+

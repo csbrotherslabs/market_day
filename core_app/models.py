@@ -1,5 +1,8 @@
 from django.contrib.auth.models import User
 from django.db import models
+from django.core.validators import MinValueValidator, MaxValueValidator
+from decimal import Decimal
+from core_app.measurements import offer_measurement, decimal_text
 from core_app.utils.uploads import delivery_proof_image_path, profile_image_upload_path, qa_inspection_image_path, review_image_path, seller_product_image_path, seller_profile_image_path, seller_store_image_path
 
 class Profile(models.Model):
@@ -83,7 +86,7 @@ class Product(models.Model):
             return self.catalog.image
         return None
 
-    seller=models.ForeignKey(SellerProfile,on_delete=models.CASCADE,related_name='products'); store=models.ForeignKey(SellerStore,on_delete=models.SET_NULL,blank=True,null=True,related_name='products'); category=models.ForeignKey(Category,on_delete=models.SET_NULL,blank=True,null=True); name=models.CharField(max_length=255); description=models.TextField(blank=True); price=models.DecimalField(max_digits=10, decimal_places=2); unit=models.CharField(max_length=50, default='piece'); available_qty=models.PositiveIntegerField(default=0); image=models.ImageField(upload_to=seller_product_image_path, blank=True, null=True); active=models.BooleanField(default=True); created_at=models.DateTimeField(auto_now_add=True)
+    seller=models.ForeignKey(SellerProfile,on_delete=models.CASCADE,related_name='products'); store=models.ForeignKey(SellerStore,on_delete=models.SET_NULL,blank=True,null=True,related_name='products'); category=models.ForeignKey(Category,on_delete=models.SET_NULL,blank=True,null=True); name=models.CharField(max_length=255); description=models.TextField(blank=True); price=models.DecimalField(max_digits=10, decimal_places=2); unit=models.CharField(max_length=50, default='piece'); available_qty=models.DecimalField(max_digits=13, decimal_places=3, default=0, validators=[MinValueValidator(0), MaxValueValidator(Decimal("2147483647"))]); image=models.ImageField(upload_to=seller_product_image_path, blank=True, null=True); active=models.BooleanField(default=True); created_at=models.DateTimeField(auto_now_add=True)
     discount_price=models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True)
     featured=models.BooleanField(default=False)
     promoted=models.BooleanField(default=False)
@@ -91,17 +94,54 @@ class Product(models.Model):
     made_in_ghana=models.BooleanField(default=False)
 
     @property
+    def minimum_purchase(self):
+        try:
+            return decimal_text(offer_measurement(self).minimum)
+        except ValueError:
+            return ""
+
+    @property
+    def can_purchase(self):
+        try:
+            return self.price >= 0 and (not self.catalog_id or self.catalog.active) and self.available_qty >= offer_measurement(self).minimum
+        except ValueError:
+            return False
+
+    @property
+    def display_price(self):
+        return self.discount_price if self.has_discount else self.price
+
+    @property
+    def has_discount(self):
+        return self.discount_price is not None and 0 <= self.discount_price < self.price
+
+    @property
     def discount_percentage(self):
         if self.discount_price is not None and self.price and 0 <= self.discount_price < self.price:
             return round(((self.price - self.discount_price) / self.price) * 100)
         return 0
 
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(available_qty__gte=0), name="product_stock_nonnegative")]
+
 class Order(models.Model):
+    checkout_key = models.UUIDField(null=True, blank=True, unique=True, editable=False)
     STATUS_CHOICES=[('CREATED','Created'),('SELLER_CONFIRMED','Seller Confirmed'),('QA_PENDING','QA Pending'),('QA_APPROVED','QA Approved'),('QA_PARTIAL','QA Partial'),('QA_REJECTED','QA Rejected'),('DRIVER_PENDING_ASSIGNMENT','Driver Pending Assignment'),('DRIVER_ASSIGNED','Driver Assigned'),('OUT_FOR_DELIVERY','Out For Delivery'),('DELIVERED','Delivered'),('CANCELLED','Cancelled'),('DISPUTED','Disputed')]
     buyer=models.ForeignKey(User,on_delete=models.CASCADE,related_name='buyer_orders'); market=models.ForeignKey(Market,on_delete=models.SET_NULL,blank=True,null=True); status=models.CharField(max_length=40,choices=STATUS_CHOICES,default='CREATED'); delivery_address=models.CharField(max_length=255); delivery_landmark=models.CharField(max_length=255,blank=True); delivery_phone=models.CharField(max_length=30); subtotal=models.DecimalField(max_digits=10, decimal_places=2, default=0); delivery_fee=models.DecimalField(max_digits=10, decimal_places=2, default=0); total=models.DecimalField(max_digits=10, decimal_places=2, default=0); created_at=models.DateTimeField(auto_now_add=True); updated_at=models.DateTimeField(auto_now=True)
 
 class OrderItem(models.Model):
-    order=models.ForeignKey(Order,on_delete=models.CASCADE,related_name='items'); product=models.ForeignKey(Product,on_delete=models.CASCADE); seller=models.ForeignKey(SellerProfile,on_delete=models.CASCADE); qty_requested=models.PositiveIntegerField(default=1); qty_approved=models.PositiveIntegerField(blank=True,null=True); unit_price=models.DecimalField(max_digits=10, decimal_places=2); line_total=models.DecimalField(max_digits=10, decimal_places=2)
+    unit_snapshot = models.CharField(max_length=50, blank=True, default="")
+    reserved_qty = models.DecimalField(max_digits=13, decimal_places=3, default=0, validators=[MinValueValidator(0)])
+    seller_stage = models.CharField(max_length=16, default="PENDING", choices=[("PENDING","Pending"),("CONFIRMED","Confirmed"),("READY","Ready")])
+
+    order=models.ForeignKey(Order,on_delete=models.CASCADE,related_name='items'); product=models.ForeignKey(Product,on_delete=models.CASCADE); seller=models.ForeignKey(SellerProfile,on_delete=models.CASCADE); qty_requested=models.DecimalField(max_digits=13, decimal_places=3, default=1, validators=[MinValueValidator(0), MaxValueValidator(Decimal("2147483647"))]); qty_approved=models.DecimalField(max_digits=13, decimal_places=3, blank=True,null=True, validators=[MinValueValidator(0), MaxValueValidator(Decimal("2147483647"))]); unit_price=models.DecimalField(max_digits=10, decimal_places=2); line_total=models.DecimalField(max_digits=10, decimal_places=2)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(qty_requested__gte=0), name="order_requested_nonnegative"),
+            models.CheckConstraint(condition=models.Q(qty_approved__gte=0) | models.Q(qty_approved__isnull=True), name="order_approved_nonnegative"),
+            models.CheckConstraint(condition=models.Q(reserved_qty__gte=0) & models.Q(reserved_qty__lte=models.F("qty_requested")), name="order_valid_reservation"),
+        ]
 
 class QAReport(models.Model):
     RESULT_CHOICES=[('APPROVED','Approved'),('PARTIAL','Partial'),('REJECTED','Rejected')]
@@ -144,3 +184,4 @@ class AuditEvent(models.Model):
     correlation_id = models.UUIDField()
     reason = models.CharField(max_length=200, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+

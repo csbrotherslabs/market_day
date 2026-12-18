@@ -4,6 +4,7 @@ from django.contrib.auth.models import User
 from django.shortcuts import get_object_or_404, redirect, render
 from core_app.decorators import role_required
 from core_app.services import record_audit
+from core_app.ordering import cancel_locked_order
 from django.db import transaction
 from core_app.models import AdminActionLog, DeliveryAssignment, Dispute, DriverProfile, Order
 
@@ -39,6 +40,9 @@ def order_detail(request, order_id):
     if request.method == 'POST':
         action = request.POST.get('action')
         if action == 'assign_driver':
+            if order.status != 'DRIVER_PENDING_ASSIGNMENT':
+                messages.error(request, 'Only QA-approved orders can be assigned.')
+                return redirect('admin_order_detail', order_id=order.id)
             driver_id = request.POST.get('driver_id')
             driver = get_object_or_404(User, id=driver_id, profile__role='DRIVER')
             assignment, created = DeliveryAssignment.objects.update_or_create(
@@ -51,8 +55,12 @@ def order_detail(request, order_id):
             record_audit(request.user, 'order.driver.assigned', order)
             messages.success(request, 'Driver assigned successfully.')
         elif action == 'cancel_order':
-            order.status = 'CANCELLED'
-            order.save(update_fields=['status'])
+            try:
+                with transaction.atomic():
+                    cancel_locked_order(order)
+            except ValueError as exc:
+                messages.error(request, str(exc))
+                return redirect('admin_order_detail', order_id=order.id)
             AdminActionLog.objects.create(admin_user=request.user, action_type='Cancel Order', target_type='Order', target_id=order.id)
             record_audit(request.user, 'order.cancelled', order)
             messages.success(request, 'Order cancelled.')
@@ -94,3 +102,4 @@ def dispute_list(request):
         messages.success(request, 'Dispute updated successfully.')
         return redirect('admin_disputes')
     return render(request, 'adminops_app/disputes.html', {'disputes': disputes})
+

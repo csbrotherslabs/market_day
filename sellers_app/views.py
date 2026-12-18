@@ -5,10 +5,12 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.db.models import Q
 from core_app.decorators import role_required
 from core_app.policies import seller_products, seller_stores
+from core_app.measurements import measurement, offer_measurement, inventory_quantity
+from core_app.ordering import seller_transition
 from core_app.services import validate_price, set_seller_price, record_audit
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from core_app.models import Category, Market, Order, Product, SellerProfile, SellerStore, CatalogProduct
+from core_app.models import Category, Market, Order, Product, SellerProfile, SellerStore, CatalogProduct, OrderItem
 
 
 STORE_TEMPLATES = {
@@ -394,11 +396,9 @@ def add_product(request):
         else:
             try:
                 parsed_price = validate_price(price)
-                parsed_qty = int(available_qty or 0)
-                if parsed_price < 0 or not 0 <= parsed_qty <= 2147483647:
-                    raise ValueError
+                parsed_qty = inventory_quantity(available_qty or "0", measurement(catalog.unit, catalog.code))
             except (InvalidOperation, ValueError, ValidationError):
-                messages.error(request, 'Enter a valid non-negative price and quantity.')
+                messages.error(request, 'Enter valid price and inventory quantities; reload if inventory changed.')
             else:
                 product = Product(
                     seller=seller_profile,
@@ -441,11 +441,15 @@ def edit_product(request, product_id):
                 parsed_price = validate_price(request.POST.get('price', product.price))
                 if product.discount_price is not None and product.discount_price >= parsed_price:
                     raise ValueError
-                parsed_qty = int(request.POST.get('available_qty', product.available_qty) or 0)
-                if parsed_price < 0 or not 0 <= parsed_qty <= 2147483647:
-                    raise ValueError
+                rule = offer_measurement(product)
+                parsed_qty = inventory_quantity(request.POST.get("available_qty", product.available_qty), rule)
+                if (parsed_qty != product.available_qty or "stock_before" in request.POST) and ("stock_before" not in request.POST or inventory_quantity(request.POST["stock_before"], rule) != product.available_qty):
+                    raise ValueError("Stock changed while editing. Reload before saving.")
+                if store.pk != product.store_id and OrderItem.objects.filter(product=product,
+                        reserved_qty__gt=0, order__status__in=("CREATED", "SELLER_CONFIRMED", "QA_PENDING")).exists():
+                    raise ValueError("Cannot move stock with a pending reservation.")
             except (InvalidOperation, ValueError, ValidationError):
-                messages.error(request, 'Enter a valid non-negative price and quantity.')
+                messages.error(request, 'Enter valid price and inventory quantities; reload if inventory changed.')
             else:
                 product.store = store
                 product = set_seller_price(request.user, product.pk, parsed_price)
@@ -459,6 +463,7 @@ def edit_product(request, product_id):
 
     return render(request, 'sellers_app/edit_product.html', {
         'product': product,
+        'stock_step': '0.001' if product.unit in ('kg', 'litre') else '1',
         'categories': categories,
         'stores': stores,
     })
@@ -474,22 +479,22 @@ def order_list(request):
 
 @login_required
 @role_required(['SELLER'])
+@transaction.atomic
 def order_detail(request, order_id):
     seller_profile = _get_seller_profile(request.user)
-    order = get_object_or_404(Order.objects.filter(items__seller=seller_profile).distinct(), id=order_id)
-    if request.method == 'POST':
-        action = request.POST.get('action')
-        if action == 'confirm':
-            order.status = 'SELLER_CONFIRMED'
-            order.save(update_fields=['status'])
-            messages.success(request, 'Order confirmed and moved to seller confirmed.')
-        elif action == 'qa_pending':
-            order.status = 'QA_PENDING'
-            order.save(update_fields=['status'])
-            messages.success(request, 'Order sent to QA queue.')
-        elif action == 'cancel':
-            order.status = 'CANCELLED'
-            order.save(update_fields=['status'])
-            messages.success(request, 'Order cancelled.')
-        return redirect('seller_order_detail', order_id=order.id)
-    return render(request, 'sellers_app/order_detail.html', {'order': order})
+    orders = Order.objects.filter(pk__in=Order.objects.filter(items__seller=seller_profile).values("pk"))
+    if request.method == "POST":
+        orders = orders.select_for_update()
+    order = get_object_or_404(orders, pk=order_id)
+    if request.method == "POST":
+        try:
+            with transaction.atomic():
+                seller_transition(order, seller_profile, request.POST.get("action"))
+                record_audit(request.user, "order.seller.transition", order)
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(request, "Order updated.")
+        return redirect("seller_order_detail", order_id=order.pk)
+    return render(request, "sellers_app/order_detail.html", {
+        "order": order, "seller_items": order.items.filter(seller=seller_profile).select_related("product")})

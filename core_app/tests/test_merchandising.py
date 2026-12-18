@@ -15,7 +15,7 @@ class MerchandisingTests(TestCase):
     def test_discovery_and_daily(self):
         response = self.client.get(reverse('home'))
         self.assertEqual(len(response.context['daily_products']), 2)
-        self.assertContains(response, 'Products of the day')
+        self.assertContains(response, 'Market Day picks')
         self.assertNotContains(response, 'Accra unavailable')
         self.assertEqual(self.client.get(reverse('product_collection', args=['daily'])).status_code, 200)
 
@@ -33,3 +33,4 @@ class MerchandisingTests(TestCase):
         session['current_city'] = 'Unknown'
         session.save()
         self.assertEqual(len(self.client.get(reverse('home')).context['daily_products']), 0)
+

@@ -39,7 +39,7 @@
           <h3>{{ product.name }}</h3>
           <div class="sp-category">{% if product.category %}{{ product.category.name }}{% else %}Uncategorized{% endif %}</div>
           <div class="sp-price"><strong>GHS {% if product.discount_percentage %}{{ product.discount_price }}{% else %}{{ product.price }}{% endif %}</strong><span>/ {{ product.unit }}</span></div>
-          <div class="sp-inventory"><span>Available inventory</span><strong>{{ product.available_qty }} {{ product.unit }}{{ product.available_qty|pluralize }}</strong></div>
+          <div class="sp-inventory"><span>Available inventory</span><strong>{{ product.available_qty|floatformat:"-3" }} {{ product.unit }}</strong></div>
           <div class="sp-actions"><a class="btn btn-primary" href="{% url 'edit_product' product.id %}"><i class="fa-solid fa-pen"></i> Edit</a>{% if product.store %}<a class="sp-view" href="{% url 'public_storefront' product.store.id %}"><i class="fa-solid fa-arrow-up-right-from-square"></i> View shop</a>{% else %}<span class="sp-view">No shop</span>{% endif %}</div>
         </div>
       </article>
@@ -49,3 +49,4 @@
   </section>
 </div>
 {% endblock %}
+

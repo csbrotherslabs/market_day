@@ -428,8 +428,8 @@ document.addEventListener('submit', async (event) => {
       headers: {'X-Requested-With': 'XMLHttpRequest'},
       credentials: 'same-origin'
     });
-    if (!response.ok) throw new Error('Unable to add product');
     const data = await response.json();
+    if (!response.ok || !data.ok) throw new Error(data.error || 'Unable to add product');
 
     const count = document.getElementById('navbarCartCount');
     if (count) {
@@ -451,7 +451,7 @@ document.addEventListener('submit', async (event) => {
   } catch (error) {
     button.classList.remove('is-adding');
     button.classList.add('is-error');
-    button.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i><span>Try again</span>';
+    button.textContent = error.message || 'Try again';
     window.setTimeout(() => {
       button.classList.remove('is-error');
       button.innerHTML = original;
@@ -459,3 +459,4 @@ document.addEventListener('submit', async (event) => {
     }, 1600);
   }
 });
+

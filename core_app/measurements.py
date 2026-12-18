@@ -16,9 +16,12 @@ RULES = {
 MAX_QUANTITY = Decimal('2147483647')
 MAX_MONEY = Decimal('99999999.99')
 
-def measurement(unit):
+def measurement(unit, code=None):
     try:
-        return RULES[unit]
+        rule = RULES[unit]
+        if unit == "kg" and code in {"plantain", "rice"}:
+            return Measurement(unit, Decimal("0.5"), Decimal("0.5"))
+        return rule
     except KeyError as exc:
         raise ValueError('Unsupported standardized unit') from exc
 
@@ -56,3 +59,45 @@ def money(value):
 
 def line_total(unit_price, amount):
     return money(money(unit_price) * amount)
+
+
+
+def offer_measurement(product):
+    """Do not infer conversion factors for historic baskets, bags or other units."""
+    if product.catalog_id:
+        if product.catalog.unit != product.unit:
+            raise ValueError("Offer unit no longer matches catalog")
+        return measurement(product.unit, product.catalog.code)
+    if product.unit in RULES:
+        return measurement(product.unit)
+    return Measurement(product.unit, Decimal("1"), Decimal("1"))
+
+
+def inventory_quantity(value, rule):
+    amount = quantity(value, rule, inventory=True)
+    if rule.unit not in ("kg", "litre") and amount != amount.to_integral_value():
+        raise ValueError("Counted stock must be whole numbers")
+    return amount
+
+
+def decimal_text(value):
+    return format(value, "f").rstrip("0").rstrip(".") if "." in format(value, "f") else format(value, "f")
+
+
+def comparable_price(product):
+    """Return comparison identity and effective price per canonical unit, or None."""
+    if not product.catalog_id or not product.catalog.active:
+        return None
+    try:
+        offer_measurement(product)
+        return (product.catalog_id, product.unit), effective_price(product)
+    except ValueError:
+        return None
+
+
+def effective_price(product):
+    price = money(product.price)
+    discount = product.discount_price
+    if discount is not None and 0 <= discount < price:
+        return money(discount)
+    return price

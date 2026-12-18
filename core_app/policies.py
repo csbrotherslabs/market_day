@@ -3,6 +3,7 @@
 Legacy workspace roles remain in Profile until MD2 grant migration.
 """
 from django.core.exceptions import PermissionDenied
+from django.db.models import Q
 from core_app.models import Order, Product, SellerStore, DeliveryAssignment
 
 def actor_role(user):
@@ -32,8 +33,9 @@ def qa_orders(user):
     if not profile or not profile.active or not profile.region.strip():
         return Order.objects.none()
     return Order.objects.filter(market__region__iexact=profile.region.strip(),
-                                status__in=("QA_PENDING", "SELLER_CONFIRMED"))
+                                status__in=("QA_PENDING", "SELLER_CONFIRMED")).filter(Q(status="QA_PENDING") | Q(checkout_key__isnull=True))
 
 def require_role(user, roles):
     if not has_role(user, roles):
         raise PermissionDenied("Action not permitted")
+

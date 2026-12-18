@@ -11,6 +11,9 @@
    const o=select.selectedOptions[0];
    preview.hidden=!o?.dataset.image;
    if(o?.dataset.image) preview.src=o.dataset.image; else preview.removeAttribute('src');
+   const stock=document.querySelector('[name=available_qty]');
+   if(stock) stock.step=['kg','litre'].includes(o?.dataset.unit)?'0.001':'1';
    unit.textContent=o?.dataset.unit?'Price and available stock per '+o.dataset.unit:'Select a catalog product.';
  });
 })();
+
