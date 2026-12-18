@@ -44,6 +44,7 @@ def home(request):
 
 
 MARKETPLACE_COLLECTIONS = {
+    'daily': ('Products of the day', 'Daily rotating selection of available products.'),
     'all': ('Browse products', 'Explore available marketplace inventory.'),
     'featured': ('Featured Products', 'Products selected for extra visibility on Market Day.'),
     'deals': ("Today's Deals", 'Current products with seller discounts.'),
@@ -128,7 +129,10 @@ def product_collection(request, collection):
     if collection not in MARKETPLACE_COLLECTIONS:
         raise Http404
     products = _marketplace_products(request)
-    if collection == 'featured':
+    if collection == 'daily':
+        from .merchandising import daily_selection
+        products = daily_selection(products)
+    elif collection == 'featured':
         products = products.filter(featured=True)
     elif collection == 'deals':
         products = products.filter(discount_price__gte=0, discount_price__lt=F('price'))
@@ -148,6 +152,8 @@ def product_collection(request, collection):
     collection_store_count = collection_products_base.values('store_id').distinct().count()
     collection_hero_product = collection_products_base.filter(image__isnull=False).order_by('-featured', '-created_at').first()
     products, query, sort = _apply_product_filters(request, collection_products_base)
+    if collection == 'daily' and sort == 'recommended':
+        products = daily_selection(products)
     title, subtitle = MARKETPLACE_COLLECTIONS[collection]
     return render(request, 'core_app/product_listing.html', {
         'page_title': title,
