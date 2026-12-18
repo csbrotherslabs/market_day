@@ -6,6 +6,11 @@ from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# Only an explicitly selected local development process may read a dotenv file.
+if os.environ.get("DJANGO_ENV", "").lower() == "development":
+    from dotenv import load_dotenv
+    load_dotenv(BASE_DIR / ".env", override=False, interpolate=False)
+
 
 def env_bool(name, default=False):
     value = os.environ.get(name, str(default)).strip().lower()
@@ -26,7 +31,7 @@ if DJANGO_ENV == "production" and DEBUG:
     raise ImproperlyConfigured("Production cannot run with DEBUG enabled")
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
-if not SECRET_KEY or len(SECRET_KEY) < 50 or SECRET_KEY.startswith("django-insecure"):
+if not SECRET_KEY or len(SECRET_KEY) < 50 or SECRET_KEY.startswith(("django-insecure", "CHANGE_ME")):
     raise ImproperlyConfigured("Set DJANGO_SECRET_KEY to a unique random secret (50+ characters)")
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,[::1]" if DJANGO_ENV != "production" else "")
 if not ALLOWED_HOSTS or "*" in ALLOWED_HOSTS:
