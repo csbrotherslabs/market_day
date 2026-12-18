@@ -4,7 +4,7 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
-from django.db.models import Q, Sum
+from django.db.models import Q, Sum, F
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -44,10 +44,11 @@ def home(request):
 
 
 MARKETPLACE_COLLECTIONS = {
+    'all': ('Browse products', 'Explore available marketplace inventory.'),
     'featured': ('Featured Products', 'Products selected for extra visibility on Market Day.'),
     'deals': ("Today's Deals", 'Current products with seller discounts.'),
     'fresh': ('Fresh From the Market', 'Recently listed products currently in stock.'),
-    'popular': ('Popular Near You', 'Well-stocked local products worth discovering.'),
+    'popular': ('Well-stocked products', 'Available inventory worth discovering.'),
     'promoted': ('Promoted Products', 'Sponsored placements from Market Day sellers.'),
     'wholesale': ('Wholesale & Bulk Deals', 'Larger quantities for traders, restaurants and businesses.'),
     'made-in-ghana': ('Made in Ghana', 'Products from Ghanaian producers and businesses.'),
@@ -56,19 +57,12 @@ MARKETPLACE_COLLECTIONS = {
 
 
 def _marketplace_products(request):
-    products = Product.objects.filter(
-        active=True, available_qty__gt=0, store__active=True
-    ).select_related('seller', 'seller__user', 'store', 'store__market', 'category')
-    city = _get_user_city(request)
-    if city:
-        local = products.filter(store__market__city__iexact=city)
-        if local.exists():
-            products = local
-    return products
+    from .merchandising import scoped_products
+    return scoped_products(request)
 
 
 def _apply_product_filters(request, products):
-    query = request.GET.get('q', '').strip()
+    query = request.GET.get('q', '').strip()[:120]
     market_id = request.GET.get('market', '').strip()
     sort = request.GET.get('sort', 'recommended')
     if query:
@@ -82,7 +76,7 @@ def _apply_product_filters(request, products):
     if category_id.isdigit():
         products = products.filter(category_id=int(category_id))
     if request.GET.get('deals') == '1':
-        products = products.filter(discount_price__isnull=False)
+        products = products.filter(discount_price__gte=0, discount_price__lt=F('price'))
     if request.GET.get('ghana') == '1':
         products = products.filter(made_in_ghana=True)
     if request.GET.get('wholesale') == '1':
@@ -137,7 +131,7 @@ def product_collection(request, collection):
     if collection == 'featured':
         products = products.filter(featured=True)
     elif collection == 'deals':
-        products = products.filter(discount_price__isnull=False)
+        products = products.filter(discount_price__gte=0, discount_price__lt=F('price'))
     elif collection == 'promoted':
         products = products.filter(promoted=True)
     elif collection == 'wholesale':
@@ -162,7 +156,7 @@ def product_collection(request, collection):
         'collection_store_count': collection_store_count,
         'collection_hero_product': collection_hero_product,
         'page_subtitle': subtitle,
-        'products': products,
+        'products': products[:60],
         'markets': Market.objects.filter(active=True).order_by('name'),
         'query': query,
         'sort': sort,
@@ -182,7 +176,7 @@ def category_products(request, category_id):
     return render(request, 'core_app/product_listing.html', {
         'page_title': category.name,
         'page_subtitle': 'Browse available products in this category.',
-        'products': products,
+        'products': products[:60],
         'category_product_count': category_product_count,
         'category_market_count': category_market_count,
         'category_store_count': category_store_count,
