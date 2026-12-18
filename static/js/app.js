@@ -10,10 +10,12 @@ const mobileSidebar = document.getElementById('mobileSidebar');
 const mobileSidebarClose = document.getElementById('mobileSidebarClose');
 const mobileSidebarBackdrop = document.getElementById('mobileSidebarBackdrop');
 
-const savedTheme = localStorage.getItem('marketflow-theme');
-const savedSidebar = localStorage.getItem('marketflow-sidebar');
+const readPreference = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
+const writePreference = (key, value) => { try { localStorage.setItem(key, value); } catch (_) {} };
+const savedTheme = readPreference('marketflow-theme');
+const savedSidebar = readPreference('marketflow-sidebar');
 
-if (savedTheme === 'light') {
+if (savedTheme === 'light' || (!savedTheme && !window.matchMedia('(prefers-color-scheme: dark)').matches)) {
   body.classList.add('light');
 }
 
@@ -22,15 +24,19 @@ if (savedSidebar === 'collapsed' && window.innerWidth > 900 && appShell) {
 }
 
 if (toggle) {
+  toggle.setAttribute('aria-pressed', String(body.classList.contains('light')));
   toggle.addEventListener('click', () => {
     body.classList.toggle('light');
-    localStorage.setItem('marketflow-theme', body.classList.contains('light') ? 'light' : 'dark');
+    toggle.setAttribute('aria-pressed', String(body.classList.contains('light')));
+    writePreference('marketflow-theme', body.classList.contains('light') ? 'light' : 'dark');
   });
 }
 
 const closeMobileSidebar = () => {
   if (!mobileSidebar) return;
+  const wasOpen = mobileSidebar.classList.contains('mobile-open');
   mobileSidebar.classList.remove('mobile-open');
+  if (wasOpen && mobileSidebar.contains(document.activeElement)) collapseBtn?.focus();
   body.classList.remove('mobile-sidebar-open');
   collapseBtn?.setAttribute('aria-expanded', 'false');
   if (mobileSidebarBackdrop) {
@@ -42,6 +48,7 @@ const closeMobileSidebar = () => {
 const openMobileSidebar = () => {
   if (!mobileSidebar) return;
   mobileSidebar.classList.add('mobile-open');
+  mobileSidebarClose?.focus();
   body.classList.add('mobile-sidebar-open');
   collapseBtn?.setAttribute('aria-expanded', 'true');
   if (mobileSidebarBackdrop) {
@@ -58,7 +65,7 @@ if (collapseBtn && appShell) {
       return;
     }
     appShell.classList.toggle('collapsed');
-    localStorage.setItem('marketflow-sidebar', appShell.classList.contains('collapsed') ? 'collapsed' : 'expanded');
+    writePreference('marketflow-sidebar', appShell.classList.contains('collapsed') ? 'collapsed' : 'expanded');
   });
 }
 mobileSidebarClose?.addEventListener('click', closeMobileSidebar);
@@ -70,7 +77,7 @@ window.addEventListener('resize', () => {
   if (window.innerWidth <= 900) {
     appShell.classList.remove('collapsed');
     closeMobileSidebar();
-  } else if (localStorage.getItem('marketflow-sidebar') === 'collapsed') {
+  } else if (readPreference('marketflow-sidebar') === 'collapsed') {
     appShell.classList.add('collapsed');
   }
 });
@@ -80,6 +87,7 @@ if (profileMenuToggle && profileMenu) {
 
   const openProfileMenu = () => {
     profileMenu.classList.remove('hidden');
+    profileMenu.querySelector('button, a')?.focus();
     profileMenuToggle.setAttribute('aria-expanded', 'true');
     if (isMobileAccountMenu()) {
       body.classList.add('account-drawer-open');
@@ -91,7 +99,9 @@ if (profileMenuToggle && profileMenu) {
   };
 
   const closeProfileMenu = () => {
+    const hadFocus = profileMenu.contains(document.activeElement);
     profileMenu.classList.add('hidden');
+    if (hadFocus) profileMenuToggle.focus();
     profileMenuToggle.setAttribute('aria-expanded', 'false');
     body.classList.remove('account-drawer-open');
     if (accountDrawerBackdrop) {
