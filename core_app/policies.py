@@ -1,0 +1,39 @@
+"""Explicit actor and record scopes for service commands.
+
+Legacy workspace roles remain in Profile until MD2 grant migration.
+"""
+from django.core.exceptions import PermissionDenied
+from core_app.models import Order, Product, SellerStore, DeliveryAssignment
+
+def actor_role(user):
+    if not user.is_authenticated or not user.is_active:
+        return None
+    return getattr(getattr(user, "profile", None), "role", None)
+
+def has_role(user, roles):
+    return actor_role(user) in frozenset(roles)
+
+def buyer_orders(user):
+    return Order.objects.filter(buyer=user) if has_role(user, {"BUYER"}) else Order.objects.none()
+
+def seller_products(user):
+    return Product.objects.filter(seller__user=user) if has_role(user, {"SELLER"}) else Product.objects.none()
+
+def seller_stores(user):
+    return SellerStore.objects.filter(seller__user=user) if has_role(user, {"SELLER"}) else SellerStore.objects.none()
+
+def driver_assignments(user):
+    return DeliveryAssignment.objects.filter(driver=user) if has_role(user, {"DRIVER"}) else DeliveryAssignment.objects.none()
+
+def qa_orders(user):
+    if not has_role(user, {"QA"}):
+        return Order.objects.none()
+    profile = getattr(user, "qaprofile", None)
+    if not profile or not profile.active or not profile.region.strip():
+        return Order.objects.none()
+    return Order.objects.filter(market__region__iexact=profile.region.strip(),
+                                status__in=("QA_PENDING", "SELLER_CONFIRMED"))
+
+def require_role(user, roles):
+    if not has_role(user, roles):
+        raise PermissionDenied("Action not permitted")
