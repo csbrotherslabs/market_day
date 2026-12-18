@@ -2,7 +2,8 @@
   <div class="market-section-head">
     <div><h2>{{ rail_title }}</h2>{% if rail_subtitle %}<p>{{ rail_subtitle }}</p>{% endif %}</div>{% if rail_collection %}<a class="market-see-all" href="{% url 'product_collection' rail_collection %}"><span>See all</span><span class="market-see-all-icon"><i class="fa-solid fa-arrow-right"></i></span></a>{% endif %}
   </div>
-  <div class="market-product-rail">
+  {% if animated_rail %}<div class="md-rail-controls"><button type="button" data-rail-prev aria-label="Previous products">←</button><button type="button" data-rail-toggle aria-label="Pause automatic scrolling">Pause</button><button type="button" data-rail-next aria-label="Next products">→</button></div>{% endif %}
+  <div class="market-product-rail{% if animated_rail %} md-animated-rail{% endif %}"{% if animated_rail %} tabindex="0" aria-label="{{ rail_title }}"{% endif %}>
     {% for product in rail_products %}
       {% include 'core_app/includes/product_card.html' %}
     {% endfor %}
