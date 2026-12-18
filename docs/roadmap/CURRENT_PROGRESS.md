@@ -1,7 +1,19 @@
-# Current progress — MD0
-2026-12-18. Branch feature/md0-engineering-foundation, based on dev ea78e8a260501f5ec63b67e4ee2394994569fbcf.
-A static baseline: 4a51df0d8ce73753c44e463ea8140c9e44182399.
-B domain contracts: 9c36ce9eb8b724cd122c26aca7928e7124a1bb8b.
-C PWA/intelligence/assistant: 74df8356170c6cd5ab470fb3e7c24bba30f39a85.
-D documentation framework: see current branch HEAD and commit history. Documentation-only discovery; founder acceptance and merge approval pending. No runtime tests, full dependency audit, browser checks or CI performed. No application code or migrations changed. Unattended runner not configured.
-Next: review MD0 docs, obtain founder merge approval; verify dev HEAD and merge only after approval. MD1 starts on new branch from verified post-merge dev. Prioritize secure settings, reproducible PostgreSQL environment, dependency audit, test harness, CI and PWA shell. Existing risks in BASELINE_ASSESSMENT.md. Open commercial decisions in BUSINESS_DOMAIN_CONTRACTS.md. Release targets provisional.
+# Current progress — MD1
+
+Updated 2026-12-18. Branch: `feature/md1-core-architecture-pwa`, based on verified MD0 merge commit `d8e60c02fdfa5b790baab28cfd274810b59ebc42`.
+
+## MD0 completed
+Founder approved all four documentation-only batches. PR #20 successfully merged into `dev` on 2026-12-18. MD0 runtime checks, migrations, browser tests, dependency audits and unattended automation were **not** performed. MD0's static findings and business/design contracts remain in effect.
+
+## MD1 Batch A — implementation checkpoint
+Implemented on the feature branch:
+- PostgreSQL-oriented environment configuration; strict secret, host and production checks, stronger password policy and secure cookies.
+- Local PostgreSQL 16/Redis 7 Compose infrastructure, Celery wiring, bounded Python dependencies, Dockerfile, environment template and recovery instructions.
+- Initial foundation test module and documented runtime/migration/security audit commands.
+- Original business models and existing migrations retained.
+
+**Verification:** GitHub commit/tree and diff inspected. Runtime dependency installation, PostgreSQL connection, six existing migrations, automated tests, vulnerability scans, Docker build, Celery worker, browser validation and CI are **unverified** until executed with recorded results. Requirements have compatible bounds but are not yet hash-locked. Any existing SQLite data requires an explicitly planned migration; changing database settings does not move data.
+
+**Outstanding Batch A acceptance:** execute targeted PostgreSQL runtime checks and migrations; inspect dependency audit and Docker logs; verify existing functionality; capture exact commands/results and fix defects. Discretionary GitHub CI remains reserved for MD1 final acceptance.
+
+**Next:** Batch B secure architecture, record-scoped permission foundations and audit logging (without implementing full MD2 onboarding); then B–E approval gates. No merge, deploy, paid infrastructure or governance change without explicit founder authorization. Unattended runner not configured.
