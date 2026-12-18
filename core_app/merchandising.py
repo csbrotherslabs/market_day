@@ -62,7 +62,7 @@ def homepage_context(request):
         'location_set': any(loc.values()), 'no_city_match': bool(any(loc.values()) and not markets.exists()),
         'markets': markets.order_by('name')[:8],
         'categories': categories,
-        'daily_products': diverse_offers(daily_selection(products)),
+        'daily_products': list(diverse_offers(daily_selection(products))),
         'featured_products': diverse_offers(recent.filter(featured=True)),
         'discounted_products': diverse_offers(recent.filter(discount_price__gte=0, discount_price__lt=F('price'))),
         'promoted_products': diverse_offers(recent.filter(promoted=True)),
