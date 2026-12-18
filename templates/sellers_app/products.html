@@ -33,7 +33,7 @@
   <section class="sp-grid">
     {% for product in products %}
       <article class="sp-card">
-        <div class="sp-media">{% if product.image %}<img src="{{ product.image.url }}" alt="{{ product.name }}">{% else %}<i class="fa-solid fa-box-open"></i>{% endif %}{% if not product.active %}<span class="sp-status inactive">Inactive</span>{% elif product.available_qty == 0 %}<span class="sp-status out">Out of stock</span>{% else %}<span class="sp-status">Active</span>{% endif %}</div>
+        <div class="sp-media">{% if product.approved_image %}<img src="{{ product.approved_image.url }}" alt="{{ product.name }}">{% else %}<i class="fa-solid fa-box-open"></i>{% endif %}{% if not product.active %}<span class="sp-status inactive">Inactive</span>{% elif product.available_qty == 0 %}<span class="sp-status out">Out of stock</span>{% else %}<span class="sp-status">Active</span>{% endif %}</div>
         <div class="sp-body">
           <div class="sp-store"><i class="fa-solid fa-store"></i> {% if product.store %}{{ product.store.name }}{% if product.store.market %} · {{ product.store.market.name }}{% endif %}{% else %}Unassigned store{% endif %}</div>
           <h3>{{ product.name }}</h3>
