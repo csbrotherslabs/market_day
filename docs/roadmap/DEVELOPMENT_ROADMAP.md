@@ -1,0 +1,24 @@
+# Market Day roadmap — V2 baseline
+Ghana-first traditional market commerce: independent seller pricing, coordinated procurement/QA/packaging/delivery, financial reconciliation, daily market reference briefings, role-aware assistant, mobile-first PWA. Expansion after validated pilot.
+| Milestone | Scope and exit gate |
+|---|---|
+| MD0 | Discovery, contracts, engineering framework; founder acceptance |
+| MD1 | Secure core, PostgreSQL, reproducible environment, test/CI foundation, PWA shell; baseline checks pass |
+| MD2 | Identity, role and personnel onboarding; scoped authorization tests |
+| MD3 | Marketplace, catalog, seller pricing/inventory; ownership and pricing tests |
+| MD4 | Cart, checkout, order orchestration; atomicity and replay tests |
+| MD5 | Errand procurement; spending limits, receipts and exceptions |
+| MD6 | QA, packaging and custody; verified release gates |
+| MD7 | Delivery; assignment, proof and failure recovery |
+| MD8 | Payments, settlements and ledger; sandbox reconciliation and replay tests |
+| MD9 | Operations, support and notifications; scoped workflows and reliable delivery |
+| MD10 | Market intelligence; validated observations and daily briefings |
+| MD11 | Unified assistant; scoped orchestration and policy tests |
+| MD12 | Role-specific assistant tools; confirmation and injection tests |
+| MD13 | Private alpha; critical E2E, security and operational readiness |
+| MD14 | Ghana pilot; real transactions after provider/compliance approval |
+| MD15 | Commercial launch; founder go/no-go and operational evidence |
+| MD16 | Advanced AI, voice and predictive intelligence |
+| MD17 | Native mobile applications |
+| MD18 | Regional expansion |
+Targets: February 2027 private alpha, March Ghana pilot, April–May commercial launch; provisional, not commitments. Alpha limited AI read/draft, sandbox payments and supervised fulfillment. Pilot targets >=95% fulfillment, >=98% item accuracy, >=90% on-time, >=4/5 satisfaction; zero unresolved critical security defects, unexplained financial discrepancies or duplicate payments; critical journeys pass. Define denominators and observation window before pilot. Pilot city, provider, fees, funding, staffing and compliance pending. No public release without founder approval.
