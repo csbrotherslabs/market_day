@@ -136,3 +136,18 @@ body.public-market{overflow-x:clip}
 .public-market .md-verified{color:#16865a;font-size:13px;line-height:1.3}
 .public-market .md-unverified{color:var(--muted);font-size:10px;line-height:1.3}
 @media(max-width:600px){.public-market .md-seller-panel{min-height:76px}}
+
+.public-market .public-header-inner{display:flex;align-items:center;gap:16px;max-width:1440px;margin:auto;flex-wrap:wrap}
+.public-market .public-header-inner .public-location{display:flex;align-items:center;gap:6px;margin:0!important;padding:0!important;width:auto!important;max-width:220px;font-size:12px}
+.public-market .public-header-inner .public-location button{min-height:44px;padding:6px 10px}
+.public-market .public-header-inner .public-search{display:flex;flex:1 1 280px;max-width:440px;width:auto!important;margin:0!important;padding:0!important;gap:6px;min-width:0}
+.public-market .public-search input{min-width:0;flex:1;min-height:44px}
+.public-market .public-header-inner nav{margin-left:auto}
+.public-market .market-product-rail.md-animated-rail{grid-template-columns:none!important;grid-auto-flow:column!important;grid-auto-columns:calc((100% - 56px)/5)!important;overflow-x:auto!important;scroll-snap-type:x mandatory;overscroll-behavior-inline:contain;padding-bottom:8px!important}
+.public-market .md-animated-rail .md-product-card{scroll-snap-align:start}
+.public-market .md-rail-controls{display:flex;justify-content:flex-end;gap:6px;margin-bottom:8px}
+.public-market .md-rail-controls button{min-width:44px;min-height:44px;border:1px solid var(--border);background:var(--panel);color:var(--text);border-radius:8px;padding:6px 12px}
+@media(max-width:1100px){.public-market .market-product-rail.md-animated-rail{grid-auto-columns:calc((100% - 42px)/4)!important}}
+@media(max-width:900px){.public-market .market-product-rail.md-animated-rail{grid-auto-columns:calc((100% - 28px)/3)!important}}
+@media(max-width:600px){.public-market .public-header-inner{gap:8px}.public-market .public-header-inner .public-search{order:5;flex:1 0 100%;max-width:none}.public-market .public-header-inner .public-location{max-width:100%;flex:1}.public-market .public-header-inner nav{margin-left:0}.public-market .market-product-rail.md-animated-rail{grid-auto-columns:calc((100% - 10px)/2)!important}}
+@media(prefers-reduced-motion:reduce){.public-market .md-animated-rail{scroll-behavior:auto}}
