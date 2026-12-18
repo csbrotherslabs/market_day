@@ -19,3 +19,11 @@ admin.site.register(DeliveryAssignment)
 admin.site.register(Dispute)
 admin.site.register(AdminActionLog)
 admin.site.register(Rating)
+
+from .models import CatalogProduct
+
+@admin.register(CatalogProduct)
+class CatalogProductAdmin(admin.ModelAdmin):
+    list_display = ('code', 'name', 'unit', 'active', 'image_approved')
+    search_fields = ('code', 'name', 'aliases')
+    list_filter = ('active', 'image_approved', 'category')
