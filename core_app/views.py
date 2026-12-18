@@ -102,7 +102,7 @@ def public_storefront(request, store_id):
     )
     base_products = Product.objects.filter(
         store=store, active=True, available_qty__gt=0
-    ).select_related('seller', 'seller__user', 'store', 'store__market', 'category', 'catalog')
+    ).select_related('seller', 'seller__user', 'seller__user__profile', 'store', 'store__market', 'category', 'catalog')
     categories = (
         base_products.filter(category__isnull=False)
         .values('category_id', 'category__name')
