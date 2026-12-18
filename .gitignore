@@ -15,3 +15,6 @@ staticfiles/
 htmlcov/
 *.log
 .DS_Store
+
+/compose.override.yaml
+/compose.override.yml
