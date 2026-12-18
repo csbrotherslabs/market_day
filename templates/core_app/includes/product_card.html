@@ -4,19 +4,11 @@
     {% if is_sponsored_collection or product.promoted %}<span class="md-sponsored-badge">Sponsored</span>{% endif %}
   </div>
   <div class="md-product-content">
-    <div class="md-seller-row">
-      <div class="md-seller-photo">{% if product.seller.seller_photo %}<img loading="lazy" decoding="async" src="{{ product.seller.seller_photo.url }}" alt="{{ product.seller.user.get_full_name|default:product.seller.user.username }}">{% elif product.seller.user.profile.profile_image %}<img loading="lazy" decoding="async" src="{{ product.seller.user.profile.profile_image.url }}" alt="{{ product.seller.user.get_full_name|default:product.seller.user.username }}">{% else %}<span>{{ product.seller.user.first_name|default:product.seller.user.username|slice:':1'|upper }}</span>{% endif %}</div>
-      <div class="md-seller-copy">
-        {% if product.store %}<a class="md-shop-link" href="{% url 'public_storefront' product.store.id %}">{{ product.store.name }} <i class="fa-solid fa-chevron-right"></i></a>{% else %}<strong>{{ product.seller.stall_name|default:product.seller.user.username }}</strong>{% endif %}
-        {% if product.store.market %}<a class="md-market md-market-link" href="{% url 'buyer_market_products' product.store.market.id %}" title="Shop {{ product.store.market.name }}"><i class="fa-solid fa-location-dot"></i> {{ product.store.market.name }}</a>{% endif %}
-      </div>
-      {% if product.seller.user.profile.is_verified %}<span class="md-verified" title="Verified seller"><i class="fa-solid fa-circle-check"></i></span>{% endif %}
-      {% if product.seller.rating_avg %}<div class="md-rating"><i class="fa-solid fa-star"></i><strong>{{ product.seller.rating_avg }}</strong></div>{% endif %}
-    </div>
     <h3 class="md-product-name">{{ product.name }}</h3>
-    <p class="md-product-description">{% if product.description %}{{ product.description|truncatechars:96 }}{% elif product.category %}Fresh {{ product.name|lower }} from {{ product.store.name|default:product.seller.stall_name|default:"a local seller" }}, listed on Market Day.{% else %}Quality {{ product.name|lower }} from {{ product.store.name|default:product.seller.stall_name|default:"a Market Day seller" }}.{% endif %}</p>
+    <div class="md-seller-copy">{% if product.store %}<a class="md-shop-link" href="{% url 'public_storefront' product.store.id %}">{{ product.store.name }}</a>{% endif %}
+    {% if product.store.market %}<a class="md-market md-market-link" href="{% url 'buyer_market_products' product.store.market.id %}">{{ product.store.market.name }}</a>{% endif %}</div>
     <div class="md-price-row">
-      <div class="md-price-group"><strong>GHS {% if product.discount_percentage %}{{ product.discount_price }}{% else %}{{ product.price }}{% endif %}</strong>{% if product.discount_percentage %}<del>GHS {{ product.price }}</del><span class="md-discount">{{ product.discount_percentage }}% OFF</span>{% endif %}</div>
+      <div class="md-price-group"><strong>GH₵{% if product.discount_percentage %}{{ product.discount_price }}{% else %}{{ product.price }}{% endif %}</strong>{% if product.discount_percentage %}<del>GH₵{{ product.price }}</del><span class="md-discount">{{ product.discount_percentage }}% OFF</span>{% endif %}</div>
       <span class="md-unit">/ {{ product.unit }}</span>
     </div>
     <div class="md-product-tags">
