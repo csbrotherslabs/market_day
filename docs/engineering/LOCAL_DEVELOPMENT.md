@@ -1,6 +1,6 @@
 # MD1 Local Development and Recovery
 
-Status: committed setup contract; **installation, migration and runtime execution remain unverified** until command output is captured.
+Status: Windows Python 3.12 local checks and solo worker smoke passed; Linux worker and final audit evidence pending.
 
 ## Prerequisites
 Python 3.12, pip, Docker Engine/Compose, Git. PostgreSQL 16 and Redis 7 run as local containers with localhost-only forwarded ports. Do not connect these services to production or use production dumps. All secrets live in untracked `.env`.
@@ -33,3 +33,12 @@ For each command: environment/Python version, Git SHA, command, exit code, redac
 - The project currently uses Django's built-in user and session login. Role authorization weaknesses, persistent audit records and explicit record scope are MD1 Batch B/MD2 work, **not evidence of hardened access yet**.
 - Verify seeded demo operations only against a disposable local database. Sample/real customer data must not enter the repository, CI artifacts or screenshots.
 - If using Python 3.12 on Windows, use a supported virtual environment and WSL2 for worker processes; do not run Celery background services from an unsupervised production shell.
+
+## Windows CMD and Linux worker checkpoint
+Use `py -3.12 -m venv ..\env_ghmarket312` and activate with `..\env_ghmarket312\Scripts\activate.bat`. Install requirements. In each new CMD use `set DJANGO_ENV=development`; settings then read the local .env without overriding existing process variables. Production and test processes never automatically load .env. Keep .env out of Git and Docker build context.
+
+For existing local port conflicts set POSTGRES_PORT=15432 and REDIS_PORT=16379 in .env; set CELERY_BROKER_URL and CELERY_RESULT_BACKEND to localhost port 16379. Remove or rename the old local compose override after confirming the new configuration. Existing database credentials and named volume must be preserved. Check ports before starting. Compose defaults remain 5432 and 6379.
+
+Stop the Windows worker before Linux validation. Run `docker compose --profile worker up -d --build`, then `docker compose ps` and `docker compose logs --tail=50 worker`. From CMD run `python manage.py infrastructure_smoke` with the local development environment selected. Stop only the worker using `docker compose stop worker` if desired. Never delete volumes. The worker uses internal Docker service names and ports; host port settings are for host processes only.
+
+Run `python -m pip_audit` on the installed Python 3.12 environment after dependency changes; audit the Linux image dependencies separately before acceptance. Record exit codes. No CI until the final milestone gate.
