@@ -94,3 +94,22 @@ body.public-market{overflow-x:clip}
 .public-market .md-product-content>.md-cart-form,.public-market .md-product-content>a.md-cart-button{margin-top:auto!important;flex-shrink:0}
 .public-market .md-cart-form{display:flex;width:100%;margin-bottom:0!important;padding:0}
 .public-market .md-cart-button{box-sizing:border-box;display:flex!important;align-items:center;justify-content:center;width:100%;height:44px!important;min-height:44px!important;max-height:44px!important;margin-bottom:0!important;line-height:1.15;text-align:center}
+
+/* C15: unit-price lockup and compact seller trust panel. */
+.public-market .md-price-row{display:flex!important;flex-direction:column;align-items:stretch!important;gap:3px!important;min-width:0}
+.public-market .md-current-price{display:flex;align-items:baseline;gap:3px;white-space:nowrap;min-width:0;overflow-x:auto}
+.public-market .md-current-price strong{font-size:clamp(14px,1.3vw,19px)!important;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.public-market .md-current-price .md-unit{font-size:11px;white-space:nowrap}
+.public-market .md-price-saving{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-size:11px}
+.public-market .md-price-saving del{color:var(--muted)}
+.public-market .md-seller-panel{display:flex;align-items:flex-start;gap:7px;padding:8px;background:rgba(127,140,132,.10);border:1px solid var(--border);border-radius:8px;min-width:0}
+.public-market .md-seller-avatar{width:32px;height:32px;flex:0 0 32px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--panel);color:var(--muted)}
+.public-market .md-seller-avatar img{width:100%;height:100%;object-fit:cover}
+.public-market .md-seller-copy{flex:1;min-width:0}
+.public-market .md-store-identity{display:flex;align-items:flex-start;gap:4px;font-size:12px;font-weight:650;line-height:1.3}
+.public-market .md-store-identity a{white-space:normal;overflow-wrap:anywhere;min-width:0}
+.public-market .md-verified{color:#16865a;flex-shrink:0}
+.public-market .md-seller-rating{font-size:11px;margin:3px 0}
+.public-market .md-seller-rating i{color:#b77912}
+.public-market .md-market-link{font-size:11px;line-height:1.3;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:600px){.public-market .md-current-price strong{font-size:15px!important}.public-market .md-seller-panel{padding:6px;gap:5px}.public-market .md-seller-avatar{width:26px;height:26px;flex-basis:26px}}
