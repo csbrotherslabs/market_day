@@ -8,7 +8,7 @@ from core_app.policies import seller_products, seller_stores
 from core_app.services import validate_price, set_seller_price, record_audit
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from core_app.models import Category, Market, Order, Product, SellerProfile, SellerStore
+from core_app.models import Category, Market, Order, Product, SellerProfile, SellerStore, CatalogProduct
 
 
 STORE_TEMPLATES = {
@@ -377,7 +377,8 @@ def add_product(request):
     stores = SellerStore.objects.filter(seller=seller_profile, active=True).select_related('market').order_by('name')
 
     if request.method == 'POST':
-        name = request.POST.get('name', '').strip()
+        catalog_id = request.POST.get('catalog', '')
+        catalog = CatalogProduct.objects.filter(pk=catalog_id, active=True, category__active=True).first() if catalog_id.isdigit() else None
         price = request.POST.get('price', '').strip()
         unit = request.POST.get('unit', 'piece').strip()
         available_qty = request.POST.get('available_qty', '0').strip()
@@ -390,8 +391,8 @@ def add_product(request):
             messages.error(request, 'Create a store before adding products.')
         elif not store:
             messages.error(request, 'Select one of your stores.')
-        elif not name or not price:
-            messages.error(request, 'Name and price are required.')
+        elif not catalog or not price or request.FILES:
+            messages.error(request, 'Select an approved catalog product and enter a price. Custom images are not accepted.')
         else:
             try:
                 parsed_price = validate_price(price)
@@ -404,22 +405,21 @@ def add_product(request):
                 product = Product(
                     seller=seller_profile,
                     store=store,
-                    category_id=category_id,
-                    name=name,
+                    catalog=catalog,
+                    category=catalog.category,
+                    name=catalog.name,
                     description=description,
                     price=parsed_price,
-                    unit=unit,
+                    unit=catalog.unit,
                     available_qty=parsed_qty,
                     active=True,
                 )
-                if request.FILES.get('image'):
-                    product.image = request.FILES['image']
                 product.save()
                 record_audit(request.user, 'product.created', product)
                 messages.success(request, f'Product added to {store.name}.')
                 return redirect('seller_products')
 
-    return render(request, 'sellers_app/add_product.html', {'categories': categories, 'stores': stores})
+    return render(request, 'sellers_app/add_product.html', {'catalog_products': CatalogProduct.objects.filter(active=True, category__active=True).order_by('name'), 'stores': stores})
 
 
 @login_required
@@ -434,7 +434,9 @@ def edit_product(request, product_id):
     if request.method == 'POST':
         store_id = request.POST.get('store') or None
         store = SellerStore.objects.filter(id=store_id, seller=seller_profile, active=True).first() if store_id else None
-        if not store:
+        if request.FILES:
+            messages.error(request, 'Custom product images are not accepted.')
+        elif not store:
             messages.error(request, 'Select one of your stores.')
         else:
             try:
@@ -448,14 +450,10 @@ def edit_product(request, product_id):
                 messages.error(request, 'Enter a valid non-negative price and quantity.')
             else:
                 product.store = store
-                product.name = request.POST.get('name', product.name).strip()
                 product = set_seller_price(request.user, product.pk, parsed_price)
                 product.store = store
-                product.name = request.POST.get('name', product.name).strip()
-                product.unit = request.POST.get('unit', product.unit).strip()
                 product.available_qty = parsed_qty
                 product.description = request.POST.get('description', product.description).strip()
-                product.category_id = request.POST.get('category') or None
                 product.active = request.POST.get('active') == 'on'
                 if request.FILES.get('image'):
                     product.image = request.FILES['image']
