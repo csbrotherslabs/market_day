@@ -307,6 +307,8 @@ def register_view(request):
         role = request.POST.get('role', 'BUYER')
         phone = request.POST.get('phone', '').strip()
 
+        if role not in {'BUYER', 'SELLER', 'DRIVER'}:
+            errors['role'] = 'Select a public account type.'
         if not first_name:
             errors['first_name'] = 'First name is required.'
         if not username:
@@ -319,8 +321,12 @@ def register_view(request):
             errors['email'] = 'An account with this email already exists.'
         if password != confirm_password:
             errors['password'] = 'Passwords do not match.'
-        if len(password) < 6:
-            errors['password'] = 'Password must be at least 6 characters.'
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.exceptions import ValidationError
+        try:
+            validate_password(password, User(username=username, email=email, first_name=first_name, last_name=last_name))
+        except ValidationError as exc:
+            errors['password'] = ' '.join(exc.messages)
 
         if not errors:
             user = User.objects.create_user(
