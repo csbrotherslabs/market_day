@@ -378,15 +378,13 @@ def add_product(request):
 
     if request.method == 'POST':
         catalog_id = request.POST.get('catalog', '')
-        catalog = CatalogProduct.objects.filter(pk=catalog_id, active=True, category__active=True).first() if catalog_id.isdigit() else None
+        catalog = CatalogProduct.objects.filter(pk=catalog_id, active=True, category__active=True).first() if catalog_id.isdigit() and len(catalog_id) <= 18 else None
         price = request.POST.get('price', '').strip()
-        unit = request.POST.get('unit', 'piece').strip()
         available_qty = request.POST.get('available_qty', '0').strip()
         description = request.POST.get('description', '').strip()
-        category_id = request.POST.get('category') or None
         store_id = request.POST.get('store') or None
 
-        store = SellerStore.objects.filter(id=store_id, seller=seller_profile, active=True).first() if store_id else None
+        store = SellerStore.objects.filter(id=store_id, seller=seller_profile, active=True).first() if store_id and str(store_id).isdigit() and len(str(store_id)) <= 18 else None
         if not stores.exists():
             messages.error(request, 'Create a store before adding products.')
         elif not store:
@@ -397,7 +395,7 @@ def add_product(request):
             try:
                 parsed_price = validate_price(price)
                 parsed_qty = int(available_qty or 0)
-                if parsed_price < 0 or parsed_qty < 0:
+                if parsed_price < 0 or not 0 <= parsed_qty <= 2147483647:
                     raise ValueError
             except (InvalidOperation, ValueError, ValidationError):
                 messages.error(request, 'Enter a valid non-negative price and quantity.')
@@ -433,7 +431,7 @@ def edit_product(request, product_id):
 
     if request.method == 'POST':
         store_id = request.POST.get('store') or None
-        store = SellerStore.objects.filter(id=store_id, seller=seller_profile, active=True).first() if store_id else None
+        store = SellerStore.objects.filter(id=store_id, seller=seller_profile, active=True).first() if store_id and str(store_id).isdigit() and len(str(store_id)) <= 18 else None
         if request.FILES:
             messages.error(request, 'Custom product images are not accepted.')
         elif not store:
@@ -444,7 +442,7 @@ def edit_product(request, product_id):
                 if product.discount_price is not None and product.discount_price >= parsed_price:
                     raise ValueError
                 parsed_qty = int(request.POST.get('available_qty', product.available_qty) or 0)
-                if parsed_price < 0 or parsed_qty < 0:
+                if parsed_price < 0 or not 0 <= parsed_qty <= 2147483647:
                     raise ValueError
             except (InvalidOperation, ValueError, ValidationError):
                 messages.error(request, 'Enter a valid non-negative price and quantity.')
@@ -455,8 +453,6 @@ def edit_product(request, product_id):
                 product.available_qty = parsed_qty
                 product.description = request.POST.get('description', product.description).strip()
                 product.active = request.POST.get('active') == 'on'
-                if request.FILES.get('image'):
-                    product.image = request.FILES['image']
                 product.save()
                 messages.success(request, 'Product updated successfully.')
                 return redirect('seller_products')
