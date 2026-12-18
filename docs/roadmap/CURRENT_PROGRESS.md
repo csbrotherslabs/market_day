@@ -17,3 +17,8 @@ Implemented on the feature branch:
 **Outstanding Batch A acceptance:** execute targeted PostgreSQL runtime checks and migrations; inspect dependency audit and Docker logs; verify existing functionality; capture exact commands/results and fix defects. Discretionary GitHub CI remains reserved for MD1 final acceptance.
 
 **Next:** Batch B secure architecture, record-scoped permission foundations and audit logging (without implementing full MD2 onboarding); then B–E approval gates. No merge, deploy, paid infrastructure or governance change without explicit founder authorization. Unattended runner not configured.
+
+## Batch A final hardening — 2026-12-18
+Owner-reported evidence: Python 3.12.7 / Django 5.2.20, pip check clean, Django check clean, PostgreSQL and Redis connectivity, all migrations applied including canonical 0007 (commit 159e522), no model drift or pending migrations, five foundation tests ran without reported failures, Windows solo Celery task returned [10,20,30] SUCCESS. Audit completed by owner but outcome not supplied. Windows worker stopped.
+Implemented configurable host ports, explicit development-only dotenv loading, local override exclusions, Python version marker, optional Linux worker and infrastructure smoke command. New changes are not yet runtime validated. Earlier unverified statements above describe the initial checkpoint, not this later evidence.
+Acceptance remains open: verify new dependency install, migration/test checks, Linux worker smoke, audit outcome and production dotenv isolation. No discretionary CI, no merge.
