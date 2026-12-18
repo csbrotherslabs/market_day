@@ -17,3 +17,7 @@ class CatalogTests(SimpleTestCase):
         self.assertEqual(first.approved_image.name, second.approved_image.name)
         self.assertNotEqual(first.price, second.price)
         self.assertIsNone(Product(image='legacy.webp').approved_image)
+
+    def test_negative_discount_not_advertised(self):
+        offer = Product(price=Decimal('18.00'), discount_price=Decimal('-1.00'))
+        self.assertEqual(offer.discount_percentage, 0)
