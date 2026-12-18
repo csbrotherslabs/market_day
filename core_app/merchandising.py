@@ -23,7 +23,7 @@ def scoped_products(request):
     return Product.objects.filter(active=True, available_qty__gt=0, store__active=True,
         seller__active=True, seller__user__is_active=True, store__market__in=scoped_markets(request),
         store__seller_id=F('seller_id')).filter(Q(category__isnull=True) | Q(category__active=True)).select_related(
-        'seller', 'seller__user', 'seller__user__profile', 'store', 'store__market', 'category')
+        'seller', 'seller__user', 'seller__user__profile', 'store', 'store__market', 'category', 'catalog')
 
 def daily_selection(products):
     day = timezone.localdate().toordinal()
