@@ -1,0 +1,14 @@
+{# Reusable presentation only. No assistant endpoint or execution authority. #}
+<section class="md-assistant-panel" aria-label="Market Day assistant">
+  <h2>Market Day assistant</h2>
+  {% if user.profile.role == 'SELLER' %}
+    <p>Planned assistance with inventory, market price insights and store management.</p>
+  {% elif user.profile.role == 'DRIVER' %}
+    <p>Planned assistance with assignments and delivery updates.</p>
+  {% elif user.profile.role == 'QA' %}
+    <p>Planned assistance with inspection workflows.</p>
+  {% else %}
+    <p>Planned assistance with shopping and order updates.</p>
+  {% endif %}
+  <p>Assistant features are not yet available.</p>
+</section>
