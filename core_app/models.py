@@ -18,6 +18,7 @@ class Profile(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
 class Market(models.Model):
+    country_ref = models.ForeignKey('Country', on_delete=models.PROTECT, null=True, blank=True)
     name=models.CharField(max_length=255); city=models.CharField(max_length=100); region=models.CharField(max_length=100); country=models.CharField(max_length=120, blank=True, default=''); description=models.TextField(blank=True); latitude=models.DecimalField(max_digits=9, decimal_places=6, blank=True, null=True); longitude=models.DecimalField(max_digits=9, decimal_places=6, blank=True, null=True); active=models.BooleanField(default=True); created_at=models.DateTimeField(auto_now_add=True)
 
 class Category(models.Model):
