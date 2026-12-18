@@ -92,7 +92,7 @@ class Product(models.Model):
 
     @property
     def discount_percentage(self):
-        if self.discount_price is not None and self.price and self.discount_price < self.price:
+        if self.discount_price is not None and self.price and 0 <= self.discount_price < self.price:
             return round(((self.price - self.discount_price) / self.price) * 100)
         return 0
 
