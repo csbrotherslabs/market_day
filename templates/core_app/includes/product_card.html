@@ -4,7 +4,7 @@
     {% if is_sponsored_collection or product.promoted %}<span class="md-sponsored-badge">Sponsored</span>{% endif %}
   </div>
   <div class="md-product-content">
-    <h3 class="md-product-name">{{ product.name }}</h3>
+    <h3 class="md-product-name" title="{{ product.name }}">{{ product.name }}</h3>
     <div class="md-price-row">
       <div class="md-current-price"><strong>GH₵{% if product.discount_percentage %}{{ product.discount_price }}{% else %}{{ product.price }}{% endif %}</strong><span class="md-unit">/ {{ product.unit }}</span></div>
       <div class="md-price-saving"{% if not product.discount_percentage %} aria-hidden="true"{% endif %}>{% if product.discount_percentage %}<del>GH₵{{ product.price }}</del><span class="md-discount">{{ product.discount_percentage }}% OFF</span>{% endif %}</div>
@@ -12,7 +12,7 @@
     <div class="md-seller-panel">
       <div class="md-seller-avatar">{% if product.seller.seller_photo %}<img src="{{ product.seller.seller_photo.url }}" alt="" width="32" height="32" loading="lazy">{% elif product.seller.user.profile.profile_image %}<img src="{{ product.seller.user.profile.profile_image.url }}" alt="" width="32" height="32" loading="lazy">{% else %}<i class="fa-solid fa-user" aria-hidden="true"></i>{% endif %}</div>
       <div class="md-seller-copy">
-        <div class="md-store-identity">{% if product.store %}<a class="md-shop-link" href="{% url 'public_storefront' product.store.id %}">{{ product.store.name }}</a>{% else %}<span>{{ product.seller.stall_name|default:"Seller" }}</span>{% endif %}{% if product.seller.user.profile.is_verified %}<span class="md-verified" title="Verified seller" aria-label="Verified seller"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span>{% endif %}</div>
+        <div class="md-store-identity">{% if product.store %}<a class="md-shop-link" title="{{ product.store.name }}" href="{% url 'public_storefront' product.store.id %}">{{ product.store.name }}</a>{% else %}<span>{{ product.seller.stall_name|default:"Seller" }}</span>{% endif %}{% if product.seller.user.profile.is_verified %}<span class="md-verified" title="Verified seller" aria-label="Verified seller"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span>{% endif %}</div>
         <div class="md-seller-rating">{% if product.seller.rating_avg > 0 %}<i class="fa-solid fa-star" aria-hidden="true"></i> <span aria-label="Seller rating {{ product.seller.rating_avg }} out of 5">{{ product.seller.rating_avg|floatformat:1 }}</span>{% else %}<span>Not yet rated</span>{% endif %}</div>
         {% if product.store.market %}<a class="md-market md-market-link" href="{% url 'buyer_market_products' product.store.market.id %}"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> {{ product.store.market.name }}</a>{% endif %}
       </div>
