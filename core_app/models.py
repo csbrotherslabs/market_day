@@ -61,7 +61,28 @@ class DriverProfile(models.Model):
 class QAProfile(models.Model):
     user=models.OneToOneField(User,on_delete=models.CASCADE); region=models.CharField(max_length=100,blank=True); active=models.BooleanField(default=True)
 
+class CatalogProduct(models.Model):
+    code = models.SlugField(max_length=80, unique=True)
+    name = models.CharField(max_length=255)
+    category = models.ForeignKey(Category, on_delete=models.PROTECT)
+    unit = models.CharField(max_length=50)
+    aliases = models.CharField(max_length=255, blank=True)
+    image = models.ImageField(upload_to='catalog/', blank=True)
+    image_approved = models.BooleanField(default=False)
+    active = models.BooleanField(default=False)
+
+    def __str__(self):
+        return self.name
+
 class Product(models.Model):
+    catalog = models.ForeignKey(CatalogProduct, null=True, blank=True, on_delete=models.PROTECT, related_name='offers')
+
+    @property
+    def approved_image(self):
+        if self.catalog_id and self.catalog.image_approved and self.catalog.image:
+            return self.catalog.image
+        return None
+
     seller=models.ForeignKey(SellerProfile,on_delete=models.CASCADE,related_name='products'); store=models.ForeignKey(SellerStore,on_delete=models.SET_NULL,blank=True,null=True,related_name='products'); category=models.ForeignKey(Category,on_delete=models.SET_NULL,blank=True,null=True); name=models.CharField(max_length=255); description=models.TextField(blank=True); price=models.DecimalField(max_digits=10, decimal_places=2); unit=models.CharField(max_length=50, default='piece'); available_qty=models.PositiveIntegerField(default=0); image=models.ImageField(upload_to=seller_product_image_path, blank=True, null=True); active=models.BooleanField(default=True); created_at=models.DateTimeField(auto_now_add=True)
     discount_price=models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True)
     featured=models.BooleanField(default=False)
