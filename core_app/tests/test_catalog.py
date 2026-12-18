@@ -21,3 +21,16 @@ class CatalogTests(SimpleTestCase):
     def test_negative_discount_not_advertised(self):
         offer = Product(price=Decimal('18.00'), discount_price=Decimal('-1.00'))
         self.assertEqual(offer.discount_percentage, 0)
+
+    def test_diversity_query_uses_catalog_partition(self):
+        from core_app.merchandising import diverse_offers
+        sql = str(diverse_offers(Product.objects.order_by('-available_qty', 'pk')).query).upper()
+        self.assertIn('ROW_NUMBER()', sql)
+        self.assertIn('PARTITION BY', sql)
+        self.assertIn('LIMIT 8', sql)
+
+    def test_home_template_uses_shared_styles(self):
+        from django.template.loader import get_template
+        source = get_template('core_app/home.html').template.source
+        self.assertNotIn('<style>', source)
+        self.assertIn('md-c15', source)
