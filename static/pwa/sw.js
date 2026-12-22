@@ -1,5 +1,5 @@
 // Deliberately cache only the anonymous, self-contained offline document.
-const CACHE = 'market-day-offline-v1';
+const CACHE = 'market-day-offline-v2';
 const OFFLINE = '/pwa/offline/';
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -19,7 +19,8 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET' || request.mode !== 'navigate' || new URL(request.url).origin !== self.location.origin) return;
-  event.respondWith(fetch(request).catch(async () => {
+  event.respondWith(fetch(request, {cache: 'no-store'}).catch(async () => {
     return (await caches.match(OFFLINE, {cacheName: CACHE})) || new Response('You are offline. Reconnect to continue.', {status: 503, headers: {'Content-Type': 'text/plain'}});
   }));
 });
+

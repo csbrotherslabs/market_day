@@ -15,7 +15,7 @@
 <body>
   <a class="md-skip-link" href="#mainContent">Skip to content</a>
   <div class="app-shell" id="appShell">
-    <aside class="sidebar" id="mobileSidebar" aria-label="Marketplace navigation">
+    <aside class="sidebar" id="mobileSidebar" aria-label="Workspace navigation">
       <button type="button" class="mobile-sidebar-close" id="mobileSidebarClose" aria-label="Close navigation"><i class="fa-solid fa-xmark"></i></button>
       <div class="brand">
         <div class="brand-badge">M</div>
@@ -23,21 +23,28 @@
           <h1>Market Day</h1>
         </div>
       </div>
-      <div class='location-chip location-chip-sidebar' id='locationDisplay' data-current-city='{{ current_city|default:"" }}' data-is-authenticated='{% if user.is_authenticated %}true{% else %}false{% endif %}' data-user-role='{% if user.is_authenticated %}{{ user.profile.role }}{% endif %}'>📍 {{ current_city|default:'Set location' }} <button type='button' id='openLocationModal' class='btn btn-pill btn-secondary btn-sm'>Change</button></div>
+      <div class='location-chip location-chip-sidebar' id='locationDisplay' data-current-city='{{ current_city|default:"" }}' data-is-authenticated='{% if user.is_authenticated %}true{% else %}false{% endif %}' data-user-role='{% if user.is_authenticated %}{{ user.profile.role }}{% endif %}'>📍 <span id='locationLabel'>{{ current_city|default:'Set location' }}</span> <button type='button' id='openLocationModal' class='btn btn-pill btn-secondary btn-sm'>Change</button></div>
       <div class="menu-title">Marketplace</div>
-      <nav class="nav">
-        <a href="{% url 'home' %}" class="{% if request.path == '/' %}active{% endif %}"><span class="nav-icon"><i class="fa-solid fa-house fa-fw" aria-hidden="true"></i></span><span class="nav-label">Marketplace Home</span></a>
+      <nav class="nav" aria-label="Shopping">
+        <a aria-label="Marketplace Home" href="{% url 'home' %}" class="{% if request.path == '/' %}active{% endif %}"><span class="nav-icon"><i class="fa-solid fa-house fa-fw" aria-hidden="true"></i></span><span class="nav-label">Marketplace Home</span></a>
         {% if user.is_authenticated %}
-        <a href="{% url 'buyer_cart' %}"><span class="nav-icon"><i class="fa-solid fa-cart-shopping fa-fw" aria-hidden="true"></i></span><span class="nav-label">Cart</span></a>
-        <a href="{% url 'buyer_orders' %}"><span class="nav-icon"><i class="fa-solid fa-box fa-fw" aria-hidden="true"></i></span><span class="nav-label">My Purchases</span></a>
+        <a aria-label="Cart" href="{% url 'buyer_cart' %}" {% if request.resolver_match.url_name == "buyer_cart" %}class="active" aria-current="page"{% endif %}><span class="nav-icon"><i class="fa-solid fa-cart-shopping fa-fw" aria-hidden="true"></i></span><span class="nav-label">Cart</span></a>
+        <a aria-label="Buyer account" href="{% url 'buyer_dashboard' %}" {% if request.resolver_match.url_name == "buyer_dashboard" %}class="active" aria-current="page"{% endif %}><span class="nav-icon"><i class="fa-solid fa-user fa-fw" aria-hidden="true"></i></span><span class="nav-label">Buyer account</span></a>
+        <a aria-label="My Purchases" href="{% url 'buyer_orders' %}" {% if request.resolver_match.url_name == "buyer_orders" %}class="active" aria-current="page"{% endif %}><span class="nav-icon"><i class="fa-solid fa-box fa-fw" aria-hidden="true"></i></span><span class="nav-label">My Purchases</span></a>
         {% endif %}
       </nav>
+      {% if workspace_links %}
+      <div class="menu-title">Workspace</div>
+      <nav class="nav" aria-label="Role workspace">
+        {% for route, label, icon in workspace_links %}<a href="{% url route %}" aria-label="{{ label }}"{% if request.resolver_match.url_name == route %} class="active" aria-current="page"{% endif %}><span class="nav-icon"><i class="fa-solid fa-{{ icon }} fa-fw" aria-hidden="true"></i></span><span class="nav-label">{{ label }}</span></a>{% endfor %}
+      </nav>
+      {% endif %}
     </aside>
 
     <main class="main" id="mainContent" tabindex="-1">
       <div class="topbar">
         <div class="topbar-left">
-          <button class="icon-btn" id="collapseBtn" aria-controls="mobileSidebar" aria-label="Collapse sidebar">☰</button>
+          <button class="icon-btn" id="collapseBtn" aria-controls="mobileSidebar" aria-label="Toggle navigation">☰</button>
           <a class="md-home-link" href="{% url 'home' %}">Market Day</a>
         </div>
         <div class="topbar-right">
@@ -70,7 +77,7 @@
   </div>
 
 
-  <div class="profile-menu account-panel hidden" id="profileMenu" role="navigation" aria-labelledby="profileMenuToggle">
+  <div inert class="profile-menu account-panel hidden" id="profileMenu" role="navigation" aria-labelledby="profileMenuToggle">
     {% if user.is_authenticated %}
       <div class="account-panel-header">
         <div class="avatar account-panel-avatar">{% if user.profile.profile_image %}<img src="{{ user.profile.profile_image.url }}" alt="{{ user.get_full_name|default:user.username }}">{% else %}{{ user.first_name|default:user.username|slice:':1'|upper }}{% endif %}</div>
@@ -86,34 +93,13 @@
         <a href="{% url 'buyer_orders' %}"><i class="fa-solid fa-box fa-fw"></i><span>My Purchases</span></a>
         <a href="{% url 'buyer_cart' %}"><i class="fa-solid fa-cart-shopping fa-fw"></i><span>Cart</span></a>
       </div>
-      {% if user.profile.role == 'SELLER' %}
-      <div class="account-menu-section"><div class="account-menu-label">Selling</div>
-        <a href="{% url 'seller_dashboard' %}"><i class="fa-solid fa-chart-line fa-fw"></i><span>Seller Account</span></a>
-        <a href="{% url 'seller_products' %}"><i class="fa-solid fa-boxes-stacked fa-fw"></i><span>Products &amp; Inventory</span></a>
-        <a href="{% url 'seller_orders' %}"><i class="fa-solid fa-receipt fa-fw"></i><span>Seller Orders</span></a>
-        <a href="{% url 'seller_stores' %}"><i class="fa-solid fa-store fa-fw"></i><span>My Stores</span></a>
-      </div>{% endif %}
-      {% if user.profile.role == 'DRIVER' %}
-      <div class="account-menu-section"><div class="account-menu-label">Transport</div>
-        <a href="{% url 'driver_dashboard' %}"><i class="fa-solid fa-truck-fast fa-fw"></i><span>Load Board &amp; Assignments</span></a>
-        <a href="{% url 'driver_profile_setup' %}"><i class="fa-solid fa-id-card fa-fw"></i><span>Driver Profile</span></a>
-      </div>{% endif %}
-      {% if user.profile.role == 'QA' %}
-      <div class="account-menu-section"><div class="account-menu-label">Quality Assurance</div>
-        <a href="{% url 'qa_dashboard' %}"><i class="fa-solid fa-clipboard-check fa-fw"></i><span>Assigned Orders &amp; Inspection Queue</span></a>
-      </div>{% endif %}
-      {% if user.profile.role == 'ADMIN_STAFF' %}
-      <div class="account-menu-section"><div class="account-menu-label">Administration</div>
-        <a href="{% url 'admin_dashboard' %}"><i class="fa-solid fa-gauge-high fa-fw"></i><span>Command Center</span></a>
-        <a href="{% url 'admin_order_list' %}"><i class="fa-solid fa-list-check fa-fw"></i><span>All Orders</span></a>
-        <a href="{% url 'admin_disputes' %}"><i class="fa-solid fa-triangle-exclamation fa-fw"></i><span>Support &amp; Disputes</span></a>
-        <a href="{% url 'admin_marketplace' %}"><i class="fa-solid fa-store fa-fw"></i><span>Marketplace</span></a>
-        <a href="{% url 'admin_audit' %}"><i class="fa-solid fa-clipboard-list fa-fw"></i><span>Audit History</span></a>
-        <a href="{% url 'admin_user_list' %}"><i class="fa-solid fa-users fa-fw"></i><span>Users</span></a>
+      {% if workspace_links %}<div class="account-menu-section"><div class="account-menu-label">Workspace</div>
+      {% for route, label, icon in workspace_links %}<a href="{% url route %}"{% if request.resolver_match.url_name == route %} aria-current="page"{% endif %}><i class="fa-solid fa-{{ icon }} fa-fw" aria-hidden="true"></i><span>{{ label }}</span></a>{% endfor %}
       </div>{% endif %}
       <div class="account-menu-section account-menu-footer"><a href="{% url 'logout' %}" class="account-signout"><i class="fa-solid fa-arrow-right-from-bracket fa-fw"></i><span>Sign Out</span></a></div>
     {% else %}
       <div class="account-menu-section">
+        <button type="button" class="account-panel-close" id="profileMenuClose" aria-label="Close account menu">×</button>
         <a href="{% url 'login' %}"><i class="fa-solid fa-right-to-bracket fa-fw"></i><span>Sign in</span></a>
         <a href="{% url 'register' %}"><i class="fa-solid fa-user-plus fa-fw"></i><span>Create account</span></a>
       </div>
@@ -122,10 +108,10 @@
   <div class="mobile-sidebar-backdrop hidden" id="mobileSidebarBackdrop" aria-hidden="true"></div>
   <div class="account-drawer-backdrop hidden" id="accountDrawerBackdrop" aria-hidden="true"></div>
 
-  <div id='locationModal' class='location-modal hidden'>
+  <div id='locationModal' class='location-modal hidden' role="dialog" aria-modal="true" aria-labelledby="locationTitle">
     <div class='location-card'>
       <button id='closeLocationModal' class='btn btn-pill btn-secondary btn-sm'>Close</button>
-      <h3>Change Location</h3>
+      <h3 id="locationTitle">Change Location</h3>
       <form id='manualLocationForm' method='post' action='{% url "manual_location_update" %}'>
         {% csrf_token %}
         <input name='city' aria-label='City' placeholder='City' required>
@@ -133,7 +119,7 @@
         <input name='country' aria-label='Country' placeholder='Country' required>
         <button type='submit' class='btn btn-pill btn-primary'>Save location</button>
       </form>
-      <p class='muted' id='locationHelpText'></p>
+      <p class='muted' id='locationHelpText' role='status'></p>
     </div>
   </div>
 

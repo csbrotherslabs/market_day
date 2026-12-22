@@ -28,3 +28,19 @@ body{background:var(--bg);font-family:system-ui,-apple-system,BlinkMacSystemFont
 .md-assistant-panel p{margin:0;color:var(--muted)}
 @media(max-width:900px){.app-shell,.app-shell.collapsed{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:480px){.topbar{flex-wrap:nowrap}.topbar-left,.topbar-right{flex-wrap:nowrap;gap:6px}.md-home-link{font-size:14px}.topbar .profile-trigger{padding:0;border:0;background:none}.topbar .avatar{width:44px;height:44px}.main{padding:8px}.topbar{padding:8px}.topbar-right .navbar-cart{padding:0}.md-product-name{font-size:15px!important}.md-product-description{overflow-wrap:anywhere}}
+
+
+/* C.23: shared navigation, safe areas and native install/status affordance. */
+.sidebar .nav a[aria-current="page"], .account-panel a[aria-current="page"], .public-bottom-nav a[aria-current="page"]{color:var(--btn-green);background:var(--btn-green-soft)}
+.sidebar .nav a{min-height:44px}
+.sidebar .menu-title{margin-top:12px}
+.md-pwa-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.md-pwa-tools[hidden],.md-pwa-tools button[hidden]{display:none}
+.md-pwa-tools .md-status{flex:1 1 240px;margin:0}
+@media(max-width:900px){.sidebar{padding-bottom:max(20px,env(safe-area-inset-bottom));overscroll-behavior:contain}.mobile-sidebar-close,.account-panel-close{min-height:44px;min-width:44px}}
+@media(max-width:700px){.public-market .public-bottom-nav{padding-bottom:max(4px,env(safe-area-inset-bottom))}.public-market .public-bottom-nav a{flex:1;min-width:0;flex-direction:column;justify-content:center;gap:3px;font-size:11px}.public-market .public-bottom-nav a i{font-size:17px}.account-panel{padding-bottom:env(safe-area-inset-bottom)}}
+@media(prefers-reduced-motion:reduce){.sidebar,.profile-menu.account-panel,.mobile-sidebar-backdrop,.account-drawer-backdrop{transition:none!important}}
+.sidebar{overflow-y:auto;overflow-x:hidden}
+#locationLabel{min-width:0;overflow-wrap:anywhere}
+.location-card{max-height:calc(100dvh - 32px);overflow:auto}
+@media(max-width:900px){.topbar-right>#themeToggle{display:inline-flex;align-items:center;justify-content:center}.md-home-link{overflow:hidden;text-overflow:ellipsis;min-width:0}.topbar-left #collapseBtn{flex-shrink:0}}
