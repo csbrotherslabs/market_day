@@ -147,3 +147,6 @@ Founder reported 3/4 browser tests pass (90.025s); sole failure was immediate Si
 
 ### MD1 C.24 — founder browser acceptance
 Founder reports 4/4 browser tests passed in 88.843s after correction 28a23ef01bf384d4f5145f916d2e65c7b7215c9e. Automated browser acceptance complete. Other C.24 local final gates awaiting explicit evidence: 102 PostgreSQL functional tests, check/migration consistency, enforced demo budgets, package consistency/current dependency audit, manual real-device visual/install review. No discretionary CI, merge or deployment. Final required CI authorization remains separate.
+
+### MD1 C.24 — founder functional, performance and package acceptance
+Founder reports 102/102 tests passed in 19.453s (no skips reported), enforced demo budgets passed: home 259/105 ms, 11 SQL, 56,166 bytes; listing 44/56 ms, 6 SQL, 87,623 bytes. SQL unchanged; each page +48 bytes vs C.23 founder baseline. Pip check reports no broken requirements. Together with 4/4 browser tests in 88.843s, local automated functional/browser/demo budget/package consistency gates passed. Current CVE audit, local check/migration confirmation, real-device visual/install review and final required CI remain separate gates. No discretionary CI, merge or production deployment; founder approval required for final CI and separately for merge.
