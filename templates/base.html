@@ -91,7 +91,7 @@
         <a href="{% url 'seller_dashboard' %}"><i class="fa-solid fa-chart-line fa-fw"></i><span>Seller Account</span></a>
         <a href="{% url 'seller_products' %}"><i class="fa-solid fa-boxes-stacked fa-fw"></i><span>Products &amp; Inventory</span></a>
         <a href="{% url 'seller_orders' %}"><i class="fa-solid fa-receipt fa-fw"></i><span>Seller Orders</span></a>
-        <a href="{% url 'seller_store_setup' %}"><i class="fa-solid fa-store fa-fw"></i><span>Add Store</span></a>
+        <a href="{% url 'seller_stores' %}"><i class="fa-solid fa-store fa-fw"></i><span>My Stores</span></a>
       </div>{% endif %}
       {% if user.profile.role == 'DRIVER' %}
       <div class="account-menu-section"><div class="account-menu-label">Transport</div>
@@ -140,5 +140,6 @@
   <script defer src="{% static 'js/pwa.js' %}"></script>
 {% block extra_scripts %}{% endblock %}</body>
 </html>
+
 
 

@@ -18,6 +18,32 @@ def set_seller_price(actor, product_id, price):
         record_audit(actor, "product.price.updated", product)
     return product
 
+def validate_offer_prices(price, discount):
+    amount = validate_price(price)
+    reduced = None if discount in (None, "") else validate_price(discount)
+    if reduced is not None and reduced >= amount:
+        raise ValidationError("Discount must be less than regular price")
+    return amount, reduced
+
+
+@transaction.atomic
+def set_seller_offer_prices(actor, product_id, price, discount):
+    product = get_object_or_404(seller_products(actor).select_for_update(), pk=product_id)
+    amount, reduced = validate_offer_prices(price, discount)
+    changes = []
+    for field, value, action in (
+        ("price", amount, "product.price.updated"),
+        ("discount_price", reduced, "product.discount.updated"),
+    ):
+        if getattr(product, field) != value:
+            setattr(product, field, value)
+            changes.append(field)
+            record_audit(actor, action, product)
+    if changes:
+        product.save(update_fields=changes)
+    return product
+
+
 def validate_price(price):
     try:
         amount = Decimal(str(price))
@@ -30,3 +56,4 @@ def validate_price(price):
 def record_audit(actor, action, target):
     return AuditEvent.objects.create(actor=actor, action=action, target_type=target._meta.object_name,
                                      target_id=str(target.pk), correlation_id=uuid4())
+

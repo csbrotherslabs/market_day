@@ -88,3 +88,12 @@ Scratch SQLite: 56 tests discovered, 55 passed, 1 PostgreSQL lock test skipped; 
 
 ### MD7 future scope — founder-approved
 2026-12-22: founder approved adding the driver navigation, buyer live delivery maps and internal logistics command center to MD7. Roadmap and business contracts updated, with seven planned batches in docs/architecture/MD7_INTELLIGENT_LOGISTICS.md. Documentation only: no implementation, dependencies, paid providers, schema, CI, merge or deployment changed. MD1 C.18 acceptance and existing milestone order remain unchanged.
+
+
+### MD1 C.18 — founder functional acceptance
+Founder reports 56 tests passed in 5.980s (no skips reported). Local marketplace acceptance: home 300/139 ms, 11 SQL queries, 55,968 HTML bytes; all products 64/65 ms, 6 SQL queries, 87,425 bytes. C.19 approved on the same branch; no recorded browser acceptance for C.17/C.18.
+
+### MD1 C.19 — premium seller dashboard and business management
+Consolidated seller workspace: overview, private performance metrics, store directory and existing six-template design/edit links, filtered and paginated inventory, minimum-purchase-based stock monitoring, optional seller-controlled sale pricing, seller-scoped incoming orders, confirmation and QA handoff, 30-day delivered-order insights, responsive theme-aware layout. See docs/architecture/MD1_SELLER_WORKSPACE.md. No schema or public merchandising changes, price recommendations, payment integration, settlement policy or autonomous alerts. Existing store setup/design flows and catalog governance preserved; no discretionary CI or dev/main merge.
+
+Scratch SQLite: 63 tests discovered, 62 passed, one PostgreSQL row-lock test skipped. Seven new focused tests cover private multi-seller sums and workflow, stock minimums/pagination, discount changes/removal/audit, stale stock rejection, owner/role access, catalog listing. Django check and makemigrations dry-run passed. Identical synthetic 48-offer/3-market/6-store dataset: homepage 72/56 ms, 11 SQL queries, 54,736 HTML bytes; all products 22/22 ms, 6 SQL queries, 85,856 bytes, unchanged query/HTML contracts from C.18. Browser executable still unavailable; founder responsive visual and PostgreSQL acceptance required before closure. No CI or deployment.
