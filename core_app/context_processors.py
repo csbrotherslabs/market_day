@@ -29,8 +29,8 @@ def global_ui_context(request):
             'current_city': profile.current_city or location['current_city'],
             'current_region': profile.current_region or location['current_region'],
             'current_country': profile.current_country or location['current_country'],
-            'current_latitude': profile.current_latitude or location['current_latitude'],
-            'current_longitude': profile.current_longitude or location['current_longitude'],
+            'current_latitude': profile.current_latitude if profile.current_city else location['current_latitude'],
+            'current_longitude': profile.current_longitude if profile.current_city else location['current_longitude'],
         }
     workspace_links = WORKSPACE_LINKS.get(request.user.profile.role, ()) if request.user.is_authenticated and hasattr(request.user, 'profile') else ()
     workspace_home = workspace_links[0][0] if workspace_links else "buyer_dashboard"

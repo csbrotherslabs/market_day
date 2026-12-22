@@ -14,10 +14,11 @@
       <section class="settings-section">
         <div class="settings-section-head"><h4>Personal information</h4><p>Manage the name and contact details associated with your account.</p></div>
         <div class="settings-fields">
-          <label><span>First name</span><input type="text" name="first_name" value="{{ user.first_name }}"></label>
-          <label><span>Last name</span><input type="text" name="last_name" value="{{ user.last_name }}"></label>
-          <label><span>Email</span><input type="email" name="email" value="{{ user.email }}"></label>
-          <label><span>Phone</span><input type="text" name="phone" value="{{ profile.phone }}"></label>
+          <label><span>First name</span><input type="text" name="first_name" maxlength="150" value="{{ user.first_name }}"></label>
+          <label><span>Last name</span><input type="text" name="last_name" maxlength="150" value="{{ user.last_name }}"></label>
+          <label><span>Email</span><input type="email" name="email" maxlength="254" value="{{ user.email }}"></label>
+          <label><span>Phone</span><input type="text" name="phone" maxlength="30" value="{{ profile.phone }}"></label>
+          <label class="full-span"><span>Current password (only if changing email)</span><input type="password" name="current_password" autocomplete="current-password"></label>
         </div>
       </section>
       <section class="settings-section">
@@ -26,7 +27,7 @@
           <label><span>Theme preference</span><select name="theme_preference"><option value="dark" {% if profile.theme_preference == 'dark' %}selected{% endif %}>Dark</option><option value="light" {% if profile.theme_preference == 'light' %}selected{% endif %}>Light</option></select></label>
           <div class="profile-image-setting">
             {% if profile.profile_image %}<div class="current-profile-image"><img src="{{ profile.profile_image.url }}" alt="{{ user.get_full_name|default:user.username }}"></div>{% else %}<div class="avatar">{{ user.first_name|default:user.username|slice:':1'|upper }}</div>{% endif %}
-            <label class="profile-image-actions"><span>Profile image</span>{% if profile.profile_image %}<div class="current-profile-image-copy"><small>Current image</small><strong>{{ profile.profile_image.name }}</strong></div>{% endif %}<input type="file" name="profile_image" accept="image/*">{% if profile.profile_image %}<small class="muted">Upload a new image to replace the current one.</small>{% endif %}</label>
+            <label class="profile-image-actions"><span>Profile image</span>{% if profile.profile_image %}<div class="current-profile-image-copy"><small>Current image</small><strong>{{ profile.profile_image.name }}</strong></div>{% endif %}<input type="file" name="profile_image" accept="image/jpeg,image/png,image/webp">{% if profile.profile_image %}<small class="muted">Upload a new image to replace the current one.</small>{% endif %}</label>
           </div>
         </div>
       </section>
@@ -48,7 +49,7 @@
       <div class="account-info-item"><span>Account type</span><strong>{{ profile.get_role_display }}</strong></div>
       <div class="account-info-item"><span>Location</span><strong>{% if profile.current_city %}{{ profile.current_city }}{% if profile.current_region %}, {{ profile.current_region }}{% endif %}{% if profile.current_country %}, {{ profile.current_country }}{% endif %}{% else %}Not provided{% endif %}</strong></div>
     </div>
-    <div class="account-page-actions"><a class="btn btn-primary btn-sm" href="{% url 'profile' %}?view=settings">Edit account information</a>{% if profile.role == 'SELLER' or profile.role == 'SUPER_USER' or profile.role == 'ADMIN_STAFF' %}<a class="btn btn-secondary btn-sm" href="{% url 'seller_dashboard' %}">Seller Account</a>{% endif %}</div>
+    <div class="account-page-actions"><a class="btn btn-primary btn-sm" href="{% url 'profile' %}?view=settings">Edit account information</a>{% if workspace_links %}<a class="btn btn-secondary btn-sm" href="{% url workspace_home %}">Open workspace</a>{% endif %}</div>
   </div>
 {% endif %}
 </div>

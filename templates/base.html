@@ -96,7 +96,7 @@
       {% if workspace_links %}<div class="account-menu-section"><div class="account-menu-label">Workspace</div>
       {% for route, label, icon in workspace_links %}<a href="{% url route %}"{% if request.resolver_match.url_name == route %} aria-current="page"{% endif %}><i class="fa-solid fa-{{ icon }} fa-fw" aria-hidden="true"></i><span>{{ label }}</span></a>{% endfor %}
       </div>{% endif %}
-      <div class="account-menu-section account-menu-footer"><a href="{% url 'logout' %}" class="account-signout"><i class="fa-solid fa-arrow-right-from-bracket fa-fw"></i><span>Sign Out</span></a></div>
+      <div class="account-menu-section account-menu-footer"><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit" class="account-signout"><i class="fa-solid fa-arrow-right-from-bracket fa-fw" aria-hidden="true"></i><span>Sign Out</span></button></form></div>
     {% else %}
       <div class="account-menu-section">
         <button type="button" class="account-panel-close" id="profileMenuClose" aria-label="Close account menu">×</button>
@@ -114,9 +114,9 @@
       <h3 id="locationTitle">Change Location</h3>
       <form id='manualLocationForm' method='post' action='{% url "manual_location_update" %}'>
         {% csrf_token %}
-        <input name='city' aria-label='City' placeholder='City' required>
-        <input name='region' aria-label='Region' placeholder='State/Region' required>
-        <input name='country' aria-label='Country' placeholder='Country' required>
+        <input name='city' maxlength='120' aria-label='City' placeholder='City' required>
+        <input name='region' maxlength='120' aria-label='Region' placeholder='State/Region' required>
+        <input name='country' maxlength='120' aria-label='Country' placeholder='Country' required>
         <button type='submit' class='btn btn-pill btn-primary'>Save location</button>
       </form>
       <p class='muted' id='locationHelpText' role='status'></p>

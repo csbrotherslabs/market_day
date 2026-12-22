@@ -18,6 +18,7 @@
   function showModal() {
     previousFocus = document.activeElement;
     modal.classList.remove('hidden');
+    if (!navigator.onLine) explain('You are offline. Reconnect before saving your location.');
     closer?.focus();
   }
   function hideModal() {
@@ -44,6 +45,7 @@
       }
     }, () => explain('Location permission unavailable. You can set your location manually.'), {enableHighAccuracy:true,timeout:10000,maximumAge:0});
   }
+  window.addEventListener('offline', () => explain('You are offline. Reconnect before saving your location.'));
   opener?.addEventListener('click', showModal);
   closer?.addEventListener('click', hideModal);
   modal.addEventListener('keydown', event => {

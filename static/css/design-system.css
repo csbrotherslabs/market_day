@@ -44,3 +44,12 @@ body{background:var(--bg);font-family:system-ui,-apple-system,BlinkMacSystemFont
 #locationLabel{min-width:0;overflow-wrap:anywhere}
 .location-card{max-height:calc(100dvh - 32px);overflow:auto}
 @media(max-width:900px){.topbar-right>#themeToggle{display:inline-flex;align-items:center;justify-content:center}.md-home-link{overflow:hidden;text-overflow:ellipsis;min-width:0}.topbar-left #collapseBtn{flex-shrink:0}}
+
+/* C.24: native account action and recovery screens share existing tokens. */
+.profile-menu.account-panel .account-signout{display:flex;align-items:center;gap:11px;min-height:44px;width:100%;padding:10px 11px;border:0;border-radius:11px;background:transparent;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.profile-menu.account-panel .account-signout i{width:18px;color:var(--muted);text-align:center}
+.md-recovery{display:grid;gap:16px;min-width:0}
+.md-recovery h1,.md-recovery p{margin:0;overflow-wrap:anywhere}
+.md-recovery h1{font-size:clamp(22px,4vw,28px);line-height:1.2}
+.md-recovery .errorlist{margin:0;padding-left:18px;color:var(--text);font-size:14px;overflow-wrap:anywhere}
+.md-recovery input{min-width:0}
