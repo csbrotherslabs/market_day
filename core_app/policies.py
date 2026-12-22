@@ -26,16 +26,23 @@ def seller_stores(user):
 def driver_assignments(user):
     return DeliveryAssignment.objects.filter(driver=user) if has_role(user, {"DRIVER"}) else DeliveryAssignment.objects.none()
 
-def qa_orders(user):
+def qa_region_orders(user):
     if not has_role(user, {"QA"}):
         return Order.objects.none()
     profile = getattr(user, "qaprofile", None)
     if not profile or not profile.active or not profile.region.strip():
         return Order.objects.none()
-    return Order.objects.filter(market__region__iexact=profile.region.strip(),
-                                status__in=("QA_PENDING", "SELLER_CONFIRMED")).filter(Q(status="QA_PENDING") | Q(checkout_key__isnull=True))
+    return Order.objects.filter(market__region__iexact=profile.region.strip())
+
+
+def qa_orders(user):
+    return qa_region_orders(user).filter(
+        Q(status="QA_PENDING") | Q(status="SELLER_CONFIRMED", checkout_key__isnull=True)
+    )
+
 
 def require_role(user, roles):
     if not has_role(user, roles):
         raise PermissionDenied("Action not permitted")
+
 

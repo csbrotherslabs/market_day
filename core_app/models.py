@@ -141,6 +141,8 @@ class OrderTrackingEvent(models.Model):
 
 
 class OrderItem(models.Model):
+    QA_CONDITIONS = [("PASS", "Acceptable"), ("PARTIAL", "Partly acceptable"), ("FAIL", "Unacceptable"), ("MISSING", "Unavailable")]
+    qa_condition = models.CharField(max_length=12, choices=QA_CONDITIONS, blank=True, default="")
     unit_snapshot = models.CharField(max_length=50, blank=True, default="")
     reserved_qty = models.DecimalField(max_digits=13, decimal_places=3, default=0, validators=[MinValueValidator(0)])
     seller_stage = models.CharField(max_length=16, default="PENDING", choices=[("PENDING","Pending"),("CONFIRMED","Confirmed"),("READY","Ready")])
@@ -155,8 +157,24 @@ class OrderItem(models.Model):
         ]
 
 class QAReport(models.Model):
+    packed_at = models.DateTimeField(null=True, blank=True)
+    packed_by = models.ForeignKey(User, on_delete=models.PROTECT, null=True, blank=True, related_name="packed_qa_reports")
     RESULT_CHOICES=[('APPROVED','Approved'),('PARTIAL','Partial'),('REJECTED','Rejected')]
     order=models.OneToOneField(Order,on_delete=models.CASCADE); qa_user=models.ForeignKey(User,on_delete=models.CASCADE); result=models.CharField(max_length=20,choices=RESULT_CHOICES); notes=models.TextField(blank=True); inspection_image=models.ImageField(upload_to=qa_inspection_image_path, blank=True, null=True); created_at=models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(
+            condition=(models.Q(packed_at__isnull=True, packed_by__isnull=True) |
+                       models.Q(packed_at__isnull=False, packed_by__isnull=False, result="APPROVED")),
+            name="qa_packing_requires_approval_and_actor",
+        )]
+
+
+class QAInspectionEvidence(models.Model):
+    """Bounded private, sanitized pilot evidence; never served via public MEDIA_URL."""
+    report = models.OneToOneField(QAReport, on_delete=models.CASCADE, related_name="private_evidence")
+    image_webp = models.BinaryField(max_length=1048576, editable=False)
+
 
 class DeliveryAssignment(models.Model):
     STATUS_CHOICES=[('ASSIGNED','Assigned'),('ACCEPTED','Accepted'),('DECLINED','Declined'),('COMPLETED','Completed')]
@@ -195,5 +213,6 @@ class AuditEvent(models.Model):
     correlation_id = models.UUIDField()
     reason = models.CharField(max_length=200, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
 
 

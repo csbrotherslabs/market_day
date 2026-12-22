@@ -7,7 +7,10 @@ from core_app.services import record_audit
 from core_app.ordering import cancel_locked_order
 from core_app.order_tracking import set_order_status
 from django.db import transaction
-from core_app.models import AdminActionLog, DeliveryAssignment, Dispute, DriverProfile, Order
+from core_app.models import AdminActionLog, DeliveryAssignment, Dispute, DriverProfile, Order, QAReport, QAInspectionEvidence
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET
+from qa_app.views import evidence_response
 
 
 @login_required
@@ -34,6 +37,7 @@ def order_list(request):
 
 @login_required
 @role_required(['ADMIN_STAFF'])
+@never_cache
 @transaction.atomic
 def order_detail(request, order_id):
     order = get_object_or_404(Order.objects.select_for_update() if request.method == 'POST' else Order.objects.all(), id=order_id)
@@ -42,7 +46,7 @@ def order_detail(request, order_id):
         action = request.POST.get('action')
         if action == 'assign_driver':
             if order.status != 'DRIVER_PENDING_ASSIGNMENT':
-                messages.error(request, 'Only QA-approved orders can be assigned.')
+                messages.error(request, 'Only orders released after QA packaging can be assigned.')
                 return redirect('admin_order_detail', order_id=order.id)
             driver_id = request.POST.get('driver_id', '')
             if not driver_id.isascii() or not driver_id.isdigit() or len(driver_id) > 18:
@@ -76,7 +80,21 @@ def order_detail(request, order_id):
             record_audit(request.user, 'order.disputed', order)
             messages.success(request, 'Order marked as disputed.')
         return redirect('admin_order_detail', order_id=order.id)
-    return render(request, 'adminops_app/order_detail.html', {'order': order, 'drivers': drivers})
+    report = QAReport.objects.filter(order=order).first()
+    return render(request, 'adminops_app/order_detail.html', {
+        'order': order, 'drivers': drivers, 'items': order.items.select_related("product"),
+        'qa_report': report, 'qa_photo': bool(report and QAInspectionEvidence.objects.filter(report=report).exists()),
+    })
+
+
+@login_required
+@role_required(["ADMIN_STAFF"])
+@never_cache
+@require_GET
+def qa_photo(request, order_id):
+    # Same authorized operations scope as order_detail.
+    return evidence_response(get_object_or_404(Order, pk=order_id))
+
 
 
 @login_required

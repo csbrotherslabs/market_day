@@ -12,7 +12,7 @@ LABELS = {
     "CREATED": ("Order placed", "Awaiting seller confirmation."),
     "SELLER_CONFIRMED": ("Seller confirmed", "The sellers are preparing your order."),
     "QA_PENDING": ("Quality check", "Your products are awaiting inspection."),
-    "QA_APPROVED": ("Quality check completed", "Your products passed inspection."),
+    "QA_APPROVED": ("Quality check completed", "Your products passed inspection and await packaging."),
     "DRIVER_PENDING_ASSIGNMENT": ("Awaiting driver", "A driver has not been confirmed yet."),
     "DRIVER_ASSIGNED": ("Driver assigned", "Delivery is being coordinated."),
     "OUT_FOR_DELIVERY": ("Out for delivery", "Your order is on its way."),

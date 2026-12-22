@@ -122,10 +122,10 @@ class FractionalOrderTests(TestCase):
         item = order.items.get()
         url = reverse("qa_order_review", args=[order.pk])
         self.assertContains(self.client.get(url), "Approved Tomatoes")
-        self.client.post(url, {"result": "APPROVED", f"approved_{item.pk}": "0.5"})
+        self.client.post(url, {"result": "APPROVED", f"approved_{item.pk}": "0.5", f"condition_{item.pk}": "PASS"})
         item.refresh_from_db()
         self.assertIsNone(item.qty_approved)
-        self.client.post(url, {"result": "PARTIAL", f"approved_{item.pk}": "0.625"})
+        self.client.post(url, {"result": "PARTIAL", f"approved_{item.pk}": "0.625", f"condition_{item.pk}": "PASS", "notes": "Short quantity"})
         order.refresh_from_db()
         item.refresh_from_db()
         self.assertEqual((order.status, item.qty_approved, order.total, item.reserved_qty),
@@ -218,3 +218,4 @@ class ReservationConcurrencyTests(TransactionTestCase):
         product.refresh_from_db()
         self.assertEqual(product.available_qty, D("0"))
         self.assertEqual(Order.objects.count(), 1)
+

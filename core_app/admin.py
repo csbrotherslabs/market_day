@@ -30,7 +30,17 @@ class OrderItemAdmin(admin.ModelAdmin):
         return False
     def has_delete_permission(self, request, obj=None):
         return False
-admin.site.register(QAReport)
+@admin.register(QAReport)
+class QAReportAdmin(admin.ModelAdmin):
+    exclude = ("inspection_image",)
+    readonly_fields = tuple(field.name for field in QAReport._meta.fields if field.name != "inspection_image")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
 admin.site.register(DeliveryAssignment)
 admin.site.register(Dispute)
 admin.site.register(AdminActionLog)

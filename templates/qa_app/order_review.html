@@ -1,6 +1,34 @@
-{% extends 'base.html' %}
-{% block title %}QA Review{% endblock %}
-{% block content %}
-<div class="two-col-grid"><div class="card"><div class="section-head"><h3>Order #{{ order.id }}</h3><span class="pill">QA</span></div><div class="stack-list">{% for item in items %}<div class="list-card no-link"><div><h4>{{ item.product.name }}</h4><p>Requested: {{ item.qty_requested|floatformat:"-3" }} {{ item.unit_snapshot|default:"(historical unit unknown)" }}</p></div><span class="pill">GHS {{ item.line_total }}</span></div>{% endfor %}</div></div><div class="card"><div class="section-head"><h3>Submit review</h3><span class="pill">Decision</span></div><form method="POST" class="form-grid">{% csrf_token %}{% for item in items %}<label><span>Approved {{ item.product.name }} ({{ item.unit_snapshot|default:"historical count" }})</span><input type="number" name="approved_{{ item.pk }}" min="0" max="{{ item.qty_requested|stringformat:'s' }}" step="{% if item.unit_snapshot == 'kg' or item.unit_snapshot == 'litre' %}0.001{% else %}1{% endif %}" value="{{ item.qty_requested|stringformat:'s' }}" required></label>{% endfor %}<p>Enter actual accepted quantities. Partial or rejected orders remain in exception handling; the original order total is unchanged.</p><label><span>Result</span><select name="result"><option value="APPROVED">Approved</option><option value="PARTIAL">Partial</option><option value="REJECTED">Rejected</option></select></label><label><span>Notes</span><textarea name="notes" rows="5">{% if existing_report %}{{ existing_report.notes }}{% endif %}</textarea></label><button class="btn btn-primary" type="submit">Save QA decision</button></form></div></div>
+{% extends "qa_app/workspace_base.html" %}
+{% block title %}Inspection · Order #{{ order.pk }}{% endblock %}
+{% block qa_content %}
+<a class="shop-back" href="{% url 'qa_dashboard' %}">← Inspection queue</a>
+<header class="shop-heading"><div><h1>Order #{{ order.pk }}</h1><p>{{ order.market.name }} · {{ order.created_at|date:"M j, Y · H:i" }}</p></div><span class="qa-state" data-status="{{ order.status }}">{{ order.get_status_display }}</span></header>
+<div class="qa-steps" aria-label="Fulfillment progress"><div><i class="fa-solid fa-store" aria-hidden="true"></i> Seller handoff</div><div {% if can_inspect %}aria-current="step"{% endif %}><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> Inspection</div><div {% if can_pack %}aria-current="step"{% endif %}><i class="fa-solid fa-box" aria-hidden="true"></i> Packaging</div><div {% if report.packed_at %}aria-current="step"{% endif %}><i class="fa-solid fa-truck" aria-hidden="true"></i> Dispatch</div></div>
+<form method="post" enctype="multipart/form-data" class="shop-layout qa-review">{% csrf_token %}
+<section class="shop-panel qa-section"><h2>Products to verify</h2>{% if can_inspect %}<p class="shop-muted">Confirm product identity, inspect condition and enter the actual accepted quantity. Do not substitute or convert historical units.</p>{% endif %}
+{% for row in rows %}{% with item=row.item %}
+<article class="qa-item">
+<div class="qa-item-heading">{% include "buyers_app/includes/product_thumbnail.html" with product=item.product %}<div><h3>{{ item.product.name }}</h3><p>{{ item.product.store.name|default:"Store not recorded" }} · Seller #{{ item.seller_id }}</p><p>Requested: <strong>{{ item.qty_requested|floatformat:"-3" }} {{ item.unit_snapshot|default:"(historical unit unknown)" }}</strong></p></div></div>
+{% if can_inspect %}
+<div class="qa-item-fields"><label for="approved_{{ item.pk }}">Approved {{ item.product.name }} ({{ item.unit_snapshot|default:"historical count" }})<input id="approved_{{ item.pk }}" name="approved_{{ item.pk }}" type="number" min="0" max="{{ item.qty_requested|stringformat:'s' }}" step="{% if item.unit_snapshot == 'kg' or item.unit_snapshot == 'litre' %}0.001{% else %}1{% endif %}" value="{{ row.amount }}" required></label>
+<label for="condition_{{ item.pk }}">Product condition<select id="condition_{{ item.pk }}" name="condition_{{ item.pk }}" required><option value="">Select condition</option>{% for key,label in conditions %}<option value="{{ key }}" {% if row.condition == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label></div>
+{% else %}<div class="qa-item-fields qa-readings"><div><span>Accepted quantity</span><strong>{% if item.qty_approved is not None %}{{ item.qty_approved|floatformat:"-3" }} {{ item.unit_snapshot }}{% else %}Not recorded{% endif %}</strong></div><div><span>Condition</span><strong>{{ item.get_qa_condition_display|default:"Not recorded" }}</strong></div></div>{% endif %}
+</article>
+{% endwith %}{% empty %}<p class="shop-muted">No products recorded for this order.</p>{% endfor %}</section>
+<aside class="shop-panel qa-section qa-decision">
+{% if can_inspect %}<h2>Inspection decision</h2><label for="result">Overall result<select id="result" name="result" required><option value="">Select decision</option><option value="APPROVED" {% if posted_result == 'APPROVED' %}selected{% endif %}>Approved</option><option value="PARTIAL" {% if posted_result == 'PARTIAL' %}selected{% endif %}>Partially approved</option><option value="REJECTED" {% if posted_result == 'REJECTED' %}selected{% endif %}>Rejected</option></select></label>
+<label for="notes">Inspection notes<textarea id="notes" name="notes" rows="4" maxlength="2000" placeholder="Required for partial or rejected orders">{{ posted_notes }}</textarea></label>
+<label for="photo">Inspection photo (optional)<input type="file" name="photo" id="photo" accept="image/jpeg,image/png,image/webp"><small>One product photo, up to 5 MB. Avoid people, addresses and personal documents.</small></label>
+<div class="shop-notice">Partial or rejected orders stay with operations. Original order totals and stock reservations remain unchanged.</div>
+<button class="shop-primary" name="action" value="inspect" type="submit">Submit inspection</button>
+{% elif report %}
+<h2>Inspection record</h2><span class="qa-state" data-status="{{ report.result }}">{{ report.get_result_display }}</span><p class="shop-muted">Reviewed {{ report.created_at|date:"M j, Y · H:i" }}</p>
+{% if report.notes %}<p class="qa-notes">{{ report.notes }}</p>{% endif %}
+{% if has_photo %}<a href="{% url 'qa_inspection_photo' order.pk %}"><img class="qa-evidence" src="{% url 'qa_inspection_photo' order.pk %}" alt="Recorded inspection evidence" loading="lazy"></a>{% endif %}
+{% if can_pack %}<div class="qa-pack"><h2>Packaging confirmation</h2><p class="shop-muted">Confirm only after all accepted products are securely packaged and ready for collection.</p><label class="qa-check"><input type="checkbox" name="packed" value="yes" required> All inspected products are packed and ready.</label><button class="shop-primary" name="action" value="pack" type="submit">Release for driver assignment</button></div>
+{% elif report.packed_at %}<div class="shop-notice">Packaging confirmed {{ report.packed_at|date:"M j, Y · H:i" }}.</div>
+{% elif report.result != "APPROVED" %}<div class="shop-notice">Operations review required. This order cannot be released for delivery.</div>
+{% else %}<div class="shop-notice">No packaging action available. Historical or incomplete records require operations review.</div>{% endif %}
+{% else %}<h2>Inspection unavailable</h2><p class="shop-muted">This order requires operations review.</p>{% endif %}
+</aside></form>
 {% endblock %}
-

@@ -88,7 +88,10 @@ class BuyerAccountTests(TestCase):
             seller_transition(order, self.seller, "qa_pending")
         item = order.items.get()
         self.login(self.qa)
-        self.client.post(reverse("qa_order_review", args=[order.pk]), {"result": "APPROVED", f"approved_{item.pk}": "0.25"})
+        self.client.post(reverse("qa_order_review", args=[order.pk]), {"result": "APPROVED", f"approved_{item.pk}": "0.25", f"condition_{item.pk}": "PASS"})
+        order.refresh_from_db()
+        self.assertEqual(order.status, "QA_APPROVED")
+        self.client.post(reverse("qa_order_review", args=[order.pk]), {"action": "pack", "packed": "yes"})
         self.login(self.admin)
         self.client.post(reverse("admin_order_detail", args=[order.pk]), {"action": "assign_driver", "driver_id": self.driver.pk})
         assignment = DeliveryAssignment.objects.get(order=order)
@@ -102,7 +105,7 @@ class BuyerAccountTests(TestCase):
         order.refresh_from_db()
         self.assertEqual(order.status, "DELIVERED")
         self.assertEqual(list(order.tracking_events.order_by("pk").values_list("status", flat=True)),
-            ["CREATED", "SELLER_CONFIRMED", "QA_PENDING", "DRIVER_PENDING_ASSIGNMENT", "DRIVER_ASSIGNED", "OUT_FOR_DELIVERY", "DELIVERED"])
+            ["CREATED", "SELLER_CONFIRMED", "QA_PENDING", "QA_APPROVED", "DRIVER_PENDING_ASSIGNMENT", "DRIVER_ASSIGNED", "OUT_FOR_DELIVERY", "DELIVERED"])
         self.login(self.buyer)
         self.assertContains(self.client.get(reverse("buyer_order_detail", args=[order.pk])), "Delivered")
 
