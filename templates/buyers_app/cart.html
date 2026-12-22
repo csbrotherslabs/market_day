@@ -1,32 +1,13 @@
 {% extends 'base.html' %}
-{% block title %}Cart{% endblock %}
+{% load static %}
+{% block title %}Shopping cart · Market Day{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/shopping.css' %}">{% endblock %}
 {% block content %}
-<div class="two-col-grid">
-  <div class="card">
-    <div class="section-head"><h3>Your cart</h3><span class="pill">{{ items|length }} items</span></div>
-    <div class="stack-list">
-      {% for item in items %}
-      <div class="list-card no-link" style="flex-wrap:wrap">
-        {% if item.unavailable_id %}
-          <p>Product unavailable or quantity invalid. Remove and add again.</p>
-          <form method="post" action="{% url 'remove_from_cart' item.unavailable_id %}">{% csrf_token %}<button class="btn btn-secondary">Remove</button></form>
-        {% else %}
-          <div><h4>{{ item.product.name }}</h4><p>GHS {{ item.unit_price }} / {{ item.product.unit }}</p></div>
-          <form method="post" action="{% url 'update_cart' item.product.id %}" class="inline-action-form">{% csrf_token %}
-            <label>Quantity ({{ item.product.unit }}) <input type="number" name="qty" min="{{ item.minimum|stringformat:'s' }}" step="{{ item.increment|stringformat:'s' }}" max="{{ item.product.available_qty|stringformat:'s' }}" value="{{ item.qty|stringformat:'s' }}" required style="max-width:110px"></label><button class="btn btn-secondary">Update</button>
-          </form>
-          <span class="pill">GHS {{ item.line_total }}</span>
-          <form method="post" action="{% url 'remove_from_cart' item.product.id %}">{% csrf_token %}<button class="btn btn-secondary">Remove</button></form>
-        {% endif %}
-      </div>
-      {% empty %}<div class="empty-state">Your cart is empty.</div>{% endfor %}
-    </div>
-  </div>
-  <div class="card">
-    <div class="section-head"><h3>Summary</h3><span class="pill">Checkout</span></div>
-    {% if items and not invalid %}<div class="summary-block"><div><span>Subtotal</span><strong>GHS {{ subtotal }}</strong></div><div><span>Delivery</span><strong>GHS {{ delivery_fee }}</strong></div><div><span>Total</span><strong>GHS {{ total }}</strong></div></div>
-    <a class="btn btn-primary full-btn" href="{% url 'buyer_checkout' %}">Proceed to checkout</a>{% elif invalid %}<p>Resolve unavailable items before checkout.</p><form method="post" action="{% url 'clear_cart' %}">{% csrf_token %}<button class="btn btn-secondary">Clear cart</button></form>{% endif %}
-  </div>
-</div>
+<section class="shop-page" aria-labelledby="shop-title">
+  <header class="shop-heading"><div><h1 id="shop-title">Shopping cart</h1><p>Review your products before checkout.</p></div><a class="shop-back" href="{% url 'product_collection' 'all' %}">Browse products</a></header>
+  <nav class="shop-progress" aria-label="Order progress"><span aria-current="step"><i class="fa-solid fa-cart-shopping" aria-hidden="true"></i> Cart</span><span>Delivery</span><span>Order placed</span></nav>
+  <div id="cart-feedback" class="shop-feedback" role="status" aria-live="polite" tabindex="-1"></div>
+  <div id="cart-content">{% include 'buyers_app/includes/cart_content.html' %}</div>
+</section>
 {% endblock %}
-
+{% block extra_scripts %}<script defer src="{% static 'js/shopping.js' %}"></script>{% endblock %}

@@ -41,25 +41,35 @@ def purchase_quantity(product, value):
     return amount
 
 
+def valid_cart_key(key):
+    return (isinstance(key, str) and key.isascii() and key.isdigit()
+            and len(key) <= 18 and str(int(key)) == key)
+
+
+def priced_line(product, value):
+    rule = offer_measurement(product)
+    qty = purchase_quantity(product, value)
+    price = effective_price(product)
+    return {"product": product, "qty": qty, "unit_price": price,
+            "line_total": line_total(price, qty), "minimum": rule.minimum,
+            "increment": rule.increment}
+
+
+def cart_totals(items):
+    subtotal = money(sum((item["line_total"] for item in items), Decimal("0")))
+    return subtotal, DELIVERY_FEE, money(subtotal + DELIVERY_FEE)
+
+
 def cart_lines(cart, *, lock=False):
-    if not cart or any(not isinstance(key, str) or not key.isascii() or
-                       not key.isdigit() or len(key) > 18 or str(int(key)) != key for key in cart):
+    if not cart or not all(valid_cart_key(key) for key in cart):
         raise ValueError("Your cart is empty or invalid.")
     products = purchasable_products().filter(pk__in=cart.keys()).order_by("pk")
     if lock:
         products = products.select_for_update(of=("self",))
-    items = []
-    for product in products:
-        rule = offer_measurement(product)
-        qty = purchase_quantity(product, cart[str(product.pk)])
-        price = effective_price(product)
-        items.append({"product": product, "qty": qty, "unit_price": price,
-                      "line_total": line_total(price, qty), "minimum": rule.minimum,
-                      "increment": rule.increment})
+    items = [priced_line(product, cart[str(product.pk)]) for product in products]
     if len(items) != len(cart):
         raise ValueError("One or more cart products are no longer available.")
-    subtotal = money(sum((item["line_total"] for item in items), Decimal("0")))
-    return items, subtotal, DELIVERY_FEE, money(subtotal + DELIVERY_FEE)
+    return items, *cart_totals(items)
 
 
 def quote_snapshot(items, total):
@@ -154,3 +164,4 @@ def seller_transition(order, seller, action):
     elif not order.items.filter(seller_stage="PENDING").exists():
         order.status = "SELLER_CONFIRMED"
     order.save(update_fields=["status"])
+

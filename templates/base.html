@@ -11,7 +11,7 @@
   <meta name="theme-color" content="#08643d">
   <link rel="apple-touch-icon" href="{% url 'pwa_icon' 192 %}">
   <link rel="stylesheet" href="{% static 'css/design-system.css' %}">
-</head>
+{% block extra_head %}{% endblock %}</head>
 <body>
   <a class="md-skip-link" href="#mainContent">Skip to content</a>
   <div class="app-shell" id="appShell">
@@ -137,5 +137,6 @@
   <script defer src="{% static 'js/app.js' %}"></script>
   <script defer src="{% static 'core_app/js/location.js' %}"></script>
   <script defer src="{% static 'js/pwa.js' %}"></script>
-</body>
+{% block extra_scripts %}{% endblock %}</body>
 </html>
+
