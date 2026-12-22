@@ -5,6 +5,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from core_app.decorators import role_required
 from core_app.services import record_audit
 from core_app.ordering import cancel_locked_order
+from core_app.order_tracking import set_order_status
 from django.db import transaction
 from core_app.models import AdminActionLog, DeliveryAssignment, Dispute, DriverProfile, Order
 
@@ -43,14 +44,16 @@ def order_detail(request, order_id):
             if order.status != 'DRIVER_PENDING_ASSIGNMENT':
                 messages.error(request, 'Only QA-approved orders can be assigned.')
                 return redirect('admin_order_detail', order_id=order.id)
-            driver_id = request.POST.get('driver_id')
-            driver = get_object_or_404(User, id=driver_id, profile__role='DRIVER')
+            driver_id = request.POST.get('driver_id', '')
+            if not driver_id.isascii() or not driver_id.isdigit() or len(driver_id) > 18:
+                messages.error(request, 'Select an active driver.')
+                return redirect('admin_order_detail', order_id=order.id)
+            driver = get_object_or_404(User, id=driver_id, profile__role='DRIVER', is_active=True)
             assignment, created = DeliveryAssignment.objects.update_or_create(
                 order=order,
                 defaults={'driver': driver, 'assigned_by': request.user, 'status': 'ASSIGNED'}
             )
-            order.status = 'DRIVER_ASSIGNED'
-            order.save(update_fields=['status'])
+            set_order_status(order, 'DRIVER_ASSIGNED')
             AdminActionLog.objects.create(admin_user=request.user, action_type='Assign Driver', target_type='Order', target_id=order.id, details=f'Driver: {driver.username}')
             record_audit(request.user, 'order.driver.assigned', order)
             messages.success(request, 'Driver assigned successfully.')
@@ -65,8 +68,10 @@ def order_detail(request, order_id):
             record_audit(request.user, 'order.cancelled', order)
             messages.success(request, 'Order cancelled.')
         elif action == 'mark_disputed':
-            order.status = 'DISPUTED'
-            order.save(update_fields=['status'])
+            if order.status in ('CANCELLED', 'DISPUTED'):
+                messages.error(request, 'This order cannot be moved to disputed status.')
+                return redirect('admin_order_detail', order_id=order.id)
+            set_order_status(order, 'DISPUTED')
             AdminActionLog.objects.create(admin_user=request.user, action_type='Mark Disputed', target_type='Order', target_id=order.id)
             record_audit(request.user, 'order.disputed', order)
             messages.success(request, 'Order marked as disputed.')
@@ -102,4 +107,5 @@ def dispute_list(request):
         messages.success(request, 'Dispute updated successfully.')
         return redirect('admin_disputes')
     return render(request, 'adminops_app/disputes.html', {'disputes': disputes})
+
 

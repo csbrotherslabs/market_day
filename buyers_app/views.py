@@ -9,11 +9,15 @@ from django.http import JsonResponse
 from django.template.loader import render_to_string
 from django.views.decorators.cache import never_cache
 from buyers_app.shopping import shopping_context, checkout_context
-from buyers_app.forms import DeliveryForm
+from buyers_app.forms import DeliveryForm, SupportForm, CancellationRequestForm, OrderRatingForm
+from buyers_app.purchases import (own_orders, account_context, history_query, detail_context, FILTERS, OPEN_CASE, CANCELLATION)
+from django.core.paginator import Paginator
+from django.db import transaction
+from core_app.services import record_audit
 from django.db.models import F, Q, Case, When
 from django.shortcuts import get_object_or_404, redirect, render
 from core_app.decorators import role_required
-from core_app.models import Dispute, Market, Order, OrderItem, Product, Rating
+from core_app.models import Dispute, Market, Product, Rating
 
 SHOPPER_ROLES = ['BUYER', 'SELLER', 'DRIVER', 'QA', 'SUPER_USER', 'ADMIN_STAFF']
 
@@ -29,10 +33,9 @@ def _save_cart(session, cart):
 
 @login_required
 @role_required(SHOPPER_ROLES)
+@never_cache
 def dashboard(request):
-    orders = Order.objects.filter(buyer=request.user)[:6]
-    markets = Market.objects.filter(active=True)[:6]
-    return render(request, 'buyers_app/dashboard.html', {'orders': orders, 'markets': markets})
+    return render(request, "buyers_app/dashboard.html", account_context(request.user))
 
 
 @login_required
@@ -241,51 +244,92 @@ def checkout(request):
 
 @login_required
 @role_required(SHOPPER_ROLES)
+@never_cache
 def order_history(request):
-    orders = Order.objects.filter(buyer=request.user)
-    return render(request, 'buyers_app/orders.html', {'orders': orders})
+    selected = request.GET.get("status", "all")
+    if selected not in FILTERS:
+        selected = "all"
+    search = request.GET.get("q", "").strip()[:100]
+    paginator = Paginator(history_query(request.user, selected, search), 8)
+    page = paginator.get_page(request.GET.get("page"))
+    return render(request, "buyers_app/orders.html", {"orders": page, "page_obj": page,
+        "filters": FILTERS, "selected": selected, "search": search})
 
 
 @login_required
 @role_required(SHOPPER_ROLES)
 @never_cache
 def order_detail(request, order_id):
-    order = get_object_or_404(Order.objects.select_related("market").prefetch_related("items__product__catalog", "items__seller"), id=order_id, buyer=request.user)
-    assignment = getattr(order, 'deliveryassignment', None)
-    qa_report = getattr(order, 'qareport', None)
-    return render(request, 'buyers_app/order_detail.html', {'order': order, 'assignment': assignment, 'qa_report': qa_report})
+    order = get_object_or_404(own_orders(request.user).select_related(
+        "market", "deliveryassignment__driver", "qareport").prefetch_related(
+        "items__product__catalog", "items__seller"), pk=order_id)
+    context = detail_context(order, request.user)
+    context.update({"assignment": getattr(order, "deliveryassignment", None),
+                    "qa_report": getattr(order, "qareport", None)})
+    return render(request, "buyers_app/order_detail.html", context)
+
+
+def _support_request(request, order_id, *, cancellation=False):
+    order = get_object_or_404(own_orders(request.user), pk=order_id)
+    form_type = CancellationRequestForm if cancellation else SupportForm
+    form = form_type(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            order = get_object_or_404(own_orders(request.user).select_for_update(), pk=order_id)
+            active = Dispute.objects.filter(order=order, opened_by=request.user, status__in=OPEN_CASE)
+            existing = active.filter(category=CANCELLATION) if cancellation else active.exclude(category=CANCELLATION)
+            if existing.exists():
+                messages.info(request, "Your request is already being reviewed.")
+                return redirect("buyer_order_detail", order_id=order.pk)
+            if cancellation and order.status not in ("CREATED", "SELLER_CONFIRMED"):
+                form.add_error(None, "Cancellation is no longer available before fulfillment. Contact support for review.")
+            else:
+                case = Dispute.objects.create(order=order, opened_by=request.user,
+                    category=CANCELLATION if cancellation else form.cleaned_data["category"],
+                    details=form.cleaned_data["details"])
+                record_audit(request.user, "order.cancellation.requested" if cancellation else "order.support.requested", case)
+                messages.success(request, "Request submitted for operations review.")
+                return redirect("buyer_order_detail", order_id=order.pk)
+    return render(request, "buyers_app/create_dispute.html", {"order": order, "form": form,
+        "cancellation": cancellation})
 
 
 @login_required
 @role_required(SHOPPER_ROLES)
+@never_cache
 def create_dispute(request, order_id):
-    order = get_object_or_404(Order, id=order_id, buyer=request.user)
-    if request.method == 'POST':
-        category = request.POST.get('category', '').strip()
-        details = request.POST.get('details', '').strip()
-        if not category or not details:
-            messages.error(request, 'Category and details are required.')
-        else:
-            Dispute.objects.create(order=order, opened_by=request.user, category=category, details=details)
-            order.status = 'DISPUTED'
-            order.save(update_fields=['status'])
-            messages.success(request, 'Dispute submitted successfully.')
-            return redirect('buyer_order_detail', order_id=order.id)
-    return render(request, 'buyers_app/create_dispute.html', {'order': order})
+    return _support_request(request, order_id)
 
 
 @login_required
 @role_required(SHOPPER_ROLES)
+@never_cache
+def request_cancellation(request, order_id):
+    return _support_request(request, order_id, cancellation=True)
+
+
+@login_required
+@role_required(SHOPPER_ROLES)
+@never_cache
 def create_rating(request, order_id):
-    order = get_object_or_404(Order, id=order_id, buyer=request.user)
-    if request.method == 'POST':
-        score = int(request.POST.get('score', 5) or 5)
-        comment = request.POST.get('comment', '').strip()
-        first_seller = order.items.first().seller if order.items.exists() else None
-        driver = order.deliveryassignment.driver if hasattr(order, 'deliveryassignment') else None
-        Rating.objects.create(order=order, buyer=request.user, seller=first_seller, driver=driver, score=score, comment=comment)
-        messages.success(request, 'Thank you for your rating.')
-        return redirect('buyer_order_detail', order_id=order.id)
-    return render(request, 'buyers_app/create_rating.html', {'order': order})
-
-
+    order = get_object_or_404(own_orders(request.user), pk=order_id)
+    form = OrderRatingForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            order = get_object_or_404(own_orders(request.user).select_for_update(), pk=order_id)
+            if Rating.objects.filter(order=order, buyer=request.user).exists():
+                messages.info(request, "You have already rated this order.")
+                return redirect("buyer_order_detail", order_id=order.pk)
+            if order.status != "DELIVERED":
+                form.add_error(None, "You can rate an order after delivery is recorded.")
+            else:
+                sellers = list(order.items.values_list("seller_id", flat=True).distinct()[:2])
+                assignment = getattr(order, "deliveryassignment", None)
+                rating = Rating.objects.create(order=order, buyer=request.user,
+                    seller_id=sellers[0] if len(sellers) == 1 else None,
+                    driver_id=assignment.driver_id if assignment and assignment.status == "COMPLETED" else None,
+                    score=form.cleaned_data["score"], comment=form.cleaned_data["comment"])
+                record_audit(request.user, "order.rating.created", rating)
+                messages.success(request, "Thank you for your rating.")
+                return redirect("buyer_order_detail", order_id=order.pk)
+    return render(request, "buyers_app/create_rating.html", {"order": order, "form": form})

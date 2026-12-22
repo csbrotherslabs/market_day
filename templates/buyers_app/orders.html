@@ -1,5 +1,15 @@
 {% extends 'base.html' %}
-{% block title %}My Orders{% endblock %}
+{% load static %}
+{% block title %}My purchases · Market Day{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/shopping.css' %}"><link rel="stylesheet" href="{% static 'css/buyer-account.css' %}">{% endblock %}
 {% block content %}
-<div class="card"><div class="section-head"><h3>Order history</h3><span class="pill">Buyer</span></div><div class="stack-list">{% for order in orders %}<a class="list-card" href="{% url 'buyer_order_detail' order.id %}"><div><h4>Order #{{ order.id }}</h4><p>{{ order.created_at|date:'M d, Y H:i' }} · {{ order.get_status_display }}</p></div><span class="pill">GHS {{ order.total }}</span></a>{% empty %}<div class="empty-state">No orders found.</div>{% endfor %}</div></div>
+<section class="shop-page buyer-page">
+  <header class="shop-heading"><div><h1>My purchases</h1><p>Find, review and track your orders.</p></div><a class="shop-back" href="{% url 'buyer_dashboard' %}">Buyer account</a></header>
+  <nav class="buyer-account-nav" aria-label="Buyer account"><a href="{% url 'buyer_dashboard' %}">Overview</a><a href="{% url 'buyer_orders' %}" aria-current="page">My purchases</a><a href="{% url 'profile' %}">Account settings</a></nav>
+  <form method="get" class="buyer-search"><label for="order-search">Search orders</label><div><input id="order-search" name="q" type="search" maxlength="100" placeholder="Order number, product or market" value="{{ search }}"><input type="hidden" name="status" value="{{ selected }}"><button class="shop-primary" type="submit">Search</button></div></form>
+  <nav class="buyer-filters" aria-label="Filter orders">{% for key, label in filters.items %}<a href="?status={{ key }}&amp;q={{ search|urlencode }}" {% if key == selected %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+  <p class="shop-muted buyer-result">{{ page_obj.paginator.count }} order{{ page_obj.paginator.count|pluralize }}</p>
+  <div class="buyer-history">{% include 'buyers_app/includes/order_cards.html' %}</div>
+  {% if page_obj.paginator.num_pages > 1 %}<nav class="buyer-pagination" aria-label="Order pages">{% if page_obj.has_previous %}<a class="shop-secondary" href="?status={{ selected }}&amp;q={{ search|urlencode }}&amp;page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}<span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>{% if page_obj.has_next %}<a class="shop-secondary" href="?status={{ selected }}&amp;q={{ search|urlencode }}&amp;page={{ page_obj.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
+</section>
 {% endblock %}

@@ -6,6 +6,7 @@ from django.core import signing
 from django.db import transaction
 from django.db.models import F, Q
 from core_app.models import Order, OrderItem, Product
+from core_app.order_tracking import record_order_created, set_order_status
 from core_app.measurements import (
     decimal_text, effective_price, line_total, money,
     offer_measurement, quantity, MAX_QUANTITY,
@@ -109,6 +110,7 @@ def place_order(user, cart, token, address, landmark, phone):
     order = Order.objects.create(buyer=user, market_id=markets.pop(), status="CREATED",
         checkout_key=quote["key"], delivery_address=address, delivery_landmark=landmark,
         delivery_phone=phone, subtotal=subtotal, delivery_fee=fee, total=total)
+    record_order_created(order)
     for item in items:
         product, qty = item["product"], item["qty"]
         if not Product.objects.filter(pk=product.pk, available_qty__gte=qty).update(
@@ -133,8 +135,7 @@ def cancel_locked_order(order):
             raise ValueError("Inventory cannot safely be restored; contact operations.")
         item.reserved_qty = Decimal("0")
         item.save(update_fields=["reserved_qty"])
-    order.status = "CANCELLED"
-    order.save(update_fields=["status"])
+    set_order_status(order, "CANCELLED")
 
 
 def seller_transition(order, seller, action):
@@ -160,8 +161,8 @@ def seller_transition(order, seller, action):
     else:
         raise ValueError("Invalid seller action.")
     if not order.items.exclude(seller_stage="READY").exists():
-        order.status = "QA_PENDING"
+        set_order_status(order, "QA_PENDING")
     elif not order.items.filter(seller_stage="PENDING").exists():
-        order.status = "SELLER_CONFIRMED"
-    order.save(update_fields=["status"])
+        set_order_status(order, "SELLER_CONFIRMED")
+
 

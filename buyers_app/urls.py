@@ -13,6 +13,8 @@ urlpatterns = [
     path('orders/', views.order_history, name='buyer_orders'),
     path('orders/<int:order_id>/', views.order_detail, name='buyer_order_detail'),
     path('orders/<int:order_id>/dispute/', views.create_dispute, name='create_dispute'),
+    path('orders/<int:order_id>/cancel-request/', views.request_cancellation, name='request_cancellation'),
     path('orders/<int:order_id>/rate/', views.create_rating, name='create_rating'),
 ]
+
 

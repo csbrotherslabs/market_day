@@ -20,3 +20,20 @@ class DeliveryForm(forms.Form):
                 self.add_error("delivery_address", "Address and town together must be at most 255 characters.")
         data["full_address"] = address
         return data
+
+
+class SupportForm(forms.Form):
+    category = forms.ChoiceField(choices=[
+        ("Missing item", "Missing item"), ("Product quality", "Product quality"),
+        ("Delivery issue", "Delivery issue"), ("Order question", "Order question"), ("Other", "Other")])
+    details = forms.CharField(max_length=2000, widget=forms.Textarea(attrs={"rows": 4}))
+
+
+class CancellationRequestForm(forms.Form):
+    details = forms.CharField(label="Reason for cancellation", max_length=2000,
+                             widget=forms.Textarea(attrs={"rows": 4}))
+
+
+class OrderRatingForm(forms.Form):
+    score = forms.TypedChoiceField(choices=[(i, str(i)) for i in range(5, 0, -1)], coerce=int, initial=5)
+    comment = forms.CharField(required=False, max_length=1000, widget=forms.Textarea(attrs={"rows": 4}))

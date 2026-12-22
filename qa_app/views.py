@@ -4,6 +4,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from core_app.decorators import role_required
 from core_app.models import QAProfile, QAReport, OrderItem
 from core_app.services import record_audit
+from core_app.order_tracking import set_order_status
 from core_app.measurements import inventory_quantity, Measurement, measurement
 from decimal import Decimal
 from core_app.policies import qa_orders
@@ -62,14 +63,14 @@ def order_review(request, order_id):
                 defaults={'qa_user': request.user, 'result': result, 'notes': notes}
             )
             if result == 'APPROVED':
-                order.status = 'DRIVER_PENDING_ASSIGNMENT'
+                set_order_status(order, 'DRIVER_PENDING_ASSIGNMENT')
             elif result == 'PARTIAL':
-                order.status = 'QA_PARTIAL'
+                set_order_status(order, 'QA_PARTIAL')
             else:
-                order.status = 'QA_REJECTED'
-            order.save(update_fields=['status'])
+                set_order_status(order, 'QA_REJECTED')
             record_audit(request.user, 'order.qa.measured', order)
             messages.success(request, 'QA review submitted successfully.')
             return redirect('qa_dashboard')
     return render(request, 'qa_app/order_review.html', {'order': order, 'items': items, 'existing_report': existing_report})
+
 
