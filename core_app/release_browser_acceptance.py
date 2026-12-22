@@ -10,7 +10,7 @@ from django.urls import reverse
 
 class ReleaseBrowserAcceptance(StaticLiveServerTestCase):
     def test_recovery_and_signout_responsive(self):
-        from playwright.sync_api import sync_playwright
+        from playwright.sync_api import expect, sync_playwright
 
         user = User.objects.create_user("browser-release", password="Local-test-password-2026!")
         self.client.force_login(user)
@@ -40,9 +40,18 @@ class ReleaseBrowserAcceptance(StaticLiveServerTestCase):
                 page.set_viewport_size({"width": 390, "height": 844})
                 context.add_cookies([{"name": settings.SESSION_COOKIE_NAME, "value": session, "url": self.live_server_url}])
                 page.goto(self.live_server_url + reverse("profile"))
-                page.locator("#profileMenuToggle").click()
-                signout = page.get_by_role("button", name="Sign Out")
-                self.assertTrue(signout.is_visible())
+                toggle = page.locator("#profileMenuToggle")
+                panel = page.locator("#profileMenu")
+                toggle.click()
+                # The initially inert drawer leaves the accessibility tree until
+                # Chromium processes the opened state. Wait for the actual
+                # accessible button rather than taking an immediate snapshot.
+                expect(toggle).to_have_attribute("aria-expanded", "true")
+                expect(panel).to_be_visible()
+                self.assertFalse(panel.evaluate("(el) => el.inert"))
+                signout = panel.get_by_role("button", name="Sign Out", exact=True)
+                expect(signout).to_be_visible()
+                signout.scroll_into_view_if_needed()
                 self.assertGreaterEqual(signout.bounding_box()["height"], 44)
                 signout.click()
                 page.wait_for_url(self.live_server_url + reverse("login"))
