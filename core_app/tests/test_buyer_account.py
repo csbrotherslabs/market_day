@@ -1,10 +1,13 @@
 from decimal import Decimal
+from io import BytesIO
+from PIL import Image
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.contrib.auth.models import User
 from django.db import transaction
 from django.test import Client, TestCase
 from django.urls import reverse
 from buyers_app.purchases import history_query
-from core_app.models import (DeliveryAssignment, Dispute, Market, Order, OrderItem,
+from core_app.models import (DeliveryAssignment, DriverProfile, Dispute, Market, Order, OrderItem,
     OrderTrackingEvent, Product, Profile, QAProfile, Rating, SellerProfile, SellerStore)
 from core_app.ordering import cart_lines, issue_quote, place_order, seller_transition
 
@@ -26,6 +29,7 @@ class BuyerAccountTests(TestCase):
         cls.qa = cls.actor("account-qa", "QA")
         cls.admin = cls.actor("account-admin", "ADMIN_STAFF")
         cls.driver = cls.actor("account-driver", "DRIVER")
+        DriverProfile.objects.create(user=cls.driver)
         cls.market = Market.objects.create(name="Demo market", city="Accra", region="Greater Accra", country="GH")
         QAProfile.objects.create(user=cls.qa, region=cls.market.region)
         cls.seller = SellerProfile.objects.create(user=cls.vendor, market=cls.market)
@@ -97,11 +101,17 @@ class BuyerAccountTests(TestCase):
         assignment = DeliveryAssignment.objects.get(order=order)
         url = reverse("driver_assignment_detail", args=[assignment.pk])
         self.login(self.driver)
-        self.client.post(url, {"action": "delivered"})
+        self.client.post(url, {"action": "delivered", "dispatch_version": "1"})
         order.refresh_from_db()
         self.assertEqual(order.status, "DRIVER_ASSIGNED")
-        for action in ("accept", "out_for_delivery", "delivered", "delivered", "decline"):
-            self.client.post(url, {"action": action})
+        for action in ("accept", "pickup", "out_for_delivery"):
+            self.client.post(url, {"action": action, "dispatch_version": "1", "package_verified": "yes"})
+        photo = BytesIO()
+        Image.new("RGB", (30, 30), "green").save(photo, "PNG")
+        self.client.post(url, {"action": "delivered", "dispatch_version": "1", "recipient": "BUYER",
+            "handoff_confirmed": "yes", "proof_image": SimpleUploadedFile("package.png", photo.getvalue(), content_type="image/png")})
+        for action in ("delivered", "decline"):
+            self.client.post(url, {"action": action, "dispatch_version": "1"})
         order.refresh_from_db()
         self.assertEqual(order.status, "DELIVERED")
         self.assertEqual(list(order.tracking_events.order_by("pk").values_list("status", flat=True)),

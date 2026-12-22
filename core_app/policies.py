@@ -4,6 +4,7 @@ Legacy workspace roles remain in Profile until MD2 grant migration.
 """
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q
+from django.contrib.auth.models import User
 from core_app.models import Order, Product, SellerStore, DeliveryAssignment
 
 def actor_role(user):
@@ -24,7 +25,17 @@ def seller_stores(user):
     return SellerStore.objects.filter(seller__user=user) if has_role(user, {"SELLER"}) else SellerStore.objects.none()
 
 def driver_assignments(user):
-    return DeliveryAssignment.objects.filter(driver=user) if has_role(user, {"DRIVER"}) else DeliveryAssignment.objects.none()
+    if not has_role(user, {"DRIVER"}):
+        return DeliveryAssignment.objects.none()
+    # Preserve access to legacy assigned drivers without a profile, but disabled profiles are blocked.
+    return DeliveryAssignment.objects.filter(driver=user).filter(
+        Q(driver__driverprofile__isnull=True) | Q(driver__driverprofile__active=True)
+    )
+
+
+def available_drivers():
+    return User.objects.filter(profile__role="DRIVER", is_active=True,
+                               driverprofile__active=True, driverprofile__available=True)
 
 def qa_region_orders(user):
     if not has_role(user, {"QA"}):

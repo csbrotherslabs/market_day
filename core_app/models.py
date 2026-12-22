@@ -59,6 +59,7 @@ class SellerStore(models.Model):
         return self.name
 
 class DriverProfile(models.Model):
+    available = models.BooleanField(default=True)
     user=models.OneToOneField(User,on_delete=models.CASCADE); vehicle_type=models.CharField(max_length=100,blank=True); license_id=models.CharField(max_length=100,blank=True); region=models.CharField(max_length=100,blank=True); active=models.BooleanField(default=True); rating_avg=models.DecimalField(max_digits=3, decimal_places=2, default=0)
 
 class QAProfile(models.Model):
@@ -177,8 +178,44 @@ class QAInspectionEvidence(models.Model):
 
 
 class DeliveryAssignment(models.Model):
-    STATUS_CHOICES=[('ASSIGNED','Assigned'),('ACCEPTED','Accepted'),('DECLINED','Declined'),('COMPLETED','Completed')]
+    STATUS_CHOICES=[('ASSIGNED','Assigned'),('ACCEPTED','Accepted'),('DECLINED','Declined'),('COMPLETED','Completed'),('EXCEPTION','Exception')]
+    HANDOFF_CHOICES=[("BUYER", "Buyer"), ("AUTHORIZED", "Authorized recipient")]
+    dispatch_version = models.PositiveIntegerField(default=1)
+    assigned_at = models.DateTimeField(null=True, blank=True)
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    picked_up_at = models.DateTimeField(null=True, blank=True)
+    handoff_recipient = models.CharField(max_length=12, choices=HANDOFF_CHOICES, blank=True, default="")
     order=models.OneToOneField(Order,on_delete=models.CASCADE); driver=models.ForeignKey(User,on_delete=models.CASCADE); assigned_by=models.ForeignKey(User,on_delete=models.SET_NULL,blank=True,null=True,related_name='driver_assignments_created'); status=models.CharField(max_length=20,choices=STATUS_CHOICES,default='ASSIGNED'); proof_image=models.ImageField(upload_to=delivery_proof_image_path, blank=True, null=True); delivered_at=models.DateTimeField(blank=True,null=True); created_at=models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(
+            condition=models.Q(handoff_recipient="") | models.Q(status="COMPLETED", delivered_at__isnull=False, handoff_recipient__in=("BUYER", "AUTHORIZED")),
+            name="delivery_handoff_requires_completion",
+        )]
+
+
+class DeliveryEvidence(models.Model):
+    """Private bounded proof for newly completed deliveries."""
+    assignment = models.OneToOneField(DeliveryAssignment, on_delete=models.CASCADE, related_name="private_proof")
+    image_webp = models.BinaryField(max_length=1048576, editable=False)
+
+
+class DeliveryIncident(models.Model):
+    KIND_CHOICES = [("DECLINED", "Declined"), ("EXCEPTION", "Delivery exception")]
+    REASONS = [("UNAVAILABLE", "Unavailable"), ("VEHICLE", "Vehicle issue"), ("PACKAGE", "Package issue"),
+               ("ADDRESS", "Address issue"), ("RECIPIENT", "Recipient unavailable"), ("OTHER", "Other")]
+    assignment = models.ForeignKey(DeliveryAssignment, on_delete=models.CASCADE, related_name="incidents")
+    driver = models.ForeignKey(User, on_delete=models.PROTECT, related_name="delivery_incidents")
+    dispatch_version = models.PositiveIntegerField()
+    kind = models.CharField(max_length=12, choices=KIND_CHOICES)
+    reason = models.CharField(max_length=16, choices=REASONS)
+    notes = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["assignment", "dispatch_version"], name="delivery_one_incident_per_dispatch")]
+        indexes = [models.Index(fields=["driver", "-created_at"], name="driver_incident_recent_idx")]
+
 
 class Dispute(models.Model):
     STATUS_CHOICES=[('OPEN','Open'),('IN_REVIEW','In Review'),('RESOLVED','Resolved'),('REJECTED','Rejected')]

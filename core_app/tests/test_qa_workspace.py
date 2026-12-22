@@ -7,7 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 from PIL import Image
 from core_app.models import (Profile, QAProfile, Market, SellerProfile, SellerStore, Product, Order, OrderItem,
-                             QAReport, QAInspectionEvidence, AuditEvent, DeliveryAssignment)
+                             QAReport, QAInspectionEvidence, AuditEvent, DeliveryAssignment, DriverProfile)
 from qa_app.workspace import queue
 
 
@@ -26,6 +26,7 @@ class QAWorkspaceTests(TestCase):
         cls.buyer = cls.actor("qa-buyer", "BUYER")
         cls.admin = cls.actor("qa-operations", "ADMIN_STAFF")
         cls.driver = cls.actor("qa-driver", "DRIVER")
+        DriverProfile.objects.create(user=cls.driver)
         seller = cls.actor("qa-seller", "SELLER")
         cls.market = Market.objects.create(name="Accra market", city="Accra", region="Greater Accra", country="GH")
         cls.remote = Market.objects.create(name="Kumasi market", city="Kumasi", region="Ashanti", country="GH")

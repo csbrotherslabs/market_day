@@ -7,7 +7,10 @@ from core_app.services import record_audit
 from core_app.ordering import cancel_locked_order
 from core_app.order_tracking import set_order_status
 from django.db import transaction
-from core_app.models import AdminActionLog, DeliveryAssignment, Dispute, DriverProfile, Order, QAReport, QAInspectionEvidence
+from core_app.models import AdminActionLog, DeliveryAssignment, Dispute, DriverProfile, Order, QAReport, QAInspectionEvidence, DeliveryEvidence, DeliveryIncident
+from core_app.policies import available_drivers
+from django.utils import timezone
+from drivers_app.views import proof_response
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 from qa_app.views import evidence_response
@@ -41,7 +44,7 @@ def order_list(request):
 @transaction.atomic
 def order_detail(request, order_id):
     order = get_object_or_404(Order.objects.select_for_update() if request.method == 'POST' else Order.objects.all(), id=order_id)
-    drivers = User.objects.filter(profile__role='DRIVER', is_active=True)
+    drivers = available_drivers().order_by("username")
     if request.method == 'POST':
         action = request.POST.get('action')
         if action == 'assign_driver':
@@ -52,11 +55,28 @@ def order_detail(request, order_id):
             if not driver_id.isascii() or not driver_id.isdigit() or len(driver_id) > 18:
                 messages.error(request, 'Select an active driver.')
                 return redirect('admin_order_detail', order_id=order.id)
-            driver = get_object_or_404(User, id=driver_id, profile__role='DRIVER', is_active=True)
-            assignment, created = DeliveryAssignment.objects.update_or_create(
-                order=order,
-                defaults={'driver': driver, 'assigned_by': request.user, 'status': 'ASSIGNED'}
-            )
+            profile = DriverProfile.objects.select_for_update().filter(user_id=driver_id, active=True, available=True).first()
+            driver = available_drivers().filter(pk=driver_id).first() if profile else None
+            if not driver:
+                messages.error(request, "Select an active, available driver.")
+                return redirect("admin_order_detail", order_id=order.id)
+            assignment = DeliveryAssignment.objects.select_for_update().filter(order=order).first()
+            if assignment and (assignment.status != "DECLINED" or DeliveryEvidence.objects.filter(assignment=assignment).exists()):
+                messages.error(request, "Existing delivery requires operations review before reassignment.")
+                return redirect("admin_order_detail", order_id=order.id)
+            if assignment is None:
+                assignment = DeliveryAssignment(order=order)
+            else:
+                assignment.dispatch_version += 1
+            assignment.driver = driver
+            assignment.assigned_by = request.user
+            assignment.status = "ASSIGNED"
+            assignment.assigned_at = timezone.now()
+            assignment.accepted_at = None
+            assignment.picked_up_at = None
+            assignment.delivered_at = None
+            assignment.handoff_recipient = ""
+            assignment.save()
             set_order_status(order, 'DRIVER_ASSIGNED')
             AdminActionLog.objects.create(admin_user=request.user, action_type='Assign Driver', target_type='Order', target_id=order.id, details=f'Driver: {driver.username}')
             record_audit(request.user, 'order.driver.assigned', order)
@@ -81,9 +101,12 @@ def order_detail(request, order_id):
             messages.success(request, 'Order marked as disputed.')
         return redirect('admin_order_detail', order_id=order.id)
     report = QAReport.objects.filter(order=order).first()
+    delivery = DeliveryAssignment.objects.filter(order=order).select_related("driver").first()
     return render(request, 'adminops_app/order_detail.html', {
         'order': order, 'drivers': drivers, 'items': order.items.select_related("product"),
         'qa_report': report, 'qa_photo': bool(report and QAInspectionEvidence.objects.filter(report=report).exists()),
+        'delivery': delivery, 'delivery_proof': bool(delivery and DeliveryEvidence.objects.filter(assignment=delivery).exists()),
+        'delivery_incidents': DeliveryIncident.objects.filter(assignment__order=order).select_related("driver").order_by("-created_at")[:20],
     })
 
 
@@ -95,6 +118,14 @@ def qa_photo(request, order_id):
     # Same authorized operations scope as order_detail.
     return evidence_response(get_object_or_404(Order, pk=order_id))
 
+
+
+@login_required
+@role_required(["ADMIN_STAFF"])
+@never_cache
+@require_GET
+def delivery_proof(request, order_id):
+    return proof_response(get_object_or_404(DeliveryAssignment, order_id=order_id, status="COMPLETED"))
 
 
 @login_required

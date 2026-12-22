@@ -41,7 +41,15 @@ class QAReportAdmin(admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         return False
 
-admin.site.register(DeliveryAssignment)
+@admin.register(DeliveryAssignment)
+class DeliveryAssignmentAdmin(admin.ModelAdmin):
+    exclude = ("proof_image",)
+    readonly_fields = tuple(field.name for field in DeliveryAssignment._meta.fields if field.name != "proof_image")
+    def has_add_permission(self, request):
+        return False
+    def has_delete_permission(self, request, obj=None):
+        return False
+
 admin.site.register(Dispute)
 admin.site.register(AdminActionLog)
 admin.site.register(Rating)
