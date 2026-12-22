@@ -53,7 +53,7 @@ def validate_price(price):
         raise ValidationError("Invalid price")
     return amount
 
-def record_audit(actor, action, target):
+def record_audit(actor, action, target, *, reason=""):
     return AuditEvent.objects.create(actor=actor, action=action, target_type=target._meta.object_name,
-                                     target_id=str(target.pk), correlation_id=uuid4())
+                                     target_id=str(target.pk), correlation_id=uuid4(), reason=reason)
 

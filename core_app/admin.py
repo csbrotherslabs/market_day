@@ -57,6 +57,7 @@ admin.site.register(Rating)
 from .models import CatalogProduct
 from django import forms
 from PIL import Image
+from core_app.utils.catalog_images import candidate_bytes
 
 class CatalogProductForm(forms.ModelForm):
     class Meta:
@@ -88,8 +89,14 @@ class CatalogProductForm(forms.ModelForm):
             self.add_error('unit', 'Cannot change the unit of an existing offer.')
         if 'image' in self.changed_data:
             data['image_approved'] = False
-        if data.get('image_approved') and not data.get('image'):
-            self.add_error('image_approved', 'An image is required for approval.')
+        if data.get('image_approved'):
+            if not data.get('image'):
+                self.add_error('image_approved', 'An image is required for approval.')
+            elif 'image_approved' in self.changed_data:
+                try:
+                    candidate_bytes(self.instance)
+                except ValueError as exc:
+                    self.add_error('image_approved', str(exc))
         return data
 
 @admin.register(CatalogProduct)

@@ -1,0 +1,7 @@
+{% extends 'adminops_app/workspace_base.html' %}
+{% block title %}Operations audit history{% endblock %}
+{% block ops_content %}
+<header class="shop-heading"><div><h1>Audit history</h1><p>Recorded actions and responsible accounts. Read-only.</p></div></header>
+<section class="shop-panel ops-section"><form method="get" class="ops-filters"><label>Search audit events<input name="q" value="{{ query }}" maxlength="100" placeholder="Action, target ID or username"></label><label>Object type<input name="target" value="{{ target }}" maxlength="100" placeholder="Order, CatalogProduct, Dispute"></label><button class="shop-primary">Apply</button></form><p class="shop-muted">{{ page.paginator.count }} events</p>
+{% for event in page %}<article class="ops-row ops-audit-row"><div><strong>{{ event.action }}</strong><p>{{ event.created_at|date:"M j, Y H:i:s" }}</p></div><div><strong>{{ event.target_type }} #{{ event.target_id }}</strong><p>{{ event.actor.username|default:"Actor unavailable" }}</p></div><div><p>{{ event.reason }}</p><p class="ops-id">{{ event.correlation_id }}</p></div></article>{% empty %}<p class="ops-empty">No matching audit events.</p>{% endfor %}{% include 'adminops_app/includes/pagination.html' %}</section>
+{% endblock %}

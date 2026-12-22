@@ -104,9 +104,11 @@
       </div>{% endif %}
       {% if user.profile.role == 'ADMIN_STAFF' %}
       <div class="account-menu-section"><div class="account-menu-label">Administration</div>
-        <a href="{% url 'admin_dashboard' %}"><i class="fa-solid fa-gauge-high fa-fw"></i><span>Admin Operations</span></a>
+        <a href="{% url 'admin_dashboard' %}"><i class="fa-solid fa-gauge-high fa-fw"></i><span>Command Center</span></a>
         <a href="{% url 'admin_order_list' %}"><i class="fa-solid fa-list-check fa-fw"></i><span>All Orders</span></a>
-        <a href="{% url 'admin_disputes' %}"><i class="fa-solid fa-triangle-exclamation fa-fw"></i><span>Disputes</span></a>
+        <a href="{% url 'admin_disputes' %}"><i class="fa-solid fa-triangle-exclamation fa-fw"></i><span>Support &amp; Disputes</span></a>
+        <a href="{% url 'admin_marketplace' %}"><i class="fa-solid fa-store fa-fw"></i><span>Marketplace</span></a>
+        <a href="{% url 'admin_audit' %}"><i class="fa-solid fa-clipboard-list fa-fw"></i><span>Audit History</span></a>
         <a href="{% url 'admin_user_list' %}"><i class="fa-solid fa-users fa-fw"></i><span>Users</span></a>
       </div>{% endif %}
       <div class="account-menu-section account-menu-footer"><a href="{% url 'logout' %}" class="account-signout"><i class="fa-solid fa-arrow-right-from-bracket fa-fw"></i><span>Sign Out</span></a></div>
