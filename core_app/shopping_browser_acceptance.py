@@ -63,10 +63,12 @@ class ShoppingBrowserAcceptance(StaticLiveServerTestCase):
             page.wait_for_url("**/buyers/orders/*/")
             self.assertTrue(page.get_by_role("heading", name="Order placed").is_visible())
             self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
-            self.assertEqual(Order.objects.get().total, Decimal("20.01"))
             for width in (320, 390, 768, 1024, 1440):
                 page.set_viewport_size({"width": width, "height": 900})
                 for theme in ("light", "dark"):
                     page.evaluate("(theme) => document.body.classList.toggle('light', theme === 'light')", theme)
                     self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width + 1)
             browser.close()
+        # Playwright runs an event loop even through its synchronous API.
+        # Verify persisted state only after that context has exited.
+        self.assertEqual(Order.objects.get().total, Decimal("20.01"))

@@ -27,3 +27,6 @@ Browser executable absent in scratch; browser acceptance is prepared, not passed
 - python manage.py test core_app.workspace_browser_acceptance core_app.shopping_browser_acceptance core_app.buyer_browser_acceptance --noinput
 
 Visual review on real mobile devices, installation in supported browser, and PostgreSQL suite remain required before declaring integrated experience accepted. Browser install UX is opportunistic, not a promise of support on every platform. No driver maps/live location tracking (MD7), offline orders, payment changes, pricing, inventory policy, commercial rules, CI, merge or deployment.
+
+## Founder acceptance and browser harness remediation
+Founder local PostgreSQL: all 93 tests passed (16.449s). Homepage 219/121 ms, 11 SQL, 56,118 bytes; listing 62/52 ms, 6 SQL, 87,575 bytes. Integrated browser acceptance passed; shopping and buyer suites hit Django's SynchronousOnlyOperation during synchronous ORM assertions inside the Playwright context. Persisted-state assertions moved after context exit, without disabling Django async safety. All three browser tests must be rerun to confirm the correction; no browser executable in scratch and no new application changes.

@@ -41,6 +41,7 @@ class BuyerBrowserAcceptance(StaticLiveServerTestCase):
             page.get_by_role("button", name="Submit cancellation request").click()
             page.wait_for_url("**/buyers/orders/*/")
             self.assertTrue(page.get_by_text("Cancellation requested.", exact=False).is_visible())
-            order.refresh_from_db()
-            self.assertEqual(order.status, "CREATED")
             browser.close()
+        # Keep synchronous ORM reads outside Playwright's event loop.
+        order.refresh_from_db()
+        self.assertEqual(order.status, "CREATED")
