@@ -9,7 +9,7 @@ Ghana-first traditional market commerce: independent seller pricing, coordinated
 | MD4 | Cart, checkout, order orchestration; atomicity and replay tests |
 | MD5 | Errand procurement; spending limits, receipts and exceptions |
 | MD6 | QA, packaging and custody; verified release gates |
-| MD7 | Delivery; assignment, proof and failure recovery |
+| MD7 | Intelligent Logistics, Navigation & Real-Time Delivery Tracking; geographic addressing, driver navigation, buyer live tracking, multi-stop routing, dispatch command center, assignment, evidence and recovery; scoped end-to-end acceptance |
 | MD8 | Payments, settlements and ledger; sandbox reconciliation and replay tests |
 | MD9 | Operations, support and notifications; scoped workflows and reliable delivery |
 | MD10 | Market intelligence; validated observations and daily briefings |
@@ -22,3 +22,18 @@ Ghana-first traditional market commerce: independent seller pricing, coordinated
 | MD17 | Native mobile applications |
 | MD18 | Regional expansion |
 Targets: February 2027 private alpha, March Ghana pilot, April–May commercial launch; provisional, not commitments. Alpha limited AI read/draft, sandbox payments and supervised fulfillment. Pilot targets >=95% fulfillment, >=98% item accuracy, >=90% on-time, >=4/5 satisfaction; zero unresolved critical security defects, unexplained financial discrepancies or duplicate payments; critical journeys pass. Define denominators and observation window before pilot. Pilot city, provider, fees, funding, staffing and compliance pending. No public release without founder approval.
+
+## MD7 — Intelligent Logistics, Navigation & Real-Time Delivery Tracking
+Founder-approved expansion (2026-12-22). Preserve the original delivery assignment, proof, failed-delivery and recovery scope. See [MD7 architecture](../architecture/MD7_INTELLIGENT_LOGISTICS.md) for dependency, privacy and acceptance contracts.
+
+| Batch | Scope |
+|---|---|
+| MD7.A | Geographic infrastructure, market pickup points, buyer digital addresses, map pins and serviceability |
+| MD7.B | Driver navigation workspace, scoped assignments, pickup/drop-off sequence, proof and exception workflow |
+| MD7.C | Real-time GPS tracking, active-delivery location sessions and resilient reconnect |
+| MD7.D | Buyer live delivery maps, tracking freshness, ETA and approaching/delivered notifications |
+| MD7.E | Multi-stop route optimization and dispatch planning |
+| MD7.F | Logistics Command Center: active fleet, order progress, exceptions and operational performance |
+| MD7.G | Connectivity, security, privacy, accessibility, scalability and end-to-end acceptance |
+
+No provider purchase, location-retention policy, background tracking commitment or production release is authorized by this roadmap revision.
