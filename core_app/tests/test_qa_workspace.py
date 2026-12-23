@@ -1,3 +1,4 @@
+from core_app.tests.role_fixtures import fixture_role
 from decimal import Decimal as D
 from io import BytesIO
 from uuid import uuid4
@@ -13,16 +14,16 @@ from qa_app.workspace import queue
 
 class QAWorkspaceTests(TestCase):
     @classmethod
-    def actor(cls, name, role):
+    def actor(cls, name, role, *, region="Greater Accra"):
         user = User.objects.create_user(username=name)
-        Profile.objects.filter(user=user).update(role=role)
+        fixture_role(user, role, region=region)
         return User.objects.get(pk=user.pk)
 
     @classmethod
     def setUpTestData(cls):
         cls.qa = cls.actor("inspector", "QA")
         cls.peer = cls.actor("packer", "QA")
-        cls.outside = cls.actor("remote-inspector", "QA")
+        cls.outside = cls.actor("remote-inspector", "QA", region="Ashanti")
         cls.buyer = cls.actor("qa-buyer", "BUYER")
         cls.admin = cls.actor("qa-operations", "ADMIN_STAFF")
         cls.driver = cls.actor("qa-driver", "DRIVER")

@@ -1,7 +1,7 @@
 """Bounded operations read models. No pricing or settlement mutation."""
 from datetime import timedelta
 from decimal import Decimal
-from django.db.models import Count, Q, Sum, Value
+from django.db.models import Count, Q, Sum, Value, Prefetch, Exists, OuterRef
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.core.paginator import Paginator
@@ -9,6 +9,8 @@ from django.contrib.auth.models import User
 from core_app.models import (Order, Dispute, Market, SellerStore, CatalogProduct, Product,
                              Profile, QAProfile, DeliveryAssignment, DeliveryIncident, AuditEvent)
 from core_app.policies import available_drivers
+from core_app.grants import live_grants
+from core_app.models import RoleGrant
 
 QUEUES = {
     "seller": ("CREATED", "SELLER_CONFIRMED"),
@@ -102,9 +104,9 @@ def directory_rows(section, query, status, market=None, store=None, catalog=None
 def people_rows(role, query, status):
     rows = User.objects.select_related("profile","sellerprofile","driverprofile","qaprofile").defer(
         "password","email","profile__phone","profile__current_latitude","profile__current_longitude","driverprofile__license_id"
-    ).order_by("username","pk")
+    ).annotate(can_drive=Exists(live_grants().filter(user_id=OuterRef("pk"), role="DRIVER"))).prefetch_related(Prefetch("role_grants", queryset=live_grants().exclude(role="DJANGO_ADMIN").order_by("role"), to_attr="active_grants")).order_by("username","pk")
     if role in dict(Profile.ROLE_CHOICES):
-        rows = rows.filter(profile__role=role)
+        rows = rows.filter(pk__in=RoleGrant.objects.filter(role=role, revoked_at__isnull=True).values("user_id"))
     if query:
         rows = rows.filter(Q(username__icontains=query)|Q(first_name__icontains=query)|Q(last_name__icontains=query))
     if status in ("active","inactive"):

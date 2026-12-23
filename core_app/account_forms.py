@@ -77,7 +77,7 @@ class RegistrationForm(forms.Form):
     username = forms.CharField(max_length=150, validators=[UnicodeUsernameValidator()])
     email = forms.EmailField(max_length=254)
     phone = forms.CharField(max_length=30, required=False)
-    role = forms.ChoiceField(choices=(("BUYER", "Buyer"), ("SELLER", "Seller"), ("DRIVER", "Driver")), required=False, error_messages={"invalid_choice": "Select a public account type."})
+    role = forms.ChoiceField(choices=(("BUYER", "Buyer"),), required=False, error_messages={"invalid_choice": "Select a public account type."})
     password = forms.CharField(max_length=MAX_PASSWORD, strip=False)
     confirm_password = forms.CharField(max_length=MAX_PASSWORD, strip=False)
 

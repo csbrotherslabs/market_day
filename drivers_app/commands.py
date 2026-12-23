@@ -6,9 +6,13 @@ from core_app.order_tracking import set_order_status
 from core_app.services import record_audit
 from core_app.utils.private_evidence import sanitize_photo
 from .workspace import available_actions
+from core_app.policies import driver_assignments
+from django.core.exceptions import PermissionDenied
 
 
 def transition(assignment, user, data, files):
+    if not driver_assignments(user).filter(pk=assignment.pk).exists():
+        raise PermissionDenied("Delivery access is not granted")
     action = data.get("action")
     if data.get("dispatch_version") != str(assignment.dispatch_version):
         raise ValueError("Assignment changed. Reload before taking action.")

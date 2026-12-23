@@ -1,4 +1,5 @@
-from .models import Market
+from .models import Market, Profile
+from .grants import workspace_roles, select_role
 
 
 def _session_location(request):
@@ -32,9 +33,15 @@ def global_ui_context(request):
             'current_latitude': profile.current_latitude if profile.current_city else location['current_latitude'],
             'current_longitude': profile.current_longitude if profile.current_city else location['current_longitude'],
         }
-    workspace_links = WORKSPACE_LINKS.get(request.user.profile.role, ()) if request.user.is_authenticated and hasattr(request.user, 'profile') else ()
-    workspace_home = workspace_links[0][0] if workspace_links else "buyer_dashboard"
+    roles = workspace_roles(request.user)
+    active_role = select_role(request.user, roles)
+    labels = dict(Profile.ROLE_CHOICES)
+    workspace_links = WORKSPACE_LINKS.get(active_role, ())
+    can_shop = "BUYER" in roles
+    workspace_home = workspace_links[0][0] if workspace_links else ("buyer_dashboard" if can_shop else "profile")
     cart = request.session.get('cart', {})
     cart_count = len(cart) if isinstance(cart, dict) else 0
-    return {'global_markets': markets, 'cart_count': cart_count, 'workspace_links': workspace_links, 'workspace_home': workspace_home, **location}
+    return {'global_markets': markets, 'cart_count': cart_count, 'workspace_links': workspace_links, 'workspace_home': workspace_home, 'active_role': active_role,
+            'active_role_label': labels.get(active_role, 'No active workspace'), 'can_shop': can_shop,
+            'workspace_options': [(key, label) for key, label in Profile.ROLE_CHOICES if key in roles], **location}
 

@@ -1,3 +1,4 @@
+from core_app.tests.role_fixtures import fixture_role
 from decimal import Decimal
 from io import BytesIO
 from PIL import Image
@@ -18,7 +19,7 @@ class BuyerAccountTests(TestCase):
     @classmethod
     def actor(cls, name, role):
         user = User.objects.create_user(username=name)
-        Profile.objects.filter(user=user).update(role=role)
+        fixture_role(user, role)
         return User.objects.get(pk=user.pk)
 
     @classmethod

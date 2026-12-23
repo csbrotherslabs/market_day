@@ -1,49 +1,68 @@
-"""Explicit actor and record scopes for service commands.
-
-Legacy workspace roles remain in Profile until MD2 grant migration.
-"""
+"""Deny-by-default actor and record scopes backed by live RoleGrant rows."""
 from django.core.exceptions import PermissionDenied
-from django.db.models import Q
+from django.db.models import Q, Exists, OuterRef, F
+from django.db.models.functions import Trim
 from django.contrib.auth.models import User
+
+from core_app.grants import actor_role, grants_for, live_grants, shopper_grants
 from core_app.models import Order, Product, SellerStore, DeliveryAssignment
 
-def actor_role(user):
-    if not user.is_authenticated or not user.is_active:
-        return None
-    return getattr(getattr(user, "profile", None), "role", None)
 
 def has_role(user, roles):
     return actor_role(user) in frozenset(roles)
 
+
+def scoped_grants(user, role):
+    # HTTP requests have a validated active context. Internal service callers may
+    # request a particular capability but still need a live grant and object scope.
+    selected = getattr(user, "_workspace_context", None)
+    rows = grants_for(user, role)
+    return rows.none() if selected is not None and selected != role else rows
+
+
 def buyer_orders(user):
-    return Order.objects.filter(buyer=user) if has_role(user, {"BUYER"}) else Order.objects.none()
+    return Order.objects.filter(buyer_id=user.pk).filter(Exists(shopper_grants(user))) if user.is_authenticated else Order.objects.none()
+
 
 def seller_products(user):
-    return Product.objects.filter(seller__user=user) if has_role(user, {"SELLER"}) else Product.objects.none()
+    return Product.objects.filter(seller__user_id=user.pk).filter(
+        Exists(scoped_grants(user, "SELLER").filter(scope="OWNED"))) if user.is_authenticated else Product.objects.none()
+
 
 def seller_stores(user):
-    return SellerStore.objects.filter(seller__user=user) if has_role(user, {"SELLER"}) else SellerStore.objects.none()
+    return SellerStore.objects.filter(seller__user_id=user.pk).filter(
+        Exists(scoped_grants(user, "SELLER").filter(scope="OWNED"))) if user.is_authenticated else SellerStore.objects.none()
+
 
 def driver_assignments(user):
-    if not has_role(user, {"DRIVER"}):
+    if not user.is_authenticated:
         return DeliveryAssignment.objects.none()
-    # Preserve access to legacy assigned drivers without a profile, but disabled profiles are blocked.
-    return DeliveryAssignment.objects.filter(driver=user).filter(
-        Q(driver__driverprofile__isnull=True) | Q(driver__driverprofile__active=True)
+    return DeliveryAssignment.objects.filter(driver_id=user.pk).filter(
+        Exists(scoped_grants(user, "DRIVER").filter(scope="ASSIGNED")),
+        Q(driver__driverprofile__isnull=True) | Q(driver__driverprofile__active=True),
     )
 
 
 def available_drivers():
-    return User.objects.filter(profile__role="DRIVER", is_active=True,
-                               driverprofile__active=True, driverprofile__available=True)
+    grants = live_grants().filter(role="DRIVER", scope="ASSIGNED", user_id=OuterRef("pk"))
+    return User.objects.filter(is_active=True, driverprofile__active=True,
+                               driverprofile__available=True).filter(Exists(grants))
+
 
 def qa_region_orders(user):
-    if not has_role(user, {"QA"}):
+    if not user.is_authenticated:
         return Order.objects.none()
-    profile = getattr(user, "qaprofile", None)
-    if not profile or not profile.active or not profile.region.strip():
-        return Order.objects.none()
-    return Order.objects.filter(market__region__iexact=profile.region.strip())
+    grants = scoped_grants(user, "QA").filter(user__qaprofile__active=True)
+    market = grants.filter(scope="MARKET", market_id=OuterRef("market_id"))
+    # Preserve existing regional QA scope only within the initial Ghana pilot;
+    # a change to the profile region cannot expand the separately granted region.
+    legacy = grants.annotate(profile_region=Trim("user__qaprofile__region")).filter(
+        scope="LEGACY_REGION", region__iexact=OuterRef("market__region"), profile_region__iexact=F("region"))
+    ghana = (Q(market__country_ref_id="GH") |
+             Q(market__country_ref__isnull=True, market__country__iexact="Ghana") |
+             Q(market__country_ref__isnull=True, market__country__iexact="GH") |
+             Q(market__country_ref__isnull=True, market__country=""))
+    return Order.objects.filter(Q(Exists(market)) | (ghana & Q(Exists(legacy))))
 
 
 def qa_orders(user):
@@ -55,5 +74,3 @@ def qa_orders(user):
 def require_role(user, roles):
     if not has_role(user, roles):
         raise PermissionDenied("Action not permitted")
-
-

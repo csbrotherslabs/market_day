@@ -29,3 +29,16 @@ class AuthGenerationMiddleware:
             if profile is None or request.session.get(SESSION_KEY) != profile.session_generation:
                 logout(request)
         return self.get_response(request)
+
+
+class WorkspaceContextMiddleware:
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        from core_app.grants import WORKSPACE_SESSION_KEY, WORKSPACE_ROLES
+        if request.user.is_authenticated:
+            selected = request.session.get(WORKSPACE_SESSION_KEY)
+            if selected in WORKSPACE_ROLES:
+                request.user._workspace_context = selected
+        return self.get_response(request)

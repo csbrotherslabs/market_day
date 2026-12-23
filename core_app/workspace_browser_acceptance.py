@@ -6,6 +6,7 @@ from django.contrib.auth.models import User
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.urls import reverse
 
+from core_app.tests.role_fixtures import fixture_role
 from core_app.models import DriverProfile, Market, Profile, QAProfile, SellerProfile, SellerStore, Product
 
 
@@ -18,7 +19,8 @@ class IntegratedBrowserAcceptance(StaticLiveServerTestCase):
         for role, route in (("BUYER", "buyer_dashboard"), ("SELLER", "seller_dashboard"),
                             ("QA", "qa_dashboard"), ("DRIVER", "driver_dashboard"), ("ADMIN_STAFF", "admin_dashboard")):
             user = User.objects.create_user(username=f"browser-{role.lower()}")
-            Profile.objects.filter(user=user).update(role=role, current_city="Accra", current_region="Greater Accra")
+            fixture_role(user, role)
+            Profile.objects.filter(user=user).update(current_city="Accra", current_region="Greater Accra")
             if role == "SELLER":
                 seller = SellerProfile.objects.create(user=user, market=market)
                 store = SellerStore.objects.create(seller=seller, market=market, name="Demo produce")

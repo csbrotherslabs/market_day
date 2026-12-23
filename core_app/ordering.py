@@ -1,11 +1,13 @@
 """Measured cart, quoted orders and stock reservation (no payment settlement)."""
 from decimal import Decimal
 from uuid import uuid4
-from django.contrib.auth.models import User
 from django.core import signing
 from django.db import transaction
 from django.db.models import F, Q
 from core_app.models import Order, OrderItem, Product
+from core_app.grants import lock_actor, shopper_grants
+from core_app.policies import scoped_grants
+from django.core.exceptions import PermissionDenied
 from core_app.order_tracking import record_order_created, set_order_status
 from core_app.measurements import (
     decimal_text, effective_price, line_total, money,
@@ -95,7 +97,9 @@ def place_order(user, cart, token, address, landmark, phone):
     if quote["buyer"] != user.pk:
         raise ValueError("Invalid checkout quote.")
     # Serializes concurrent attempts by the same buyer; unique key is a second guard.
-    User.objects.select_for_update().get(pk=user.pk)
+    lock_actor(user)
+    if not shopper_grants(user).exists():
+        raise PermissionDenied("Shopping access is not granted")
     previous = Order.objects.filter(buyer=user, checkout_key=quote["key"]).first()
     if previous:
         return previous, False
@@ -138,7 +142,10 @@ def cancel_locked_order(order):
     set_order_status(order, "CANCELLED")
 
 
-def seller_transition(order, seller, action):
+def seller_transition(order, seller, action, *, actor=None):
+    actor = seller.user if actor is None else actor
+    if actor.pk != seller.user_id or not scoped_grants(actor, "SELLER").exists():
+        raise PermissionDenied("Seller access is not granted")
     own = order.items.filter(seller=seller)
     if not own.exists():
         raise ValueError("Order not available to this seller.")
@@ -164,5 +171,6 @@ def seller_transition(order, seller, action):
         set_order_status(order, "QA_PENDING")
     elif not order.items.filter(seller_stage="PENDING").exists():
         set_order_status(order, "SELLER_CONFIRMED")
+
 
 

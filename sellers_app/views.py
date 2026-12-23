@@ -488,7 +488,7 @@ def order_detail(request, order_id):
     if request.method == "POST":
         try:
             with transaction.atomic():
-                seller_transition(order, seller_profile, request.POST.get("action"))
+                seller_transition(order, seller_profile, request.POST.get("action"), actor=request.user)
                 record_audit(request.user, "order.seller.transition", order)
         except ValueError as exc:
             messages.error(request, str(exc))

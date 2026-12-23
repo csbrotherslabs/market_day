@@ -2,6 +2,7 @@
 import hashlib
 from django.core import signing
 from core_app.services import record_audit
+from core_app.policies import require_role
 from core_app.utils.catalog_images import candidate_bytes
 
 SALT = "md1-ops-catalog-review"
@@ -18,6 +19,7 @@ def review_token(product, content=None):
 
 
 def apply_review(product, actor, data):
+    require_role(actor, {"ADMIN_STAFF"})
     action=data.get("action")
     if action not in ("approve","revoke") or product.image_approved == (action=="approve"):
         raise ValueError("This image review action is no longer available.")

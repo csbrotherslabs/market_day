@@ -17,6 +17,7 @@ urlpatterns = [
     path('accounts/register/', core_views.register_view, name='register'),
     path('accounts/logout/', core_views.logout_view, name='logout'),
     path('accounts/profile/', core_views.profile_view, name='profile'),
+    path('accounts/workspace/', core_views.switch_workspace, name='switch_workspace'),
     path('accounts/email/verify/', security_views.request_verification, name='email_verify'),
     path('accounts/email/link/<str:token>/', security_views.challenge_link, name='email_challenge_link'),
     path('accounts/email/confirm/', security_views.challenge_confirm, name='email_challenge_confirm'),

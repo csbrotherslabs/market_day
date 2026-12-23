@@ -28,6 +28,8 @@ from .models import (
 from .utils.uploads import reverse_geocode_coordinates
 from .account_forms import AccountSettingsForm, RegistrationForm
 from .auth_security import allowed, issue_challenge, public_origin, email_verified
+from .grants import WORKSPACE_SESSION_KEY, workspace_roles, lock_actor
+from .services import record_audit
 
 
 def _get_user_city(request):
@@ -232,11 +234,10 @@ def register_view(request):
                     username=data["username"], email=data["email"], password=data["password"],
                     first_name=data["first_name"], last_name=data["last_name"],
                 )
-                # Role activation policy is migrated in MD2.C/D, not this identity batch.
+                # Only buyer self-service is permitted; personnel activation follows MD2.D.
                 profile = user.profile
-                profile.role = data["role"]
                 profile.phone = data["phone"]
-                profile.save(update_fields=["role", "phone"])
+                profile.save(update_fields=["phone"])
                 issue_challenge(user, profile, user.email, "verify", public_origin(request))
         except IntegrityError:
             # Validation is advisory; the database is the final concurrent arbiter.
@@ -254,6 +255,21 @@ def logout_view(request):
     logout(request)
     messages.success(request, 'You have been logged out.')
     return redirect('login')
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def switch_workspace(request):
+    lock_actor(request.user)
+    role = request.POST.get("role", "")
+    if role not in workspace_roles(request.user):
+        messages.error(request, "Workspace is not available.")
+        return redirect("profile")
+    request.session[WORKSPACE_SESSION_KEY] = role
+    record_audit(request.user, "identity.workspace.selected", request.user, reason=role)
+    messages.success(request, "Workspace updated.")
+    return redirect("profile")
 
 
 @login_required

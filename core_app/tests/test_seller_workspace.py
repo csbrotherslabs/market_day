@@ -1,3 +1,4 @@
+from core_app.tests.role_fixtures import fixture_role
 from decimal import Decimal as D
 from django.contrib.auth.models import User
 from django.test import TestCase
@@ -10,7 +11,7 @@ class SellerWorkspaceTests(TestCase):
     @classmethod
     def actor(cls, name, role):
         user = User.objects.create_user(username=name)
-        Profile.objects.filter(user=user).update(role=role)
+        fixture_role(user, role)
         return User.objects.get(pk=user.pk)
 
     @classmethod

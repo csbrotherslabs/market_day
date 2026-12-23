@@ -38,17 +38,26 @@
   <div class="card">
     <div class="account-identity">
       {% if profile.profile_image %}<img class="avatar" src="{{ profile.profile_image.url }}" alt="{{ user.get_full_name|default:user.username }}">{% else %}<div class="avatar">{{ user.first_name|default:user.username|slice:':1'|upper }}</div>{% endif %}
-      <div><h2>{{ user.get_full_name|default:user.username }}</h2><p>{{ profile.get_role_display }} · Market Day account</p></div>
+      <div><h2>{{ user.get_full_name|default:user.username }}</h2><p>{{ active_role_label }} · Market Day account</p></div>
     </div>
-    <div class="section-head"><h3>Personal information</h3><span class="pill">{{ profile.get_role_display }}</span></div>
+    <div class="section-head"><h3>Personal information</h3><span class="pill">{{ active_role_label }}</span></div>
     <div class="account-info-grid">
       <div class="account-info-item"><span>Full name</span><strong>{{ user.get_full_name|default:'Not provided' }}</strong></div>
       <div class="account-info-item"><span>Username</span><strong>{{ user.username }}</strong></div>
       <div class="account-info-item"><span>Email</span><strong>{{ user.email|default:'Not provided' }}</strong><small>{% if email_verified %}Verified{% else %}Not verified{% endif %}</small></div>
       <div class="account-info-item"><span>Phone</span><strong>{{ profile.phone|default:'Not provided' }}</strong></div>
-      <div class="account-info-item"><span>Account type</span><strong>{{ profile.get_role_display }}</strong></div>
+      <div class="account-info-item"><span>Active workspace</span><strong>{{ active_role_label }}</strong></div>
       <div class="account-info-item"><span>Location</span><strong>{% if profile.current_city %}{{ profile.current_city }}{% if profile.current_region %}, {{ profile.current_region }}{% endif %}{% if profile.current_country %}, {{ profile.current_country }}{% endif %}{% else %}Not provided{% endif %}</strong></div>
     </div>
+    {% if workspace_options|length > 1 %}
+    <section class="settings-section">
+      <h4>Switch workspace</h4>
+      <form method="post" action="{% url 'switch_workspace' %}" class="form-grid">{% csrf_token %}
+        <label><span>Workspace</span><select name="role">{% for key,label in workspace_options %}<option value="{{ key }}"{% if key == active_role %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+        <button class="btn btn-secondary" type="submit">Switch workspace</button>
+      </form>
+    </section>
+    {% endif %}
     <section class="settings-section">
       <h4>Account security</h4>
       {% if user.email and not email_verified %}<form method="post" action="{% url 'email_verify' %}">{% csrf_token %}<button class="btn btn-secondary" type="submit">Send verification link</button></form>{% endif %}

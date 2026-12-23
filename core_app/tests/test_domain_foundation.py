@@ -1,3 +1,4 @@
+from core_app.tests.role_fixtures import fixture_role
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.http import Http404
@@ -9,7 +10,7 @@ from core_app.services import set_seller_price
 class DomainFoundationTests(TestCase):
     def actor(self, name, role):
         user = User.objects.create_user(username=name)
-        Profile.objects.update_or_create(user=user, defaults={"role": role})
+        fixture_role(user, role)
         return User.objects.get(pk=user.pk)
 
     def test_roles_and_ownership(self):
@@ -65,3 +66,4 @@ class DomainFoundationTests(TestCase):
         admin = self.actor("operations", "ADMIN_STAFF")
         self.client.force_login(admin)
         self.assertRedirects(self.client.get(reverse("seller_products")), reverse("home"), fetch_redirect_response=False)
+

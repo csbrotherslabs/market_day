@@ -1,3 +1,4 @@
+from core_app.tests.role_fixtures import fixture_role
 from decimal import Decimal
 from django.contrib.auth.models import User
 from django.db import transaction
@@ -13,7 +14,7 @@ D = Decimal
 class FractionalOrderTests(TestCase):
     def actor(self, username, role):
         user = User.objects.create_user(username=username)
-        Profile.objects.update_or_create(user=user, defaults={"role": role})
+        fixture_role(user, role)
         return User.objects.get(pk=user.pk)
 
     def setUp(self):

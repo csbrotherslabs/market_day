@@ -34,3 +34,18 @@ class MerchandisingTests(TestCase):
         session.save()
         self.assertEqual(len(self.client.get(reverse('home')).context['daily_products']), 0)
 
+
+
+class SeededMarketplaceBudgetTests(TestCase):
+    def test_full_demo_inventory_stays_within_existing_budgets(self):
+        from io import StringIO
+        from unittest.mock import patch
+        from django.core.management import call_command
+        from django.test import override_settings
+
+        output = StringIO()
+        with patch.dict("os.environ", {"DJANGO_ENV": "development"}), override_settings(DJANGO_ENV="development", DEBUG=True):
+            call_command("seed_marketplace_demo", confirm_demo_database=True, stdout=output)
+            self.assertEqual(Product.objects.count(), 48)
+            call_command("marketplace_acceptance", enforce_demo_budget=True, stdout=output)
+        self.assertIn("Marketplace demo budgets passed", output.getvalue())

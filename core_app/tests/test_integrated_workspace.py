@@ -1,3 +1,4 @@
+from core_app.tests.role_fixtures import fixture_role
 from decimal import Decimal as D
 from io import BytesIO
 
@@ -17,10 +18,10 @@ class IntegratedWorkspaceTests(TestCase):
         cls.actors = {}
         for role in ("BUYER", "SELLER", "QA", "DRIVER", "ADMIN_STAFF"):
             user = User.objects.create_user(username=role.lower())
-            Profile.objects.filter(user=user).update(role=role)
+            fixture_role(user, role)
             cls.actors[role] = user
         cls.second = User.objects.create_user(username="second-seller")
-        Profile.objects.filter(user=cls.second).update(role="SELLER")
+        fixture_role(cls.second, "SELLER")
         cls.market = Market.objects.create(name="Accra market", city="Accra", region="Greater Accra", country="GH")
         QAProfile.objects.create(user=cls.actors["QA"], region=cls.market.region)
         DriverProfile.objects.create(user=cls.actors["DRIVER"])

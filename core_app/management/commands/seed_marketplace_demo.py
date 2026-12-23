@@ -4,7 +4,8 @@ from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
-from core_app.models import Market, Category, Product, SellerProfile, SellerStore, Profile
+from core_app.models import Market, Category, Product, SellerProfile, SellerStore
+from core_app.grants import provision_development_grant
 
 class Command(BaseCommand):
     help = 'Create clearly labeled demonstration inventory in an explicitly opted-in development database.'
@@ -27,7 +28,7 @@ class Command(BaseCommand):
                 if created:
                     user.set_unusable_password()
                     user.save(update_fields=['password'])
-                    Profile.objects.update_or_create(user=user, defaults={'role':'SELLER'})
+                    provision_development_grant(user, 'SELLER')
                 elif user.has_usable_password():
                     raise CommandError('Demo account collision.')
                 seller, _ = SellerProfile.objects.get_or_create(user=user, defaults={'market':market,'stall_name':'Demo seller'})
@@ -36,3 +37,4 @@ class Command(BaseCommand):
                     cat,_ = Category.objects.get_or_create(name=category)
                     Product.objects.get_or_create(seller=seller,store=store,name='[DEMO] '+name,defaults={'category':cat,'price':Decimal(price),'unit':unit,'available_qty':20+n,'featured':n%3==0,'discount_price':Decimal(price)-2 if n%3==1 else None,'made_in_ghana':True,'is_wholesale':n%4==0,'description':'Illustrative development inventory; not a real offer.'})
         self.stdout.write(self.style.SUCCESS('Demo inventory ready: 3 markets, 6 stores, 48 products.'))
+

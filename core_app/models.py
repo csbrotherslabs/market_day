@@ -288,3 +288,61 @@ class AuthThrottle(models.Model):
 class RecoveryRequest(models.Model):
     email = models.EmailField()
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+
+class RoleGrant(models.Model):
+    """Authoritative access assignment; Profile.role is a legacy display hint only."""
+    ROLE_CHOICES = [*Profile.ROLE_CHOICES, ("DJANGO_ADMIN", "Technical administration")]
+    SCOPE_CHOICES = [
+        ("SELF", "Own account and orders"), ("OWNED", "Owned seller records"),
+        ("ASSIGNED", "Assigned deliveries"), ("MARKET", "Explicit market"),
+        ("LEGACY_REGION", "Migrated QA region"), ("LEGACY_OPS", "Existing operations remit"),
+        ("PREVIEW", "Store design preview"), ("TECHNICAL", "Existing Django permissions"),
+    ]
+    STATUS_CHOICES = [("ACTIVE", "Active"), ("SUSPENDED", "Suspended"), ("REVOKED", "Revoked")]
+    SOURCE_CHOICES = [("MIGRATED", "Legacy migration"), ("SELF_SERVICE", "Buyer account"),
+                      ("DEVELOPMENT", "Development provisioning"), ("APPROVED", "Approved provisioning")]
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="role_grants")
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES)
+    scope = models.CharField(max_length=20, choices=SCOPE_CHOICES)
+    market = models.ForeignKey(Market, on_delete=models.PROTECT, null=True, blank=True)
+    region = models.CharField(max_length=100, blank=True, default="")
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="ACTIVE")
+    source = models.CharField(max_length=14, choices=SOURCE_CHOICES)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=(
+                models.Q(role="BUYER", scope="SELF") |
+                models.Q(role="SELLER", scope="OWNED") |
+                models.Q(role="DRIVER", scope="ASSIGNED") |
+                models.Q(role="QA", scope__in=("MARKET", "LEGACY_REGION")) |
+                models.Q(role="ADMIN_STAFF", scope="LEGACY_OPS") |
+                models.Q(role="SUPER_USER", scope="PREVIEW") |
+                models.Q(role="DJANGO_ADMIN", scope="TECHNICAL")
+            ), name="role_grant_valid_role_scope"),
+            models.CheckConstraint(condition=(
+                models.Q(scope="MARKET", market__isnull=False, region="") |
+                (models.Q(scope="LEGACY_REGION", market__isnull=True) & ~models.Q(region="")) |
+                (~models.Q(scope__in=("MARKET", "LEGACY_REGION")) & models.Q(market__isnull=True, region=""))
+            ), name="role_grant_scope_parameters"),
+            models.CheckConstraint(condition=(
+                models.Q(status__in=("ACTIVE", "SUSPENDED"), revoked_at__isnull=True) |
+                models.Q(status="REVOKED", revoked_at__isnull=False)
+            ), name="role_grant_lifecycle"),
+            models.CheckConstraint(condition=models.Q(source__in=("MIGRATED", "SELF_SERVICE", "DEVELOPMENT", "APPROVED")),
+                                   name="role_grant_valid_source"),
+            models.CheckConstraint(condition=~models.Q(source="SELF_SERVICE") | models.Q(role="BUYER"),
+                                   name="role_grant_self_service_buyer_only"),
+            models.CheckConstraint(condition=~models.Q(scope__in=("LEGACY_REGION","LEGACY_OPS","PREVIEW","TECHNICAL")) |
+                                   models.Q(source__in=("MIGRATED","DEVELOPMENT")),
+                                   name="role_grant_legacy_source"),
+            models.UniqueConstraint(fields=["user", "role", "scope"], condition=models.Q(market__isnull=True, revoked_at__isnull=True),
+                                    name="role_grant_unique_unscoped_live"),
+            models.UniqueConstraint(fields=["user", "role", "scope", "market"], condition=models.Q(market__isnull=False, revoked_at__isnull=True),
+                                    name="role_grant_unique_market_live"),
+        ]
+        indexes = [models.Index(fields=["user", "role", "status"], name="role_grant_actor_lookup")]

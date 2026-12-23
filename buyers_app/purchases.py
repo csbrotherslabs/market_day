@@ -1,6 +1,7 @@
 """Owner-scoped, bounded read models for the post-purchase experience."""
 from django.db.models import Count, Exists, OuterRef, Prefetch, Q
 from core_app.models import Dispute, Order, OrderItem, OrderTrackingEvent, Rating
+from core_app.policies import buyer_orders
 
 ACTIVE = ("CREATED", "SELLER_CONFIRMED", "QA_PENDING", "QA_APPROVED", "DRIVER_PENDING_ASSIGNMENT", "DRIVER_ASSIGNED", "OUT_FOR_DELIVERY")
 ISSUES = ("QA_PARTIAL", "QA_REJECTED", "DISPUTED")
@@ -25,8 +26,7 @@ LABELS = {
 
 
 def own_orders(user):
-    # Preserve all existing shopper roles; ownership, not staff status, controls access.
-    return Order.objects.filter(buyer=user)
+    return buyer_orders(user)
 
 
 def with_previews(queryset):
@@ -61,8 +61,8 @@ def account_context(user):
     counts = base.aggregate(total=Count("pk"), active=Count("pk", filter=Q(status__in=ACTIVE)),
                             delivered=Count("pk", filter=Q(status="DELIVERED")))
     return {"counts": counts, "orders": with_previews(base)[:5],
-            "updates": OrderTrackingEvent.objects.filter(order__buyer=user).select_related("order")[:6],
-            "open_cases": Dispute.objects.filter(order__buyer=user, opened_by=user, status__in=OPEN_CASE).select_related("order")[:5]}
+            "updates": OrderTrackingEvent.objects.filter(order_id__in=base.values("pk")).select_related("order")[:6],
+            "open_cases": Dispute.objects.filter(order_id__in=base.values("pk"), opened_by=user, status__in=OPEN_CASE).select_related("order")[:5]}
 
 
 def detail_context(order, user):

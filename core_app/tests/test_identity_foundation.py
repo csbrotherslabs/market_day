@@ -67,7 +67,7 @@ class IdentityFoundationTests(TestCase):
         for overrides in (
             {"email": "not-an-email"}, {"first_name": "a" * 151}, {"username": "bad name"},
             {"username": "x" * 151}, {"phone": "1" * 31}, {"confirm_password": "wrong"},
-            {"role": "ADMIN_STAFF"}, {"role": "QA"}, {"password": "123", "confirm_password": "123"},
+            {"role": "ADMIN_STAFF"}, {"role": "QA"}, {"role": "SELLER"}, {"role": "DRIVER"}, {"password": "123", "confirm_password": "123"},
         ):
             with self.subTest(overrides=overrides):
                 response = self.client.post(url, registration(**overrides))
@@ -191,7 +191,7 @@ class IdentityMigrationTests(TransactionTestCase):
             if after not in current.loader.applied_migrations:
                 old_user.objects.all().delete()
                 current.migrate([after])
-            MigrationExecutor(connection).migrate([("core_app", "0016_auth_security")])
+            MigrationExecutor(connection).migrate([("core_app", "0017_role_grants")])
 
 
 @skipUnless(connection.vendor == "postgresql", "PostgreSQL concurrent uniqueness qualification")

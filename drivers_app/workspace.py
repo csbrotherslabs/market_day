@@ -1,9 +1,9 @@
 """Driver-only read models and explicit action eligibility."""
 from datetime import timedelta
-from django.db.models import Count, Q
+from django.db.models import Count, Q, Exists
 from django.utils import timezone
 from core_app.models import DeliveryIncident
-from core_app.policies import driver_assignments
+from core_app.policies import driver_assignments, scoped_grants
 
 ACTIVE_ORDER = ("DRIVER_ASSIGNED", "OUT_FOR_DELIVERY")
 
@@ -13,7 +13,7 @@ def active_assignments(user):
 
 
 def incidents(user):
-    return DeliveryIncident.objects.filter(driver=user, driver__driverprofile__active=True)
+    return DeliveryIncident.objects.filter(driver=user, driver__driverprofile__active=True).filter(Exists(scoped_grants(user, "DRIVER").filter(scope="ASSIGNED")))
 
 
 def metrics(user):

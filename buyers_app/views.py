@@ -19,7 +19,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from core_app.decorators import role_required
 from core_app.models import Dispute, Market, Product, Rating
 
-SHOPPER_ROLES = ['BUYER', 'SELLER', 'DRIVER', 'QA', 'SUPER_USER', 'ADMIN_STAFF']
+SHOPPER_ROLES = ["BUYER"]
 
 
 def _get_cart(session):
@@ -32,14 +32,14 @@ def _save_cart(session, cart):
 
 
 @login_required
-@role_required(SHOPPER_ROLES)
+@role_required(SHOPPER_ROLES, shopping=True)
 @never_cache
 def dashboard(request):
     return render(request, "buyers_app/dashboard.html", account_context(request.user))
 
 
 @login_required
-@role_required(SHOPPER_ROLES)
+@role_required(SHOPPER_ROLES, shopping=True)
 def market_products(request, market_id):
     market = get_object_or_404(Market, id=market_id, active=True)
     base_products = Product.objects.filter(
@@ -126,7 +126,7 @@ def _cart_return(request):
 
 
 @login_required
-@role_required(SHOPPER_ROLES)
+@role_required(SHOPPER_ROLES, shopping=True)
 @require_POST
 def add_to_cart(request, product_id):
     product = get_object_or_404(purchasable_products(), pk=product_id)
@@ -163,7 +163,7 @@ def _cart_response(request, cart, *, error=""):
 
 
 @login_required
-@role_required(SHOPPER_ROLES)
+@role_required(SHOPPER_ROLES, shopping=True)
 @require_POST
 @never_cache
 def remove_from_cart(request, product_id):
@@ -174,7 +174,7 @@ def remove_from_cart(request, product_id):
 
 
 @login_required
-@role_required(SHOPPER_ROLES)
+@role_required(SHOPPER_ROLES, shopping=True)
 @require_POST
 @never_cache
 def clear_cart(request):
@@ -183,7 +183,7 @@ def clear_cart(request):
 
 
 @login_required
-@role_required(SHOPPER_ROLES)
+@role_required(SHOPPER_ROLES, shopping=True)
 @require_POST
 @never_cache
 def update_cart(request, product_id):
@@ -203,14 +203,14 @@ def update_cart(request, product_id):
 
 
 @login_required
-@role_required(SHOPPER_ROLES)
+@role_required(SHOPPER_ROLES, shopping=True)
 @never_cache
 def cart_view(request):
     return render(request, "buyers_app/cart.html", shopping_context(_get_cart(request.session)))
 
 
 @login_required
-@role_required(SHOPPER_ROLES)
+@role_required(SHOPPER_ROLES, shopping=True)
 @never_cache
 def checkout(request):
     cart = _get_cart(request.session)
@@ -243,7 +243,7 @@ def checkout(request):
 
 
 @login_required
-@role_required(SHOPPER_ROLES)
+@role_required(SHOPPER_ROLES, shopping=True)
 @never_cache
 def order_history(request):
     selected = request.GET.get("status", "all")
@@ -257,7 +257,7 @@ def order_history(request):
 
 
 @login_required
-@role_required(SHOPPER_ROLES)
+@role_required(SHOPPER_ROLES, shopping=True)
 @never_cache
 def order_detail(request, order_id):
     order = get_object_or_404(own_orders(request.user).select_related(
@@ -295,21 +295,21 @@ def _support_request(request, order_id, *, cancellation=False):
 
 
 @login_required
-@role_required(SHOPPER_ROLES)
+@role_required(SHOPPER_ROLES, shopping=True)
 @never_cache
 def create_dispute(request, order_id):
     return _support_request(request, order_id)
 
 
 @login_required
-@role_required(SHOPPER_ROLES)
+@role_required(SHOPPER_ROLES, shopping=True)
 @never_cache
 def request_cancellation(request, order_id):
     return _support_request(request, order_id, cancellation=True)
 
 
 @login_required
-@role_required(SHOPPER_ROLES)
+@role_required(SHOPPER_ROLES, shopping=True)
 @never_cache
 def create_rating(request, order_id):
     order = get_object_or_404(own_orders(request.user), pk=order_id)

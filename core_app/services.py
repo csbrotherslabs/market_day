@@ -5,9 +5,11 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404
 from core_app.models import AuditEvent
 from core_app.policies import seller_products
+from core_app.grants import lock_actor
 
 @transaction.atomic
 def set_seller_price(actor, product_id, price):
+    lock_actor(actor)
     product = get_object_or_404(seller_products(actor).select_for_update(), pk=product_id)
     amount = validate_price(price)
     if product.discount_price is not None and product.discount_price >= amount:
@@ -28,6 +30,7 @@ def validate_offer_prices(price, discount):
 
 @transaction.atomic
 def set_seller_offer_prices(actor, product_id, price, discount):
+    lock_actor(actor)
     product = get_object_or_404(seller_products(actor).select_for_update(), pk=product_id)
     amount, reduced = validate_offer_prices(price, discount)
     changes = []

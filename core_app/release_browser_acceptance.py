@@ -156,3 +156,47 @@ class ReleaseBrowserAcceptance(StaticLiveServerTestCase):
         self.assertIsNotNone(user.profile.email_verified_at)
         user.refresh_from_db()
         self.assertTrue(user.check_password("New!Browser-2026-Password"))
+
+    def test_grant_context_switch_and_revocation(self):
+        from playwright.sync_api import expect, sync_playwright
+        from core_app.grants import provision_development_grant, change_grant
+
+        user = User.objects.create_user("browser-grants")
+        grant = provision_development_grant(user, "SELLER", audit=False)
+        self.client.force_login(user)
+        with sync_playwright() as playwright:
+            options = {"headless": True}
+            if os.environ.get("MD1_CHROMIUM_EXECUTABLE"):
+                options["executable_path"] = os.environ["MD1_CHROMIUM_EXECUTABLE"]
+            browser = playwright.chromium.launch(**options)
+            try:
+                context = browser.new_context(viewport={"width": 320, "height": 900}, service_workers="block")
+                context.route("**/*", lambda r: r.continue_() if r.request.url.startswith(self.live_server_url + "/") else r.abort())
+                context.add_cookies([{"name":settings.SESSION_COOKIE_NAME,"value":self.client.session.session_key,"url":self.live_server_url}])
+                page = context.new_page()
+                page.goto(self.live_server_url + reverse("profile"))
+                select = page.get_by_role("combobox", name="Workspace", exact=True)
+                for theme in ("light", "dark"):
+                    page.evaluate("(theme) => localStorage.setItem('marketflow-theme',theme)", theme)
+                    page.reload()
+                    expect(select).to_be_visible()
+                    self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"),321)
+                    self.assertCountEqual(select.locator("option").evaluate_all("(opts)=>opts.map(o=>o.value)"), ["BUYER", "SELLER"])
+                select.select_option("BUYER")
+                page.get_by_role("button", name="Switch workspace").click()
+                page.wait_for_url(self.live_server_url + reverse("profile"))
+                expect(select).to_have_value("BUYER")
+                page.goto(self.live_server_url + reverse("seller_dashboard"))
+                self.assertEqual(urlsplit(page.url).path, reverse("home"))
+                page.goto(self.live_server_url + reverse("profile"))
+                select.select_option("SELLER")
+                page.get_by_role("button", name="Switch workspace").click()
+                page.wait_for_url(self.live_server_url + reverse("profile"))
+                expect(select).to_have_value("SELLER")
+                page.goto(self.live_server_url + reverse("seller_dashboard"))
+                self.assertEqual(urlsplit(page.url).path, reverse("seller_dashboard"))
+                context.close()
+            finally:
+                browser.close()
+        change_grant(grant.pk, "REVOKED", development=True)
+        self.assertEqual(self.client.get(reverse("seller_dashboard")).status_code, 302)

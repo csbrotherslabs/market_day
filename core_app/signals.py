@@ -8,6 +8,8 @@ from .models import Profile
 def create_user_profile(sender, instance, created, update_fields=None, **kwargs):
     if created:
         Profile.objects.create(user=instance)
+        from core_app.grants import create_buyer_grant
+        create_buyer_grant(instance)
     elif update_fields and "last_login" in update_fields:
         # Keep the login actor's role available without writing a cached (possibly stale) profile.
         getattr(instance, "profile", None)

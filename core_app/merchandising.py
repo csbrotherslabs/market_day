@@ -62,12 +62,15 @@ def homepage_context(request):
         'location_set': any(loc.values()), 'no_city_match': bool(any(loc.values()) and not markets.exists()),
         'markets': markets.order_by('name')[:8],
         'categories': categories,
+        # Preserve eight entries on the animated daily rail; cap the remaining
+        # homepage previews at five. Full collections remain available via See all.
         'daily_products': list(diverse_offers(daily_selection(products))),
-        'featured_products': diverse_offers(recent.filter(featured=True)),
-        'discounted_products': diverse_offers(recent.filter(discount_price__gte=0, discount_price__lt=F('price'))),
-        'promoted_products': diverse_offers(recent.filter(promoted=True)),
+        'featured_products': diverse_offers(recent.filter(featured=True), 5),
+        'discounted_products': diverse_offers(recent.filter(discount_price__gte=0, discount_price__lt=F('price')), 5),
+        'promoted_products': diverse_offers(recent.filter(promoted=True), 5),
         'featured_stores': stores[:6],
-        'market_finds': diverse_offers(recent),
+        'market_finds': diverse_offers(recent, 5),
         'bulk_finds': diverse_offers(recent.filter(is_wholesale=True), 5),
         'ghana_finds': diverse_offers(recent.filter(made_in_ghana=True), 5),
     }
+

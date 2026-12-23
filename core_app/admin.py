@@ -10,7 +10,13 @@ from .models import (
 
 @admin.register(Profile)
 class ProfileAdmin(admin.ModelAdmin):
-    readonly_fields = ("verified_email", "email_verified_at", "session_generation")
+    readonly_fields = ("role", "verified_email", "email_verified_at", "session_generation")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
     def get_readonly_fields(self, request, obj=None):
         return (*self.readonly_fields, "user") if obj else self.readonly_fields
@@ -26,9 +32,17 @@ class ProfileAdmin(admin.ModelAdmin):
 
 admin.site.register(Market)
 admin.site.register(Category)
-admin.site.register(SellerProfile)
-admin.site.register(DriverProfile)
-admin.site.register(QAProfile)
+class OwnedPersonnelProfileAdmin(admin.ModelAdmin):
+    def get_readonly_fields(self, request, obj=None):
+        return ("user",) if obj else ()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+admin.site.register(SellerProfile, OwnedPersonnelProfileAdmin)
+admin.site.register(DriverProfile, OwnedPersonnelProfileAdmin)
+admin.site.register(QAProfile, OwnedPersonnelProfileAdmin)
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
     exclude = ('image',)
@@ -134,3 +148,13 @@ admin.site.unregister(User)
 class IdentityUserAdmin(UserAdmin):
     add_form = IdentityAdminCreationForm
     form = IdentityAdminChangeForm
+
+    def has_add_permission(self, request):
+        return request.user.is_superuser and super().has_add_permission(request)
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser and super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        # Account deletion would cascade into order and grant history.
+        return False
