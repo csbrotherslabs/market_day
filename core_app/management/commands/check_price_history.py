@@ -18,7 +18,9 @@ class Command(BaseCommand):
                 if event.revision not in (0, 1):
                     gaps += 1
             elif (event.revision != previous.revision + 1 or
-                  (event.before_price, event.before_discount) != (previous.after_price, previous.after_discount)):
+                  (event.before_price, event.before_discount) != (previous.after_price, previous.after_discount) or
+                  (event.seller_id_snapshot, event.unit, event.currency) !=
+                  (previous.seller_id_snapshot, previous.unit, previous.currency)):
                 gaps += 1
             previous = event
         if previous is not None:
