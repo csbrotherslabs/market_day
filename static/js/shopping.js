@@ -36,7 +36,7 @@
         credentials: 'same-origin', headers: {'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'}});
       if (response.redirected || !response.headers.get('content-type')?.includes('application/json')) throw Error();
       const result = await response.json();
-      if (typeof result.html !== 'string' || (!response.ok && response.status !== 400)) throw Error();
+      if (typeof result.html !== 'string' || (!response.ok && ![400, 409].includes(response.status))) throw Error();
       root.innerHTML = result.html;
       activate();
       const badge = document.getElementById('navbarCartCount');

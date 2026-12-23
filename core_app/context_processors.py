@@ -47,8 +47,10 @@ def global_ui_context(request):
             route_codes.get(link[0]) in ops_permissions or (link[0]=="admin_marketplace" and "CATALOG_READ" in ops_permissions))
     can_shop = "BUYER" in roles
     workspace_home = workspace_links[0][0] if workspace_links else ("buyer_dashboard" if can_shop else "profile")
-    cart = request.session.get('cart', {})
-    cart_count = len(cart) if isinstance(cart, dict) else 0
+    cart_count = 0
+    if can_shop:
+        from core_app.cart import read_cart
+        cart_count = len(read_cart(request).items)
     return {'global_markets': markets, 'cart_count': cart_count, 'workspace_links': workspace_links, 'workspace_home': workspace_home, 'active_role': active_role,
             'ops_permissions': ops_permissions, 'active_role_label': labels.get(active_role, 'No active workspace'), 'can_shop': can_shop,
             'workspace_options': [(key, label) for key, label in Profile.ROLE_CHOICES if key in roles], **location}

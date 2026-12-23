@@ -545,3 +545,12 @@ class StaffAuthorityChange(models.Model):
                 ~models.Q(approved_by=models.F("user")) & ~models.Q(approved_by=models.F("proposed_by")))
             ), name="staff_independent_decision"),
         ]
+
+
+class ShoppingCart(models.Model):
+    """Ephemeral, authenticated session cart; deleted with the session or owner."""
+    session = models.OneToOneField("sessions.Session", on_delete=models.CASCADE, primary_key=True)
+    buyer = models.ForeignKey(User, on_delete=models.CASCADE)
+    items = models.JSONField(default=dict)
+    revision = models.PositiveBigIntegerField(default=0)
+    needs_reset = models.BooleanField(default=False)

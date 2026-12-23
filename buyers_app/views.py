@@ -4,7 +4,8 @@ from decimal import Decimal
 from django.views.decorators.http import require_POST
 from django.utils.http import url_has_allowed_host_and_scheme
 from core_app.measurements import decimal_text, offer_measurement
-from core_app.ordering import cart_values, purchasable_products, purchase_quantity, cart_lines, issue_quote, place_order
+from core_app.ordering import MAX_CART_ITEMS, purchasable_products, purchase_quantity, cart_lines, issue_quote, place_order
+from core_app.cart import read_cart, write_cart, expected_revision, quote_context
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
@@ -22,15 +23,6 @@ from core_app.decorators import role_required
 from core_app.models import Dispute, Market, Product, Rating
 
 SHOPPER_ROLES = ["BUYER"]
-
-
-def _get_cart(session):
-    return cart_values(session)
-
-
-def _save_cart(session, cart):
-    session['cart'] = cart
-    session.modified = True
 
 
 @login_required
@@ -64,12 +56,18 @@ def _cart_return(request):
 @login_required
 @role_required(SHOPPER_ROLES, shopping=True)
 @require_POST
+@never_cache
 def add_to_cart(request, product_id):
     product = get_object_or_404(purchasable_products(), pk=product_id)
-    cart = _get_cart(request.session)
+    state = read_cart(request)
+    cart = state.items.copy()
     key = str(product.pk)
     ajax = request.headers.get("x-requested-with") == "XMLHttpRequest"
     try:
+        if state.needs_reset:
+            raise ValueError("Review and clear the invalid cart before adding products.")
+        if key not in cart and len(cart) >= MAX_CART_ITEMS:
+            raise ValueError(f"Your cart can contain up to {MAX_CART_ITEMS} products. Remove a product first.")
         requested = purchase_quantity(product, request.POST.get("qty", offer_measurement(product).minimum))
         previous = purchase_quantity(product, cart[key]) if key in cart else Decimal("0")
         amount = purchase_quantity(product, previous + requested)
@@ -79,23 +77,33 @@ def add_to_cart(request, product_id):
         messages.error(request, str(exc))
         return _cart_return(request)
     cart[key] = decimal_text(amount)
-    _save_cart(request.session, cart)
+    state = write_cart(request, state, cart)
     if ajax:
         return JsonResponse({"ok": True, "product_id": product.pk, "product_name": product.name,
-                             "cart_count": len(cart), "product_qty": cart[key]})
+                             "cart_count": len(cart), "cart_revision": state.revision, "product_qty": cart[key]})
     messages.success(request, f"{product.name} added to cart.")
     return _cart_return(request)
 
 
-def _cart_response(request, cart, *, error=""):
+def _cart_context(state):
+    return shopping_context(state.items, revision=state.revision, needs_reset=state.needs_reset)
+
+
+def _cart_response(request, state, *, error="", conflict=False):
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
-        context = shopping_context(cart)
-        return JsonResponse({"ok": not error, "error": error, "cart_count": len(cart),
+        context = _cart_context(state)
+        return JsonResponse({"ok": not error, "error": error, "cart_count": len(state.items),
+            "cart_revision": state.revision,
             "html": render_to_string("buyers_app/includes/cart_content.html", context, request=request)},
-            status=400 if error else 200)
+            status=409 if conflict else 400 if error else 200)
     if error:
         messages.error(request, error)
     return redirect("buyer_cart")
+
+
+def _stale_cart(request, state):
+    return _cart_response(request, state, conflict=True,
+        error="Your cart changed in another tab. Review the updated cart before trying again.")
 
 
 @login_required
@@ -103,10 +111,12 @@ def _cart_response(request, cart, *, error=""):
 @require_POST
 @never_cache
 def remove_from_cart(request, product_id):
-    cart = _get_cart(request.session)
+    state = read_cart(request)
+    if not expected_revision(request, state):
+        return _stale_cart(request, state)
+    cart = state.items.copy()
     cart.pop(str(product_id), None)
-    _save_cart(request.session, cart)
-    return _cart_response(request, cart)
+    return _cart_response(request, write_cart(request, state, cart, needs_reset=state.needs_reset))
 
 
 @login_required
@@ -114,8 +124,10 @@ def remove_from_cart(request, product_id):
 @require_POST
 @never_cache
 def clear_cart(request):
-    _save_cart(request.session, {})
-    return _cart_response(request, {})
+    state = read_cart(request)
+    if not expected_revision(request, state):
+        return _stale_cart(request, state)
+    return _cart_response(request, write_cart(request, state, {}))
 
 
 @login_required
@@ -123,33 +135,36 @@ def clear_cart(request):
 @require_POST
 @never_cache
 def update_cart(request, product_id):
-    cart = _get_cart(request.session)
+    state = read_cart(request)
+    if not expected_revision(request, state):
+        return _stale_cart(request, state)
+    cart = state.items.copy()
     key = str(product_id)
     if key not in cart:
-        return _cart_response(request, cart, error="This item is no longer in your cart.")
+        return _cart_response(request, state, error="This item is no longer in your cart.")
     product = purchasable_products().filter(pk=product_id).first()
     if not product:
-        return _cart_response(request, cart, error="This product is no longer available.")
+        return _cart_response(request, state, error="This product is no longer available.")
     try:
         cart[key] = decimal_text(purchase_quantity(product, request.POST.get("qty")))
     except ValueError as exc:
-        return _cart_response(request, cart, error=str(exc))
-    _save_cart(request.session, cart)
-    return _cart_response(request, cart)
+        return _cart_response(request, state, error=str(exc))
+    return _cart_response(request, write_cart(request, state, cart, needs_reset=state.needs_reset))
 
 
 @login_required
 @role_required(SHOPPER_ROLES, shopping=True)
 @never_cache
 def cart_view(request):
-    return render(request, "buyers_app/cart.html", shopping_context(_get_cart(request.session)))
+    return render(request, "buyers_app/cart.html", _cart_context(read_cart(request)))
 
 
 @login_required
 @role_required(SHOPPER_ROLES, shopping=True)
 @never_cache
 def checkout(request):
-    cart = _get_cart(request.session)
+    state = read_cart(request)
+    cart = state.items if not state.needs_reset else {}
     form = DeliveryForm(request.POST if request.method == "POST" else None,
                         initial={"delivery_phone": request.user.profile.phone})
     error = ""
@@ -157,12 +172,12 @@ def checkout(request):
         try:
             order, created = place_order(request.user, cart, request.POST.get("quote", ""),
                 form.cleaned_data["full_address"], form.cleaned_data["delivery_landmark"],
-                form.cleaned_data["delivery_phone"])
+                form.cleaned_data["delivery_phone"], cart_context=quote_context(request, state))
         except ValueError as exc:
             error = str(exc)
         else:
             if created:
-                _save_cart(request.session, {})
+                write_cart(request, state, {})
             messages.success(request, f"Order #{order.id} placed successfully.")
             return redirect("buyer_order_detail", order_id=order.id)
     try:
@@ -173,7 +188,7 @@ def checkout(request):
         messages.error(request, error or str(exc))
         return redirect("buyer_cart")
     context = checkout_context(items, subtotal, fee, total)
-    context.update({"quote": issue_quote(request.user, items, total), "delivery_form": form,
+    context.update({"quote": issue_quote(request.user, items, total, cart_context=quote_context(request, state)), "delivery_form": form,
                     "checkout_error": error})
     return render(request, "buyers_app/checkout.html", context)
 

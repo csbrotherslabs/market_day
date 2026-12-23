@@ -58,7 +58,7 @@ class FractionalOrderTests(TestCase):
         page = self.client.get(reverse("buyer_cart"))
         self.assertContains(page, "10.02")
         self.assertEqual(page.context["total"], D("17.51"))
-        self.client.post(reverse("update_cart", args=[self.product.pk]), {"qty": "0.75"})
+        self.client.post(reverse("update_cart", args=[self.product.pk]), {"qty": "0.75", "cart_revision": page.context["cart_revision"]})
         self.assertEqual(self.client.session["cart"], self.cart("0.75"))
         response = self.client.get(reverse("buyer_checkout"))
         quote = response.context["quote"]

@@ -1,7 +1,7 @@
 """Read-only shopping presentation; checkout remains owned by core_app.ordering."""
 from decimal import Decimal, ROUND_HALF_UP
 from core_app.measurements import offer_measurement, decimal_text
-from core_app.ordering import cart_totals, priced_line, purchasable_products, valid_cart_key
+from core_app.ordering import cart_totals, priced_line, purchasable_products, valid_cart_key, MAX_CART_ITEMS
 
 
 def decorate_line(item):
@@ -26,12 +26,14 @@ def group_lines(items):
     return list(groups.values())
 
 
-def shopping_context(cart):
+def shopping_context(cart, *, revision=0, needs_reset=False):
+    if not isinstance(cart, dict) or len(cart) > MAX_CART_ITEMS:
+        cart, needs_reset = {}, True
     keys = [key for key in cart if valid_cart_key(key)]
     products = {str(product.pk): product for product in
                 purchasable_products().filter(pk__in=keys).order_by("pk")}
     items, unavailable = [], []
-    malformed = False
+    malformed = needs_reset
     for key, value in cart.items():
         if not valid_cart_key(key):
             malformed = True
@@ -67,10 +69,11 @@ def shopping_context(cart):
             "invalid": invalid, "mixed_markets": mixed, "total_error": total_error,
             "subtotal": subtotal, "delivery_fee": fee, "total": total,
             "savings": sum((item["saving"] for item in items), Decimal("0")),
-            "cart_size": len(cart), "can_checkout": bool(items and not invalid and not mixed)}
+            "cart_size": len(cart), "cart_revision": revision, "can_checkout": bool(items and not invalid and not mixed)}
 
 
 def checkout_context(items, subtotal, fee, total):
     return {"items": items, "groups": group_lines(items), "subtotal": subtotal, "delivery_fee": fee,
             "total": total, "savings": sum((item["saving"] for item in items), Decimal("0")),
             "cart_size": len(items), "market": items[0]["product"].store.market}
+

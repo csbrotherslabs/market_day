@@ -3,3 +3,6 @@ Cart/checkout use a page-scoped responsive CSS module and progressively enhanced
  
 ## Local acceptance
 After pulling, run `python manage.py test core_app.tests --noinput` (49 expected on PostgreSQL), `python manage.py makemigrations --check --dry-run` and `python manage.py marketplace_acceptance`. Optional automated browser acceptance: install Playwright in local development if needed (`python -m pip install playwright`, `python -m playwright install chromium`), then `python manage.py test core_app.shopping_browser_acceptance --noinput`. Set MD1_CHROMIUM_EXECUTABLE only for an existing Chromium installation. Browser tests use synthetic data, block outside requests, and do not verify CDN assets or PWA worker. Manually inspect 320/390/768/1024/1440 both themes with the approved product image library, use keyboard and mobile controls, confirm price/stock changes and error recovery, and verify order detail and old orders. See CURRENT_PROGRESS for actual test evidence; browser outcome pending.
+
+
+MD4.B supersedes the session-cart last-write-wins limitation described above: see [MD4 order transaction foundation](MD4_ORDER_TRANSACTION_FOUNDATION.md) for the revisioned session cart and atomic checkout clearing contract.

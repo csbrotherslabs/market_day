@@ -181,4 +181,4 @@ class StockMigrationTests(TransactionTestCase):
             self.assertFalse(StockMovement.objects.exists())
         finally:
             old.get_model("core_app", "Product").objects.filter(pk=p.pk).update(available_qty=2)
-            MigrationExecutor(connection).migrate([after])
+            MigrationExecutor(connection).migrate([("core_app", "0023_shopping_cart")])

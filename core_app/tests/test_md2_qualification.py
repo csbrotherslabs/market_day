@@ -155,4 +155,4 @@ class MD2MigrationQualificationTests(TransactionTestCase):
             with self.assertRaisesMessage(RuntimeError,"Role grant rollback blocked"):
                 MigrationExecutor(connection).migrate([("core_app","0016_auth_security")])
         finally:
-            MigrationExecutor(connection).migrate([after])
+            MigrationExecutor(connection).migrate([("core_app", "0023_shopping_cart")])

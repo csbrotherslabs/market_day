@@ -1,6 +1,7 @@
 """Measured cart, quoted orders and stock reservation (no payment settlement)."""
 from decimal import Decimal
 from uuid import uuid4
+import re
 from django.core import signing
 from django.db import transaction
 from django.db.models import F, Q
@@ -17,6 +18,8 @@ from core_app.measurements import (
 
 QUOTE_SALT = "md1-c16-checkout"
 DELIVERY_FEE = Decimal("15.00")
+MAX_CART_ITEMS = 100
+_CART_QUANTITY = re.compile(r"[0-9]{1,10}(?:\.[0-9]{1,3})?\Z")
 
 
 def cart_values(session):
@@ -28,10 +31,25 @@ def purchasable_products():
     from core_app.catalog_policy import eligible_offers
     return eligible_offers(require_stock=False).select_related("catalog__category")
 
+def cart_quantity_text(value):
+    """Bound untrusted decimal input before parsing; accept old integer sessions."""
+    if isinstance(value, Decimal):
+        if not value.is_finite() or not 0 <= value <= MAX_QUANTITY:
+            raise ValueError("Quantity out of range.")
+        value = decimal_text(value)
+    elif type(value) is int:
+        if not 0 <= value <= MAX_QUANTITY:
+            raise ValueError("Quantity out of range.")
+        value = str(value)
+    if not isinstance(value, str) or len(value) > 14 or not _CART_QUANTITY.fullmatch(value):
+        raise ValueError("Enter a decimal quantity with up to three decimal places.")
+    return value
+
+
 def purchase_quantity(product, value):
     if product.catalog_id and (not product.catalog.active or not product.catalog.category.active or product.category_id != product.catalog.category_id):
         raise ValueError("Catalog product is unavailable.")
-    amount = quantity(value, offer_measurement(product))
+    amount = quantity(cart_quantity_text(value), offer_measurement(product))
     if amount > product.available_qty:
         raise ValueError("Requested quantity exceeds available inventory.")
     return amount
@@ -39,7 +57,7 @@ def purchase_quantity(product, value):
 
 def valid_cart_key(key):
     return (isinstance(key, str) and key.isascii() and key.isdigit()
-            and len(key) <= 18 and str(int(key)) == key)
+            and len(key) <= 18 and int(key) > 0 and str(int(key)) == key)
 
 
 def priced_line(product, value):
@@ -57,7 +75,7 @@ def cart_totals(items):
 
 
 def cart_lines(cart, *, lock=False):
-    if not cart or not all(valid_cart_key(key) for key in cart):
+    if not isinstance(cart, dict) or not cart or len(cart) > MAX_CART_ITEMS or not all(valid_cart_key(key) for key in cart):
         raise ValueError("Your cart is empty or invalid.")
     products = purchasable_products().filter(pk__in=cart.keys()).order_by("pk")
     locked_store_ids = None
@@ -80,13 +98,13 @@ def quote_snapshot(items, total):
             "total": decimal_text(total)}
 
 
-def issue_quote(user, items, total):
+def issue_quote(user, items, total, *, cart_context=None):
     return signing.dumps({"buyer": user.pk, "key": str(uuid4()),
-                          **quote_snapshot(items, total)}, salt=QUOTE_SALT)
+                          **quote_snapshot(items, total), "cart_context": cart_context}, salt=QUOTE_SALT)
 
 
 @transaction.atomic
-def place_order(user, cart, token, address, landmark, phone):
+def place_order(user, cart, token, address, landmark, phone, *, cart_context=None):
     try:
         quote = signing.loads(token, salt=QUOTE_SALT, max_age=900)
     except signing.BadSignature as exc:
@@ -100,6 +118,8 @@ def place_order(user, cart, token, address, landmark, phone):
     previous = Order.objects.filter(buyer=user, checkout_key=quote["key"]).first()
     if previous:
         return previous, False
+    if cart_context is not None and quote.get("cart_context") != cart_context:
+        raise ValueError("Your cart changed. Review the current quote.")
     if not address or not phone or len(address) > 255 or len(landmark) > 255 or len(phone) > 30:
         raise ValueError("Enter valid delivery address and phone.")
     items, subtotal, fee, total = cart_lines(cart, lock=True)
