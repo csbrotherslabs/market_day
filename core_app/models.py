@@ -99,6 +99,7 @@ class Product(models.Model):
     seller=models.ForeignKey(SellerProfile,on_delete=models.CASCADE,related_name='products'); store=models.ForeignKey(SellerStore,on_delete=models.SET_NULL,blank=True,null=True,related_name='products'); category=models.ForeignKey(Category,on_delete=models.SET_NULL,blank=True,null=True); name=models.CharField(max_length=255); description=models.TextField(blank=True); price=models.DecimalField(max_digits=10, decimal_places=2); unit=models.CharField(max_length=50, default='piece'); available_qty=models.DecimalField(max_digits=13, decimal_places=3, default=0, validators=[MinValueValidator(0), MaxValueValidator(Decimal("2147483647"))]); image=models.ImageField(upload_to=seller_product_image_path, blank=True, null=True); active=models.BooleanField(default=True); created_at=models.DateTimeField(auto_now_add=True)
     discount_price=models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True)
     price_revision = models.PositiveBigIntegerField(default=0, editable=False)
+    stock_revision = models.PositiveBigIntegerField(default=0, editable=False)
     featured=models.BooleanField(default=False)
     promoted=models.BooleanField(default=False)
     is_wholesale=models.BooleanField(default=False)
@@ -135,6 +136,8 @@ class Product(models.Model):
     class Meta:
         constraints = [
             models.CheckConstraint(condition=models.Q(available_qty__gte=0), name="product_stock_nonnegative"),
+            models.CheckConstraint(condition=models.Q(available_qty__lte=Decimal("2147483647")), name="product_stock_upper_bound"),
+            models.CheckConstraint(condition=models.Q(unit__in=("kg", "litre")) | models.Q(available_qty=models.functions.Floor("available_qty")), name="product_counted_stock_whole"),
             models.CheckConstraint(condition=models.Q(price__gte=0, price__lte=Decimal("99999999.99")), name="product_valid_price"),
             models.CheckConstraint(condition=models.Q(discount_price__isnull=True) | models.Q(discount_price__gte=0, discount_price__lt=models.F("price")), name="product_valid_discount"),
         ]
@@ -218,6 +221,46 @@ class OrderItem(models.Model):
             models.CheckConstraint(condition=models.Q(qty_approved__gte=0) | models.Q(qty_approved__isnull=True), name="order_approved_nonnegative"),
             models.CheckConstraint(condition=models.Q(reserved_qty__gte=0) & models.Q(reserved_qty__lte=models.F("qty_requested")), name="order_valid_reservation"),
         ]
+
+
+class StockMovement(models.Model):
+    """Actual observed changes to available (unreserved) listing quantity."""
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="stock_movements")
+    order_item = models.ForeignKey(OrderItem, on_delete=models.PROTECT, null=True, blank=True, related_name="stock_movements")
+    revision = models.PositiveBigIntegerField()
+    kind = models.CharField(max_length=16, choices=[(x, x) for x in ("OPENING", "ADJUSTMENT", "RESERVE", "RELEASE", "LEGACY_RELEASE")])
+    before_qty = models.DecimalField(max_digits=13, decimal_places=3, null=True)
+    after_qty = models.DecimalField(max_digits=13, decimal_places=3)
+    unit = models.CharField(max_length=50)
+    seller_id_snapshot = models.PositiveBigIntegerField()
+    store_id_snapshot = models.PositiveBigIntegerField(null=True)
+    market_id_snapshot = models.PositiveBigIntegerField(null=True)
+    actor_id_snapshot = models.PositiveBigIntegerField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def delta(self):
+        return None if self.before_qty is None else self.after_qty - self.before_qty
+
+    class Meta:
+        ordering = ("-revision",)
+        constraints = [
+            models.UniqueConstraint(fields=("product", "revision"), name="stock_movement_revision"),
+            models.UniqueConstraint(fields=("order_item",), condition=models.Q(kind="RESERVE"), name="stock_one_reserve_per_item"),
+            models.UniqueConstraint(fields=("order_item",), condition=models.Q(kind__in=("RELEASE", "LEGACY_RELEASE")), name="stock_one_release_per_item"),
+            models.CheckConstraint(condition=models.Q(after_qty__gte=0, after_qty__lte=Decimal("2147483647")), name="stock_movement_after_bound"),
+            models.CheckConstraint(condition=(
+                models.Q(kind="OPENING", revision=0, before_qty__isnull=True, order_item__isnull=True) |
+                (models.Q(revision__gt=0, before_qty__isnull=False, before_qty__gte=0, before_qty__lte=Decimal("2147483647")) &
+                 ((models.Q(kind="ADJUSTMENT", order_item__isnull=True) & ~models.Q(before_qty=models.F("after_qty"))) |
+                  models.Q(kind="RESERVE", order_item__isnull=False, before_qty__gt=models.F("after_qty")) |
+                  models.Q(kind__in=("RELEASE", "LEGACY_RELEASE"), order_item__isnull=False, before_qty__lt=models.F("after_qty"))))
+            ), name="stock_movement_transition"),
+            models.CheckConstraint(condition=models.Q(unit__in=("kg", "litre")) |
+                (models.Q(after_qty=models.functions.Floor("after_qty")) &
+                 (models.Q(before_qty__isnull=True) | models.Q(before_qty=models.functions.Floor("before_qty")))), name="stock_movement_counted_whole"),
+        ]
+
 
 class QAReport(models.Model):
     packed_at = models.DateTimeField(null=True, blank=True)

@@ -142,7 +142,7 @@ class FractionalOrderTests(TestCase):
         new = Product.objects.exclude(pk=self.product.pk).get()
         self.assertEqual((new.price, new.available_qty, new.unit), (D("27.50"), D("2.125"), "kg"))
         self.client.post(reverse("edit_product", args=[new.pk]), {"store": self.store.pk,
-            "price": "29.99", "available_qty": "1.125", "price_revision": "0", "stock_before": "2.125", "active": "on"})
+            "price": "29.99", "available_qty": "1.125", "price_revision": "0", "stock_revision": "0", "stock_before": "2.125", "active": "on"})
         new.refresh_from_db()
         self.assertEqual((new.available_qty, new.price), (D("1.125"), D("29.99")))
 
@@ -175,7 +175,7 @@ class FractionalOrderTests(TestCase):
         self.client.force_login(self.vendor)
         self.client.post(reverse("edit_product", args=[self.product.pk]), {
             "store": self.store.pk, "price": "15", "available_qty": "2.125",
-            "price_revision": "0", "stock_before": "1.125", "active": "on"})
+            "price_revision": "0", "stock_revision": "0", "stock_before": "1.125", "active": "on"})
         self.product.refresh_from_db()
         self.assertEqual((self.product.available_qty, self.product.price), (D("0.875"), D("12")))
 

@@ -65,8 +65,13 @@ def create_seller_offer(actor, product):
             pk=product.catalog_id, unit=product.unit, category_id=product.category_id).select_for_update(of=("self",)).exists():
         raise ValidationError("Select an eligible owned store and catalog identity.")
     product.price, product.discount_price = validate_offer_prices(product.price, product.discount_price)
+    from core_app.inventory import record_opening
+    from core_app.measurements import inventory_quantity, offer_measurement
+    product.available_qty = inventory_quantity(product.available_qty, offer_measurement(product))
     product.price_revision = 0
+    product.stock_revision = 0
     product.save(force_insert=True)
+    record_opening(product, actor)
     key = uuid4()
     _record_price_event(actor, product, None, None, key)
     record_audit(actor, "product.created", product, correlation_id=key)

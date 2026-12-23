@@ -217,7 +217,7 @@ class GrantMigrationTests(TransactionTestCase):
                 MigrationExecutor(connection).migrate([before])
             self.assertTrue(RoleGrant.objects.filter(user_id=seller.pk, role="SELLER").exists())
         finally:
-            MigrationExecutor(connection).migrate([("core_app", "0021_offer_price_history")])
+            MigrationExecutor(connection).migrate([("core_app", "0022_stock_movements")])
 
 
 class GrantConcurrencyTests(TransactionTestCase):

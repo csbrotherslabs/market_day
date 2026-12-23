@@ -19,11 +19,26 @@
     <label><span>Sale price (optional, GHS per unit)</span><input type="number" step="0.01" min="0" name="discount_price" value="{{ product.discount_price|default_if_none:"" }}"><small>Leave blank for regular pricing. Sale price must be lower.</small></label>
     <label><span>Available stock ({{ product.unit }})</span><input type="number" min="0" step="{{ stock_step }}" name="available_qty" value="{{ product.available_qty }}"></label>
     <input type="hidden" name="price_revision" value="{{ product.price_revision }}">
+    <input type="hidden" name="stock_revision" value="{{ product.stock_revision }}">
     <input type="hidden" name="stock_before" value="{{ product.available_qty|stringformat:"s" }}">
     <label class="full-span"><span>Description</span><textarea name="description" rows="4">{{ product.description }}</textarea></label>
     <label class="checkbox-row full-span"><input type="checkbox" name="active" {% if product.active %}checked{% endif %}> Active</label>
     <div class="full-span"><button class="shop-primary" type="submit">Save changes</button></div>
   </form>
+  <section class="seller-section">
+    <h3>Inventory</h3>
+    <p>Available: {{ product.available_qty }} {{ product.unit }} · Outstanding reserved: {{ pending_qty }} {{ product.unit }}</p>
+    <p class="muted">Available stock excludes reserved quantities. Adjust only unreserved stock.</p>
+    <h4>Recent stock movements</h4>
+    {% for movement in stock_movements %}
+      <div class="shop-panel seller-section">
+        <strong>{{ movement.kind }} · {{ movement.created_at|date:"d M Y, H:i" }}</strong>
+        <p>{% if movement.before_qty != None %}{{ movement.before_qty }} → {% endif %}{{ movement.after_qty }} {{ movement.unit }}</p>
+      </div>
+    {% empty %}
+      <p>No recorded stock movements yet.</p>
+    {% endfor %}
+  </section>
   <section class="seller-section">
     <h3>Recent price changes</h3>
     <p class="muted">GHS per recorded unit. Changes before history tracking started are not reconstructed.</p>

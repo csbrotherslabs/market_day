@@ -4,7 +4,8 @@ from uuid import uuid4
 from django.core import signing
 from django.db import transaction
 from django.db.models import F, Q
-from core_app.models import Order, OrderItem, Product
+from core_app.models import Order, OrderItem, Product, SellerStore
+from core_app.inventory import reserve_item, release_item
 from core_app.grants import lock_actor, shopper_grants
 from core_app.policies import scoped_grants
 from django.core.exceptions import PermissionDenied
@@ -59,10 +60,14 @@ def cart_lines(cart, *, lock=False):
     if not cart or not all(valid_cart_key(key) for key in cart):
         raise ValueError("Your cart is empty or invalid.")
     products = purchasable_products().filter(pk__in=cart.keys()).order_by("pk")
+    locked_store_ids = None
     if lock:
+        # Coordinate store market changes with checkout before acquiring offers.
+        locked_store_ids = set(SellerStore.objects.filter(pk__in=products.values("store_id")).order_by("pk")
+                               .select_for_update(of=("self",), no_key=True).values_list("pk", flat=True))
         products = products.select_for_update(of=("self",))
     items = [priced_line(product, cart[str(product.pk)]) for product in products]
-    if len(items) != len(cart):
+    if len(items) != len(cart) or (locked_store_ids is not None and any(item["product"].store_id not in locked_store_ids for item in items)):
         raise ValueError("One or more cart products are no longer available.")
     return items, *cart_totals(items)
 
@@ -109,28 +114,26 @@ def place_order(user, cart, token, address, landmark, phone):
     record_order_created(order)
     for item in items:
         product, qty = item["product"], item["qty"]
-        if not Product.objects.filter(pk=product.pk, available_qty__gte=qty).update(
-                available_qty=F("available_qty") - qty):
-            raise ValueError("Stock changed during checkout. Review your cart.")
-        OrderItem.objects.create(order=order, product=product, seller=product.seller,
+        line = OrderItem.objects.create(order=order, product=product, seller=product.seller,
             qty_requested=qty, unit_snapshot=product.unit, reserved_qty=qty,
             unit_price=item["unit_price"], line_total=item["line_total"])
+        reserve_item(product, line, user)
     return order, True
 
 
-def cancel_locked_order(order):
-    """Caller must hold order row lock. Only pre-QA cancellation releases stock."""
+@transaction.atomic
+def cancel_locked_order(order, *, actor=None):
+    """Only pre-QA cancellation releases stock, once under order and offer locks."""
+    Order.objects.select_for_update().get(pk=order.pk)
+    order.refresh_from_db()
     if order.status == "CANCELLED":
         return
     if order.status not in ("CREATED", "SELLER_CONFIRMED"):
         raise ValueError("After QA handoff, cancellation requires exception handling.")
-    for item in order.items.filter(reserved_qty__gt=0).order_by("product_id"):
-        if not Product.objects.filter(pk=item.product_id, unit=item.unit_snapshot,
-                available_qty__lte=MAX_QUANTITY - item.reserved_qty).update(
-                    available_qty=F("available_qty") + item.reserved_qty):
-            raise ValueError("Inventory cannot safely be restored; contact operations.")
-        item.reserved_qty = Decimal("0")
-        item.save(update_fields=["reserved_qty"])
+    lines = list(order.items.filter(reserved_qty__gt=0).order_by("product_id", "pk").select_for_update(of=("self",)))
+    products = {p.pk: p for p in Product.objects.filter(pk__in=[i.product_id for i in lines]).order_by("pk").select_for_update(of=("self",))}
+    for item in lines:
+        release_item(products[item.product_id], item, actor)
     set_order_status(order, "CANCELLED")
 
 
@@ -144,7 +147,7 @@ def seller_transition(order, seller, action, *, actor=None):
     if action == "cancel":
         if order.items.exclude(seller=seller).exists():
             raise ValueError("Contact operations to cancel a multi-seller order.")
-        cancel_locked_order(order)
+        cancel_locked_order(order, actor=actor)
         return
     if order.status not in ("CREATED", "SELLER_CONFIRMED"):
         raise ValueError("Order is no longer awaiting seller action.")

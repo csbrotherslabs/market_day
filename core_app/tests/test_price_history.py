@@ -82,7 +82,7 @@ class PriceHistoryTests(TestCase):
         self.client.force_login(self.vendor)
         url = reverse("edit_product", args=[self.product.pk])
         data = {"store": self.store.pk, "price": "5", "discount_price": "", "active": "on",
-                "available_qty": "3", "stock_before": "4", "price_revision": "0"}
+                "available_qty": "3", "stock_before": "4", "stock_revision": "0", "price_revision": "0"}
         self.assertContains(self.client.post(url, data), "outdated")
         data.pop("price_revision")
         self.assertContains(self.client.post(url, data), "outdated")
@@ -199,9 +199,9 @@ class PriceMigrationTests(TransactionTestCase):
             # Synthetic test repair only. Production migrations never change data.
             old.get_model("core_app", "Product").objects.filter(pk=product.pk).update(discount_price=9)
             MigrationExecutor(connection).migrate([after])
-            migrated = Product.objects.get(pk=product.pk)
+            migrated = MigrationExecutor(connection).loader.project_state([after]).apps.get_model("core_app", "Product").objects.get(pk=product.pk)
             self.assertEqual((migrated.price, migrated.discount_price, migrated.price_revision), (D("10"), D("9"), 0))
             self.assertFalse(OfferPriceEvent.objects.exists())
         finally:
             old.get_model("core_app", "Product").objects.filter(pk=product.pk).update(discount_price=9)
-            MigrationExecutor(connection).migrate([after])
+            MigrationExecutor(connection).migrate([("core_app", "0022_stock_movements")])

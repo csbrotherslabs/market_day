@@ -72,20 +72,20 @@ class SellerWorkspaceTests(TestCase):
     def test_discount_change_clear_and_audit(self):
         url = reverse("edit_product", args=[self.product.pk])
         data = {"store": self.store.pk, "price":"8.00", "discount_price":"7.25", "active":"on",
-                "price_revision":"0", "stock_before":"0.375", "available_qty":"1.125"}
+                "price_revision":"0", "stock_revision": "0", "stock_before":"0.375", "available_qty":"1.125"}
         self.assertRedirects(self.client.post(url, data), reverse("seller_products"))
         self.product.refresh_from_db()
         self.assertEqual((self.product.price,self.product.discount_price,self.product.available_qty),(D("8"),D("7.25"),D("1.125")))
         self.assertTrue(AuditEvent.objects.filter(action="product.discount.updated").exists())
         self.assertTrue(AuditEvent.objects.filter(action="product.stock.updated").exists())
-        data.update(discount_price="", stock_before="1.125", price_revision="1")
+        data.update(discount_price="", stock_before="1.125", price_revision="1", stock_revision="1")
         self.client.post(url, data)
         self.product.refresh_from_db()
         self.assertIsNone(self.product.discount_price)
 
     def test_invalid_discount_or_stale_stock_is_atomic(self):
         url = reverse("edit_product", args=[self.product.pk])
-        data = {"store": self.store.pk, "price":"8", "discount_price":"8", "active":"on", "price_revision":"0", "stock_before":"0.375", "available_qty":"3"}
+        data = {"store": self.store.pk, "price":"8", "discount_price":"8", "active":"on", "price_revision":"0", "stock_revision": "0", "stock_before":"0.375", "available_qty":"3"}
         self.assertEqual(self.client.post(url, data).status_code, 200)
         data.update(discount_price="7", stock_before="1")
         self.assertEqual(self.client.post(url, data).status_code, 200)

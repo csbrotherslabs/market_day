@@ -2,7 +2,7 @@ from decimal import Decimal, InvalidOperation
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
-from django.db.models import Q
+from django.db.models import Q, Sum
 from core_app.decorators import role_required
 from core_app.policies import seller_products, seller_stores, scoped_grants
 from core_app.grants import lock_actor
@@ -10,6 +10,7 @@ from core_app.catalog_policy import eligible_catalog, eligible_stores, legacy_ca
 from django.core.exceptions import PermissionDenied
 from core_app.measurements import measurement, offer_measurement, inventory_quantity
 from core_app.ordering import seller_transition
+from core_app.inventory import require_stock_revision, set_seller_stock, pending_reservations
 from core_app.services import (validate_offer_prices, set_seller_offer_prices, record_audit,
                                create_seller_offer, require_price_revision)
 from django.views.decorators.cache import never_cache
@@ -139,12 +140,22 @@ def store_list(request):
 
 @login_required
 @role_required(['SELLER'])
+@transaction.atomic
 @never_cache
 def store_setup(request, store_id=None):
+    if request.method == "POST":
+        lock_actor(request.user)
+        if not scoped_grants(request.user, "SELLER").filter(scope="OWNED").exists():
+            raise PermissionDenied
     seller_profile = _get_seller_profile(request.user)
+    if not seller_profile.active:
+        raise PermissionDenied
     store = None
     if store_id is not None:
-        store = get_object_or_404(seller_stores(request.user), id=store_id)
+        rows = seller_stores(request.user)
+        if request.method == "POST":
+            rows = rows.select_for_update(of=("self",), no_key=True)
+        store = get_object_or_404(rows, id=store_id)
 
     markets = Market.objects.filter(active=True).order_by('name')
     selected_template = (
@@ -187,8 +198,14 @@ def store_setup(request, store_id=None):
             errors['name'] = 'Store name is required.'
         if not form_values['market']:
             errors['market'] = 'Market is required.'
-        elif not markets.filter(id=form_values['market']).exists():
+        elif not form_values['market'].isascii() or not form_values['market'].isdigit() or len(form_values['market']) > 18 or not markets.filter(id=form_values['market']).exists():
             errors['market'] = 'Select a valid active market.'
+        if store and "market" not in errors and str(store.market_id) != form_values["market"]:
+            # Store lock precedes its offer locks, matching checkout. No new reservation
+            # can sneak between this check and market update.
+            list(Product.objects.filter(store=store).order_by("pk").select_for_update(of=("self",)).values_list("pk", flat=True))
+            if pending_reservations(product__store=store).exists():
+                errors["market"] = "Cannot move a store with outstanding reservations."
         if not form_values['description']:
             errors['description'] = 'Store description is required.'
 
@@ -458,28 +475,25 @@ def edit_product(request, product_id):
                     raise ValueError("Catalog identity is unavailable or inconsistent. Deactivate the listing and contact support.")
                 rule = offer_measurement(product)
                 parsed_qty = inventory_quantity(request.POST.get("available_qty", product.available_qty), rule)
-                if (parsed_qty != product.available_qty or "stock_before" in request.POST) and ("stock_before" not in request.POST or inventory_quantity(request.POST["stock_before"], rule) != product.available_qty):
-                    raise ValueError("Stock changed while editing. Reload before saving.")
-                if store.pk != product.store_id and OrderItem.objects.filter(product=product,
-                        reserved_qty__gt=0, order__status__in=("CREATED", "SELLER_CONFIRMED", "QA_PENDING")).exists():
+                require_stock_revision(product, request.POST.get("stock_revision"), request.POST.get("stock_before"))
+                if store.pk != product.store_id and pending_reservations(product=product).exists():
                     raise ValueError("Cannot move stock with a pending reservation.")
             except (InvalidOperation, ValueError, ValidationError) as exc:
                 messages.error(request, str(exc) if isinstance(exc, (ValueError, ValidationError)) else 'Enter valid price and inventory quantities.')
             else:
                 try:
                     with transaction.atomic():
-                        if product.available_qty != parsed_qty:
-                            record_audit(request.user, "product.stock.updated", product)
                         if product.store_id != store.pk or product.active != (request.POST.get("active") == "on"):
                             record_audit(request.user, "product.listing.updated", product)
                         product.store = store
-                        product.available_qty = parsed_qty
                         product.description = request.POST.get('description', product.description).strip()
                         product.active = request.POST.get('active') == 'on'
-                        product.save(update_fields=["store", "available_qty", "description", "active"])
+                        product.save(update_fields=["store", "description", "active"])
+                        set_seller_stock(request.user, product.pk, parsed_qty, expected_revision=request.POST.get("stock_revision"),
+                                         expected_qty=request.POST.get("stock_before"))
                         set_seller_offer_prices(request.user, product.pk, parsed_price, discount,
                                                 expected_revision=request.POST.get("price_revision"))
-                except ValidationError as exc:
+                except (ValidationError, ValueError) as exc:
                     messages.error(request, str(exc))
                     product.refresh_from_db()
                 else:
@@ -489,6 +503,8 @@ def edit_product(request, product_id):
     return render(request, 'sellers_app/edit_product.html', {
         'product': product,
         'price_events': product.price_events.all()[:10],
+        'stock_movements': product.stock_movements.all()[:10],
+        'pending_qty': pending_reservations(product=product).aggregate(total=Sum('reserved_qty'))['total'] or Decimal('0'),
         'stock_step': '0.001' if product.unit in ('kg', 'litre') else '1',
         'categories': categories,
         'legacy_candidates': legacy_candidates(product) if not product.catalog_id and not OrderItem.objects.filter(product=product).exists() else [],
@@ -519,7 +535,13 @@ def order_list(request):
 @transaction.atomic
 @never_cache
 def order_detail(request, order_id):
+    if request.method == "POST":
+        lock_actor(request.user)
+        if not scoped_grants(request.user, "SELLER").filter(scope="OWNED").exists():
+            raise PermissionDenied
     seller_profile = _get_seller_profile(request.user)
+    if not seller_profile.active:
+        raise PermissionDenied
     orders = Order.objects.filter(pk__in=Order.objects.filter(items__seller=seller_profile).values("pk"))
     if request.method == "POST":
         orders = orders.select_for_update()

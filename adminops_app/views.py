@@ -58,6 +58,9 @@ def order_list(request):
 @require_http_methods(["GET","POST"])
 @transaction.atomic
 def order_detail(request, order_id):
+    if request.method == "POST":
+        from core_app.grants import lock_actor
+        lock_actor(request.user)
     order = get_object_or_404(ops.scoped(Order.objects.select_for_update() if request.method == "POST" else Order.objects.all(), request.user, "ORDER_READ"), id=order_id)
     drivers = ops.drivers(available_drivers(), request.user, order).order_by("username") if ops.at_market(request.user, "ORDER_DISPATCH", order.market_id) else User.objects.none()
     if request.method == 'POST':
@@ -109,7 +112,7 @@ def order_detail(request, order_id):
                 return redirect('admin_order_detail', order_id=order.id)
             try:
                 with transaction.atomic():
-                    cancel_locked_order(order)
+                    cancel_locked_order(order, actor=request.user)
             except ValueError as exc:
                 messages.error(request, str(exc))
                 return redirect('admin_order_detail', order_id=order.id)

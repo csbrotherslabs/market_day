@@ -46,7 +46,7 @@ admin.site.register(QAProfile, OwnedPersonnelProfileAdmin)
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
     exclude = ('image',)
-    readonly_fields = ('catalog', 'name', 'unit', 'category', 'price', 'discount_price', 'price_revision', 'available_qty', 'seller', 'store')
+    readonly_fields = ('catalog', 'name', 'unit', 'category', 'price', 'discount_price', 'price_revision', 'stock_revision', 'available_qty', 'seller', 'store')
 
     def save_model(self, request, obj, form, change):
         # Never write stale readonly price, stock, identity or ownership fields.
