@@ -84,7 +84,7 @@ class RoleGrantTests(TestCase):
             self.assertEqual(client.get(reverse("buyer_dashboard")).status_code, 200)
         self.assertFalse(seller_products(self.user).exists())
         change_grant(grant.pk, "ACTIVE", development=True)
-        set_seller_price(self.user, offer.pk, "11.00")
+        set_seller_price(self.user, offer.pk, "11.00", expected_revision=0)
         change_grant(grant.pk, "REVOKED", development=True)
         self.assertFalse(seller_products(self.user).exists())
         self.assertEqual(self.client.get(reverse("seller_dashboard")).status_code, 302)
@@ -217,7 +217,7 @@ class GrantMigrationTests(TransactionTestCase):
                 MigrationExecutor(connection).migrate([before])
             self.assertTrue(RoleGrant.objects.filter(user_id=seller.pk, role="SELLER").exists())
         finally:
-            MigrationExecutor(connection).migrate([("core_app", "0020_catalog_governance")])
+            MigrationExecutor(connection).migrate([("core_app", "0021_offer_price_history")])
 
 
 class GrantConcurrencyTests(TransactionTestCase):
@@ -235,7 +235,7 @@ class GrantConcurrencyTests(TransactionTestCase):
                 started.set()
                 from django.http import Http404
                 try:
-                    set_seller_price(actor, product.pk, "10.00")
+                    set_seller_price(actor, product.pk, "10.00", expected_revision=0)
                     return "updated"
                 except Http404:
                     return "denied"

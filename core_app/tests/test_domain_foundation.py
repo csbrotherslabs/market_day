@@ -30,11 +30,11 @@ class DomainFoundationTests(TestCase):
         other = self.actor("other", "SELLER")
         product = Product.objects.create(seller=SellerProfile.objects.create(user=seller), name="Tomato", price=10)
         with self.assertRaises(Http404):
-            set_seller_price(other, product.pk, "12.50")
+            set_seller_price(other, product.pk, "12.50", expected_revision=0)
         with self.assertRaises(ValidationError):
-            set_seller_price(seller, product.pk, "NaN")
+            set_seller_price(seller, product.pk, "NaN", expected_revision=0)
         self.assertFalse(AuditEvent.objects.exists())
-        set_seller_price(seller, product.pk, "12.50")
+        set_seller_price(seller, product.pk, "12.50", expected_revision=0)
         product.refresh_from_db()
         self.assertEqual(str(product.price), "12.50")
         self.assertEqual(AuditEvent.objects.get().actor, seller)

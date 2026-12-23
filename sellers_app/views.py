@@ -10,7 +10,8 @@ from core_app.catalog_policy import eligible_catalog, eligible_stores, legacy_ca
 from django.core.exceptions import PermissionDenied
 from core_app.measurements import measurement, offer_measurement, inventory_quantity
 from core_app.ordering import seller_transition
-from core_app.services import validate_offer_prices, set_seller_offer_prices, record_audit
+from core_app.services import (validate_offer_prices, set_seller_offer_prices, record_audit,
+                               create_seller_offer, require_price_revision)
 from django.views.decorators.cache import never_cache
 from .workspace import inventory, stock_metrics, orders_for, order_metrics, stores_for, page_context, OPEN
 from django.core.exceptions import ValidationError
@@ -407,8 +408,7 @@ def add_product(request):
                     available_qty=parsed_qty,
                     active=True,
                 )
-                product.save()
-                record_audit(request.user, 'product.created', product)
+                create_seller_offer(request.user, product)
                 messages.success(request, f'Product added to {store.name}.')
                 return redirect('seller_products')
 
@@ -451,6 +451,7 @@ def edit_product(request, product_id):
             messages.error(request, 'Select one of your stores.')
         else:
             try:
+                require_price_revision(product, request.POST.get("price_revision"))
                 parsed_price, discount = validate_offer_prices(request.POST.get("price", product.price), request.POST.get("discount_price", product.discount_price))
                 if product.catalog_id and request.POST.get("active") == "on" and not eligible_catalog().filter(
                         pk=product.catalog_id, unit=product.unit, category_id=product.category_id).exists():
@@ -465,21 +466,29 @@ def edit_product(request, product_id):
             except (InvalidOperation, ValueError, ValidationError) as exc:
                 messages.error(request, str(exc) if isinstance(exc, (ValueError, ValidationError)) else 'Enter valid price and inventory quantities.')
             else:
-                product = set_seller_offer_prices(request.user, product.pk, parsed_price, discount)
-                if product.available_qty != parsed_qty:
-                    record_audit(request.user, "product.stock.updated", product)
-                if product.store_id != store.pk or product.active != (request.POST.get("active") == "on"):
-                    record_audit(request.user, "product.listing.updated", product)
-                product.store = store
-                product.available_qty = parsed_qty
-                product.description = request.POST.get('description', product.description).strip()
-                product.active = request.POST.get('active') == 'on'
-                product.save()
-                messages.success(request, 'Product updated successfully.')
-                return redirect('seller_products')
+                try:
+                    with transaction.atomic():
+                        if product.available_qty != parsed_qty:
+                            record_audit(request.user, "product.stock.updated", product)
+                        if product.store_id != store.pk or product.active != (request.POST.get("active") == "on"):
+                            record_audit(request.user, "product.listing.updated", product)
+                        product.store = store
+                        product.available_qty = parsed_qty
+                        product.description = request.POST.get('description', product.description).strip()
+                        product.active = request.POST.get('active') == 'on'
+                        product.save(update_fields=["store", "available_qty", "description", "active"])
+                        set_seller_offer_prices(request.user, product.pk, parsed_price, discount,
+                                                expected_revision=request.POST.get("price_revision"))
+                except ValidationError as exc:
+                    messages.error(request, str(exc))
+                    product.refresh_from_db()
+                else:
+                    messages.success(request, 'Product updated successfully.')
+                    return redirect('seller_products')
 
     return render(request, 'sellers_app/edit_product.html', {
         'product': product,
+        'price_events': product.price_events.all()[:10],
         'stock_step': '0.001' if product.unit in ('kg', 'litre') else '1',
         'categories': categories,
         'legacy_candidates': legacy_candidates(product) if not product.catalog_id and not OrderItem.objects.filter(product=product).exists() else [],

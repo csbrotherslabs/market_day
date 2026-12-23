@@ -98,6 +98,7 @@ class Product(models.Model):
 
     seller=models.ForeignKey(SellerProfile,on_delete=models.CASCADE,related_name='products'); store=models.ForeignKey(SellerStore,on_delete=models.SET_NULL,blank=True,null=True,related_name='products'); category=models.ForeignKey(Category,on_delete=models.SET_NULL,blank=True,null=True); name=models.CharField(max_length=255); description=models.TextField(blank=True); price=models.DecimalField(max_digits=10, decimal_places=2); unit=models.CharField(max_length=50, default='piece'); available_qty=models.DecimalField(max_digits=13, decimal_places=3, default=0, validators=[MinValueValidator(0), MaxValueValidator(Decimal("2147483647"))]); image=models.ImageField(upload_to=seller_product_image_path, blank=True, null=True); active=models.BooleanField(default=True); created_at=models.DateTimeField(auto_now_add=True)
     discount_price=models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True)
+    price_revision = models.PositiveBigIntegerField(default=0, editable=False)
     featured=models.BooleanField(default=False)
     promoted=models.BooleanField(default=False)
     is_wholesale=models.BooleanField(default=False)
@@ -132,7 +133,59 @@ class Product(models.Model):
         return 0
 
     class Meta:
-        constraints = [models.CheckConstraint(condition=models.Q(available_qty__gte=0), name="product_stock_nonnegative")]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(available_qty__gte=0), name="product_stock_nonnegative"),
+            models.CheckConstraint(condition=models.Q(price__gte=0, price__lte=Decimal("99999999.99")), name="product_valid_price"),
+            models.CheckConstraint(condition=models.Q(discount_price__isnull=True) | models.Q(discount_price__gte=0, discount_price__lt=models.F("price")), name="product_valid_discount"),
+        ]
+
+
+class OfferPriceEvent(models.Model):
+    """Observed seller price changes, never reconstructed historical market prices."""
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="price_events")
+    revision = models.PositiveBigIntegerField()
+    actor_id_snapshot = models.PositiveBigIntegerField()
+    seller_id_snapshot = models.PositiveBigIntegerField()
+    store_id_snapshot = models.PositiveBigIntegerField(null=True, blank=True)
+    market_id_snapshot = models.PositiveBigIntegerField(null=True, blank=True)
+    catalog_code = models.CharField(max_length=80, blank=True)
+    unit = models.CharField(max_length=50)
+    currency = models.CharField(max_length=3, default="GHS")
+    before_price = models.DecimalField(max_digits=10, decimal_places=2, null=True)
+    before_discount = models.DecimalField(max_digits=10, decimal_places=2, null=True)
+    after_price = models.DecimalField(max_digits=10, decimal_places=2)
+    after_discount = models.DecimalField(max_digits=10, decimal_places=2, null=True)
+    correlation_id = models.UUIDField(unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def before_effective(self):
+        return self.before_discount if self.before_discount is not None else self.before_price
+
+    @property
+    def after_effective(self):
+        return self.after_discount if self.after_discount is not None else self.after_price
+
+    class Meta:
+        ordering = ("-revision",)
+        constraints = [
+            models.UniqueConstraint(fields=("product", "revision"), name="offer_price_event_revision"),
+            models.CheckConstraint(condition=models.Q(currency="GHS"), name="offer_price_event_currency"),
+            models.CheckConstraint(condition=models.Q(after_price__gte=0, after_price__lte=Decimal("99999999.99")), name="offer_event_after_price"),
+            models.CheckConstraint(condition=models.Q(after_discount__isnull=True) | models.Q(after_discount__gte=0, after_discount__lt=models.F("after_price")), name="offer_event_after_discount"),
+            models.CheckConstraint(condition=(
+                models.Q(revision=0, before_price__isnull=True, before_discount__isnull=True) |
+                (models.Q(revision__gt=0, before_price__isnull=False, before_price__gte=0, before_price__lte=Decimal("99999999.99")) &
+                 (models.Q(before_discount__isnull=True) | models.Q(before_discount__gte=0, before_discount__lt=models.F("before_price"))) &
+                 (~models.Q(before_price=models.F("after_price")) |
+                  models.Q(before_discount__isnull=True, after_discount__isnull=False) |
+                  models.Q(before_discount__isnull=False, after_discount__isnull=True) |
+                  (models.Q(before_discount__isnull=False, after_discount__isnull=False) & ~models.Q(before_discount=models.F("after_discount")))))
+            ), name="offer_event_valid_transition"),
+        ]
+        indexes = [
+            models.Index(fields=("catalog_code", "unit", "market_id_snapshot", "-created_at"), name="offer_price_market_obs_idx"),
+        ]
 
 class Order(models.Model):
     checkout_key = models.UUIDField(null=True, blank=True, unique=True, editable=False)

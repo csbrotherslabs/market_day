@@ -133,4 +133,4 @@ class CatalogMigrationTests(TransactionTestCase):
             MigrationExecutor(connection).migrate([before])
             self.assertEqual(catalog.objects.get(pk=record.pk).code, "historical-test")
         finally:
-            MigrationExecutor(connection).migrate([after])
+            MigrationExecutor(connection).migrate([("core_app", "0021_offer_price_history")])

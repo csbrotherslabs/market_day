@@ -1,4 +1,5 @@
 """Read-only aggregate MD3 marketplace migration preflight; no commercial changes."""
+from decimal import Decimal
 from django.core.management.base import BaseCommand, CommandError
 from django.db.models import Count, F, Q
 from django.db.models.functions import Floor
@@ -20,7 +21,7 @@ class Command(BaseCommand):
             cross_owner_store=Count("pk",filter=Q(store__isnull=False) & ~Q(store__seller_id=F("seller_id"))),
             catalog_unit_mismatch=Count("pk",filter=linked & ~Q(unit=F("catalog__unit"))),
             catalog_category_mismatch=Count("pk",filter=linked & (Q(category__isnull=True) | ~Q(category_id=F("catalog__category_id")))),
-            invalid_regular_price=Count("pk",filter=Q(price__lt=0)),
+            invalid_regular_price=Count("pk",filter=~Q(price__gte=0, price__lte=Decimal("99999999.99"))),
             invalid_discount=Count("pk",filter=Q(discount_price__isnull=False) & (Q(discount_price__lt=0) | Q(discount_price__gte=F("price")))),
             invalid_stock=Count("pk",filter=Q(available_qty__lt=0) | Q(available_qty__gt=MAX_QUANTITY)),
             fractional_counted_stock=Count("pk",filter=counted & ~Q(available_qty=Floor("available_qty"))),
