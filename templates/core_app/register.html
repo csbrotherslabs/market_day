@@ -1,4 +1,4 @@
-{% extends 'base.html' %}
+{% extends 'public_base.html' %}
 {% block title %}Register{% endblock %}
 {% block content %}
 <div class="auth-shell">
@@ -16,13 +16,10 @@
           <option value="BUYER">Buyer</option>
           <option value="SELLER">Seller</option>
           <option value="DRIVER">Driver</option>
-          <option value="QA">QA Analyst</option>
-          <option value="SUPER_USER">Super User</option>
-          <option value="ADMIN_STAFF">Admin Staff</option>
-        </select>
+        </select>{% if errors.role %}<small>{{ errors.role }}</small>{% endif %}
       </label>
-      <label><span>Password</span><input type="password" name="password" required></label>
-      <label><span>Confirm password</span><input type="password" name="confirm_password" required>{% if errors.password %}<small class="muted">{{ errors.password }}</small>{% endif %}</label>
+      <label><span>Password</span><input type="password" name="password" autocomplete="new-password" required></label>
+      <label><span>Confirm password</span><input type="password" name="confirm_password" autocomplete="new-password" required>{% if errors.password %}<small class="muted">{{ errors.password }}</small>{% endif %}</label>
       <div class="full-span"><button class="btn btn-primary" type="submit">Create account</button></div>
     </form>
   </div>

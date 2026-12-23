@@ -1,17 +1,29 @@
 from decimal import Decimal
+from django.views.decorators.http import require_POST
+from django.utils.http import url_has_allowed_host_and_scheme
+from core_app.measurements import decimal_text, offer_measurement
+from core_app.ordering import cart_values, purchasable_products, purchase_quantity, cart_lines, issue_quote, place_order
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
-from django.db.models import F, Q
+from django.template.loader import render_to_string
+from django.views.decorators.cache import never_cache
+from buyers_app.shopping import shopping_context, checkout_context
+from buyers_app.forms import DeliveryForm, SupportForm, CancellationRequestForm, OrderRatingForm
+from buyers_app.purchases import (own_orders, account_context, history_query, detail_context, FILTERS, OPEN_CASE, CANCELLATION)
+from django.core.paginator import Paginator
+from django.db import transaction
+from core_app.services import record_audit
+from django.db.models import F, Q, Case, When
 from django.shortcuts import get_object_or_404, redirect, render
 from core_app.decorators import role_required
-from core_app.models import Dispute, Market, Order, OrderItem, Product, Rating
+from core_app.models import Dispute, Market, Product, Rating
 
 SHOPPER_ROLES = ['BUYER', 'SELLER', 'DRIVER', 'QA', 'SUPER_USER', 'ADMIN_STAFF']
 
 
 def _get_cart(session):
-    return session.setdefault('cart', {})
+    return cart_values(session)
 
 
 def _save_cart(session, cart):
@@ -21,10 +33,9 @@ def _save_cart(session, cart):
 
 @login_required
 @role_required(SHOPPER_ROLES)
+@never_cache
 def dashboard(request):
-    orders = Order.objects.filter(buyer=request.user)[:6]
-    markets = Market.objects.filter(active=True)[:6]
-    return render(request, 'buyers_app/dashboard.html', {'orders': orders, 'markets': markets})
+    return render(request, "buyers_app/dashboard.html", account_context(request.user))
 
 
 @login_required
@@ -37,7 +48,7 @@ def market_products(request, market_id):
         seller__active=True,
         active=True,
         available_qty__gt=0,
-    ).select_related('seller', 'seller__user', 'store', 'store__market', 'category')
+    ).select_related('seller', 'seller__user', 'store', 'store__market', 'category', 'catalog', 'seller__user__profile')
 
     categories = (
         base_products.filter(category__isnull=False)
@@ -81,9 +92,9 @@ def market_products(request, market_id):
         products = products.filter(is_wholesale=True)
 
     if sort == 'price-low':
-        products = products.order_by('price', '-created_at')
+        products = products.annotate(effective_offer_price=Case(When(discount_price__gte=0, discount_price__lt=F('price'), then=F('discount_price')), default=F('price'))).order_by('effective_offer_price', '-created_at')
     elif sort == 'price-high':
-        products = products.order_by('-price', '-created_at')
+        products = products.annotate(effective_offer_price=Case(When(discount_price__gte=0, discount_price__lt=F('price'), then=F('discount_price')), default=F('price'))).order_by('-effective_offer_price', '-created_at')
     elif sort == 'newest':
         products = products.order_by('-created_at')
     elif sort == 'rating':
@@ -107,166 +118,218 @@ def market_products(request, market_id):
     })
 
 
+def _cart_return(request):
+    target = request.META.get("HTTP_REFERER", "")
+    if target and url_has_allowed_host_and_scheme(target, {request.get_host()}, require_https=request.is_secure()):
+        return redirect(target)
+    return redirect("buyer_cart")
+
+
 @login_required
 @role_required(SHOPPER_ROLES)
+@require_POST
 def add_to_cart(request, product_id):
-    product = get_object_or_404(Product, id=product_id, active=True)
-    qty = int(request.POST.get('qty', 1) or 1)
+    product = get_object_or_404(purchasable_products(), pk=product_id)
     cart = _get_cart(request.session)
-    product_key = str(product.id)
-    cart[product_key] = cart.get(product_key, 0) + max(1, qty)
+    key = str(product.pk)
+    ajax = request.headers.get("x-requested-with") == "XMLHttpRequest"
+    try:
+        requested = purchase_quantity(product, request.POST.get("qty", offer_measurement(product).minimum))
+        previous = purchase_quantity(product, cart[key]) if key in cart else Decimal("0")
+        amount = purchase_quantity(product, previous + requested)
+    except ValueError as exc:
+        if ajax:
+            return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+        messages.error(request, str(exc))
+        return _cart_return(request)
+    cart[key] = decimal_text(amount)
     _save_cart(request.session, cart)
-    cart_count = sum(cart.values())
-    if request.headers.get('x-requested-with') == 'XMLHttpRequest':
-        return JsonResponse({
-            'ok': True,
-            'product_id': product.id,
-            'product_name': product.name,
-            'cart_count': cart_count,
-            'product_qty': cart[product_key],
-        })
-    messages.success(request, f'{product.name} added to cart.')
-    return redirect(request.META.get('HTTP_REFERER', 'buyer_cart'))
+    if ajax:
+        return JsonResponse({"ok": True, "product_id": product.pk, "product_name": product.name,
+                             "cart_count": len(cart), "product_qty": cart[key]})
+    messages.success(request, f"{product.name} added to cart.")
+    return _cart_return(request)
+
+
+def _cart_response(request, cart, *, error=""):
+    if request.headers.get("x-requested-with") == "XMLHttpRequest":
+        context = shopping_context(cart)
+        return JsonResponse({"ok": not error, "error": error, "cart_count": len(cart),
+            "html": render_to_string("buyers_app/includes/cart_content.html", context, request=request)},
+            status=400 if error else 200)
+    if error:
+        messages.error(request, error)
+    return redirect("buyer_cart")
 
 
 @login_required
 @role_required(SHOPPER_ROLES)
+@require_POST
+@never_cache
 def remove_from_cart(request, product_id):
     cart = _get_cart(request.session)
     cart.pop(str(product_id), None)
     _save_cart(request.session, cart)
-    messages.success(request, 'Item removed from cart.')
-    return redirect('buyer_cart')
+    return _cart_response(request, cart)
 
 
 @login_required
 @role_required(SHOPPER_ROLES)
-def cart_view(request):
+@require_POST
+@never_cache
+def clear_cart(request):
+    _save_cart(request.session, {})
+    return _cart_response(request, {})
+
+
+@login_required
+@role_required(SHOPPER_ROLES)
+@require_POST
+@never_cache
+def update_cart(request, product_id):
     cart = _get_cart(request.session)
-    product_ids = [int(pid) for pid in cart.keys()] if cart else []
-    products = Product.objects.filter(id__in=product_ids).select_related('seller', 'store')
-    items = []
-    subtotal = Decimal('0.00')
-    for product in products:
-        qty = cart.get(str(product.id), 0)
-        unit_price = product.discount_price if product.discount_price is not None and product.discount_price < product.price else product.price
-        line_total = unit_price * qty
-        subtotal += line_total
-        items.append({'product': product, 'qty': qty, 'unit_price': unit_price, 'line_total': line_total})
-    delivery_fee = Decimal('15.00') if items else Decimal('0.00')
-    total = subtotal + delivery_fee
-    return render(request, 'buyers_app/cart.html', {
-        'items': items,
-        'subtotal': subtotal,
-        'delivery_fee': delivery_fee,
-        'total': total,
-    })
+    key = str(product_id)
+    if key not in cart:
+        return _cart_response(request, cart, error="This item is no longer in your cart.")
+    product = purchasable_products().filter(pk=product_id).first()
+    if not product:
+        return _cart_response(request, cart, error="This product is no longer available.")
+    try:
+        cart[key] = decimal_text(purchase_quantity(product, request.POST.get("qty")))
+    except ValueError as exc:
+        return _cart_response(request, cart, error=str(exc))
+    _save_cart(request.session, cart)
+    return _cart_response(request, cart)
 
 
 @login_required
 @role_required(SHOPPER_ROLES)
+@never_cache
+def cart_view(request):
+    return render(request, "buyers_app/cart.html", shopping_context(_get_cart(request.session)))
+
+
+@login_required
+@role_required(SHOPPER_ROLES)
+@never_cache
 def checkout(request):
     cart = _get_cart(request.session)
-    if not cart:
-        messages.error(request, 'Your cart is empty.')
-        return redirect('buyer_cart')
-
-    product_ids = [int(pid) for pid in cart.keys()]
-    products = Product.objects.filter(id__in=product_ids).select_related('seller', 'store__market')
-    subtotal = Decimal('0.00')
-    for product in products:
-        unit_price = product.discount_price if product.discount_price is not None and product.discount_price < product.price else product.price
-        subtotal += unit_price * cart[str(product.id)]
-    delivery_fee = Decimal('15.00')
-    total = subtotal + delivery_fee
-
-    if request.method == 'POST':
-        delivery_address = request.POST.get('delivery_address', '').strip()
-        delivery_landmark = request.POST.get('delivery_landmark', '').strip()
-        delivery_phone = request.POST.get('delivery_phone', '').strip()
-        if not delivery_address or not delivery_phone:
-            messages.error(request, 'Delivery address and phone are required.')
+    form = DeliveryForm(request.POST if request.method == "POST" else None,
+                        initial={"delivery_phone": request.user.profile.phone})
+    error = ""
+    if request.method == "POST" and form.is_valid():
+        try:
+            order, created = place_order(request.user, cart, request.POST.get("quote", ""),
+                form.cleaned_data["full_address"], form.cleaned_data["delivery_landmark"],
+                form.cleaned_data["delivery_phone"])
+        except ValueError as exc:
+            error = str(exc)
         else:
-            first_product = products.first()
-            first_market = first_product.store.market if first_product and first_product.store else None
-            order = Order.objects.create(
-                buyer=request.user,
-                market=first_market,
-                status='CREATED',
-                delivery_address=delivery_address,
-                delivery_landmark=delivery_landmark,
-                delivery_phone=delivery_phone,
-                subtotal=subtotal,
-                delivery_fee=delivery_fee,
-                total=total,
-            )
-            for product in products:
-                qty = cart[str(product.id)]
-                unit_price = product.discount_price if product.discount_price is not None and product.discount_price < product.price else product.price
-                OrderItem.objects.create(
-                    order=order,
-                    product=product,
-                    seller=product.seller,
-                    qty_requested=qty,
-                    unit_price=unit_price,
-                    line_total=unit_price * qty,
-                )
-            request.session['cart'] = {}
-            request.session.modified = True
-            messages.success(request, f'Order #{order.id} placed successfully.')
-            return redirect('buyer_order_detail', order_id=order.id)
-
-    return render(request, 'buyers_app/checkout.html', {
-        'subtotal': subtotal,
-        'delivery_fee': delivery_fee,
-        'total': total,
-    })
+            if created:
+                _save_cart(request.session, {})
+            messages.success(request, f"Order #{order.id} placed successfully.")
+            return redirect("buyer_order_detail", order_id=order.id)
+    try:
+        items, subtotal, fee, total = cart_lines(cart)
+        if len({item["product"].store.market_id for item in items}) != 1:
+            raise ValueError("Please check out products from one market at a time.")
+    except ValueError as exc:
+        messages.error(request, error or str(exc))
+        return redirect("buyer_cart")
+    context = checkout_context(items, subtotal, fee, total)
+    context.update({"quote": issue_quote(request.user, items, total), "delivery_form": form,
+                    "checkout_error": error})
+    return render(request, "buyers_app/checkout.html", context)
 
 
 @login_required
 @role_required(SHOPPER_ROLES)
+@never_cache
 def order_history(request):
-    orders = Order.objects.filter(buyer=request.user)
-    return render(request, 'buyers_app/orders.html', {'orders': orders})
+    selected = request.GET.get("status", "all")
+    if selected not in FILTERS:
+        selected = "all"
+    search = request.GET.get("q", "").strip()[:100]
+    paginator = Paginator(history_query(request.user, selected, search), 8)
+    page = paginator.get_page(request.GET.get("page"))
+    return render(request, "buyers_app/orders.html", {"orders": page, "page_obj": page,
+        "filters": FILTERS, "selected": selected, "search": search})
 
 
 @login_required
 @role_required(SHOPPER_ROLES)
+@never_cache
 def order_detail(request, order_id):
-    order = get_object_or_404(Order, id=order_id, buyer=request.user)
-    assignment = getattr(order, 'deliveryassignment', None)
-    qa_report = getattr(order, 'qareport', None)
-    return render(request, 'buyers_app/order_detail.html', {'order': order, 'assignment': assignment, 'qa_report': qa_report})
+    order = get_object_or_404(own_orders(request.user).select_related(
+        "market", "deliveryassignment__driver", "qareport").prefetch_related(
+        "items__product__catalog", "items__seller"), pk=order_id)
+    context = detail_context(order, request.user)
+    context.update({"assignment": getattr(order, "deliveryassignment", None),
+                    "qa_report": getattr(order, "qareport", None)})
+    return render(request, "buyers_app/order_detail.html", context)
+
+
+def _support_request(request, order_id, *, cancellation=False):
+    order = get_object_or_404(own_orders(request.user), pk=order_id)
+    form_type = CancellationRequestForm if cancellation else SupportForm
+    form = form_type(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            order = get_object_or_404(own_orders(request.user).select_for_update(), pk=order_id)
+            active = Dispute.objects.filter(order=order, opened_by=request.user, status__in=OPEN_CASE)
+            existing = active.filter(category=CANCELLATION) if cancellation else active.exclude(category=CANCELLATION)
+            if existing.exists():
+                messages.info(request, "Your request is already being reviewed.")
+                return redirect("buyer_order_detail", order_id=order.pk)
+            if cancellation and order.status not in ("CREATED", "SELLER_CONFIRMED"):
+                form.add_error(None, "Cancellation is no longer available before fulfillment. Contact support for review.")
+            else:
+                case = Dispute.objects.create(order=order, opened_by=request.user,
+                    category=CANCELLATION if cancellation else form.cleaned_data["category"],
+                    details=form.cleaned_data["details"])
+                record_audit(request.user, "order.cancellation.requested" if cancellation else "order.support.requested", case)
+                messages.success(request, "Request submitted for operations review.")
+                return redirect("buyer_order_detail", order_id=order.pk)
+    return render(request, "buyers_app/create_dispute.html", {"order": order, "form": form,
+        "cancellation": cancellation})
 
 
 @login_required
 @role_required(SHOPPER_ROLES)
+@never_cache
 def create_dispute(request, order_id):
-    order = get_object_or_404(Order, id=order_id, buyer=request.user)
-    if request.method == 'POST':
-        category = request.POST.get('category', '').strip()
-        details = request.POST.get('details', '').strip()
-        if not category or not details:
-            messages.error(request, 'Category and details are required.')
-        else:
-            Dispute.objects.create(order=order, opened_by=request.user, category=category, details=details)
-            order.status = 'DISPUTED'
-            order.save(update_fields=['status'])
-            messages.success(request, 'Dispute submitted successfully.')
-            return redirect('buyer_order_detail', order_id=order.id)
-    return render(request, 'buyers_app/create_dispute.html', {'order': order})
+    return _support_request(request, order_id)
 
 
 @login_required
 @role_required(SHOPPER_ROLES)
+@never_cache
+def request_cancellation(request, order_id):
+    return _support_request(request, order_id, cancellation=True)
+
+
+@login_required
+@role_required(SHOPPER_ROLES)
+@never_cache
 def create_rating(request, order_id):
-    order = get_object_or_404(Order, id=order_id, buyer=request.user)
-    if request.method == 'POST':
-        score = int(request.POST.get('score', 5) or 5)
-        comment = request.POST.get('comment', '').strip()
-        first_seller = order.items.first().seller if order.items.exists() else None
-        driver = order.deliveryassignment.driver if hasattr(order, 'deliveryassignment') else None
-        Rating.objects.create(order=order, buyer=request.user, seller=first_seller, driver=driver, score=score, comment=comment)
-        messages.success(request, 'Thank you for your rating.')
-        return redirect('buyer_order_detail', order_id=order.id)
-    return render(request, 'buyers_app/create_rating.html', {'order': order})
+    order = get_object_or_404(own_orders(request.user), pk=order_id)
+    form = OrderRatingForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            order = get_object_or_404(own_orders(request.user).select_for_update(), pk=order_id)
+            if Rating.objects.filter(order=order, buyer=request.user).exists():
+                messages.info(request, "You have already rated this order.")
+                return redirect("buyer_order_detail", order_id=order.pk)
+            if order.status != "DELIVERED":
+                form.add_error(None, "You can rate an order after delivery is recorded.")
+            else:
+                sellers = list(order.items.values_list("seller_id", flat=True).distinct()[:2])
+                assignment = getattr(order, "deliveryassignment", None)
+                rating = Rating.objects.create(order=order, buyer=request.user,
+                    seller_id=sellers[0] if len(sellers) == 1 else None,
+                    driver_id=assignment.driver_id if assignment and assignment.status == "COMPLETED" else None,
+                    score=form.cleaned_data["score"], comment=form.cleaned_data["comment"])
+                record_audit(request.user, "order.rating.created", rating)
+                messages.success(request, "Thank you for your rating.")
+                return redirect("buyer_order_detail", order_id=order.pk)
+    return render(request, "buyers_app/create_rating.html", {"order": order, "form": form})

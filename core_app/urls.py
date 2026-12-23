@@ -1,7 +1,8 @@
 from django.urls import path
-from . import views
+from . import views, api
 
 urlpatterns = [
+    path('api/v1/countries/', api.country_reference, name='api_country_reference'),
     path('products/<str:collection>/', views.product_collection, name='product_collection'),
     path('shops/<int:store_id>/', views.public_storefront, name='public_storefront'),
     path('categories/<int:category_id>/', views.category_products, name='category_products'),

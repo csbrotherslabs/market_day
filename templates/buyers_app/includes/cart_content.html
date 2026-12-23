@@ -1,0 +1,62 @@
+{% if cart_size %}
+<div class="shop-layout">
+  <div class="shop-stack">
+    {% if mixed_markets %}<div class="shop-notice" role="status"><strong>Shop one market at a time</strong><p>Your cart contains products from different markets. Remove products from other markets before checking out.</p></div>{% endif %}
+    {% if unavailable or malformed or total_error %}
+    <section class="shop-panel shop-recovery" aria-labelledby="cart-problems">
+      <h2 id="cart-problems">Items needing attention</h2>
+      {% for row in unavailable %}
+      <div class="shop-problem">
+        {% if row.product %}{% include 'buyers_app/includes/product_thumbnail.html' with product=row.product %}{% endif %}
+        <div><strong>{{ row.product.name|default:"Unavailable product" }}</strong><p>{{ row.reason }}</p>
+          <div class="shop-actions">
+            {% if row.recovery_quantity %}<form method="post" action="{% url 'update_cart' row.id %}" data-cart-form>{% csrf_token %}<input type="hidden" name="qty" value="{{ row.recovery_quantity }}"><button class="shop-secondary" type="submit">Set to {{ row.recovery_quantity }} {{ row.product.unit }}</button></form>{% endif %}
+            <form method="post" action="{% url 'remove_from_cart' row.id %}" data-cart-form>{% csrf_token %}<button type="submit" class="shop-secondary">Remove</button></form>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+      {% if malformed %}<p>Your cart contains an invalid entry. Clear the cart to start again.</p><form method="post" action="{% url 'clear_cart' %}" data-cart-form>{% csrf_token %}<button class="shop-secondary">Clear cart</button></form>{% endif %}
+      {% if total_error %}<p>{{ total_error }} Reduce quantities or remove products to continue.</p>{% endif %}
+    </section>
+    {% endif %}
+    {% for group in groups %}
+    <section class="shop-panel shop-group">
+      <header class="shop-store"><span class="shop-store-icon"><i class="fa-solid fa-shop" aria-hidden="true"></i></span><div><a href="{% url 'public_storefront' group.store.id %}">{{ group.store.name }}</a><p>{{ group.market.name }} · {{ group.market.city }}</p></div><span class="shop-count">{{ group.items|length }} item{{ group.items|length|pluralize }}</span></header>
+      {% for item in group.items %}
+      <article class="shop-line">
+        {% include 'buyers_app/includes/product_thumbnail.html' with product=item.product %}
+        <div class="shop-product"><h3>{{ item.product.name }}</h3><p><strong>GH₵{{ item.unit_price|floatformat:2 }}</strong> / {{ item.product.unit }}</p>{% if item.saving > 0 %}<p class="shop-savings"><s>GH₵{{ item.product.price|floatformat:2 }}</s> · Save GH₵{{ item.saving|floatformat:2 }}</p>{% endif %}<p class="shop-stock">Available: {{ item.product.available_qty|floatformat:"-3" }} {{ item.product.unit }}</p></div>
+        <div class="shop-quantity">
+          <form method="post" action="{% url 'update_cart' item.product.id %}" data-cart-form data-quantity-form>{% csrf_token %}
+            <label for="qty-{{ item.product.id }}">Quantity ({{ item.product.unit }})</label>
+            <div class="shop-stepper">
+              <button type="button" data-step="-1" hidden aria-label="Decrease quantity of {{ item.product.name }}" {% if not item.can_decrease %}disabled{% endif %}>−</button>
+              <input type="number" id="qty-{{ item.product.id }}" name="qty" min="{{ item.minimum|stringformat:'s' }}" max="{{ item.maximum|stringformat:'s' }}" step="{{ item.increment|stringformat:'s' }}" value="{{ item.quantity_text }}" inputmode="decimal" required>
+              <button type="button" data-step="1" hidden aria-label="Increase quantity of {{ item.product.name }}" {% if not item.can_increase %}disabled{% endif %}>+</button>
+            </div>
+            <button type="submit" class="shop-secondary shop-update">Update</button>
+          </form>
+        </div>
+        <div class="shop-line-end"><strong>GH₵{{ item.line_total|floatformat:2 }}</strong><form method="post" action="{% url 'remove_from_cart' item.product.id %}" data-cart-form>{% csrf_token %}<button type="submit" class="shop-remove" aria-label="Remove {{ item.product.name }}"><i class="fa-regular fa-trash-can" aria-hidden="true"></i> Remove</button></form></div>
+      </article>
+      {% endfor %}
+    </section>
+    {% endfor %}
+    <a class="shop-back" href="{% url 'product_collection' 'all' %}">← Continue shopping</a>
+  </div>
+  <aside class="shop-panel shop-summary" aria-labelledby="summary-title">
+    <h2 id="summary-title">Order summary</h2>
+    <p class="shop-muted">{{ cart_size }} product{{ cart_size|pluralize }} in your cart</p>
+    {% if can_checkout %}
+      {% include 'buyers_app/includes/summary_amounts.html' %}
+      <p class="shop-muted">Stock and seller prices are rechecked when you place your order.</p>
+      <div class="shop-checkout-action"><span><small>Order total</small><strong>GH₵{{ total|floatformat:2 }}</strong></span><a class="shop-primary" href="{% url 'buyer_checkout' %}">Checkout <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div>
+    {% else %}
+      <p class="shop-notice">Resolve the cart issues before proceeding to checkout.</p>
+    {% endif %}
+  </aside>
+</div>
+{% else %}
+<section class="shop-panel shop-empty"><span class="shop-empty-icon"><i class="fa-solid fa-basket-shopping" aria-hidden="true"></i></span><h2>Your cart is empty</h2><p>Explore local markets and add your favourite products.</p><a class="shop-primary" href="{% url 'product_collection' 'all' %}">Explore products <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></section>
+{% endif %}

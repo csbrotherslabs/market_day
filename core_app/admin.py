@@ -11,11 +11,98 @@ admin.site.register(Category)
 admin.site.register(SellerProfile)
 admin.site.register(DriverProfile)
 admin.site.register(QAProfile)
-admin.site.register(Product)
-admin.site.register(Order)
-admin.site.register(OrderItem)
-admin.site.register(QAReport)
-admin.site.register(DeliveryAssignment)
+@admin.register(Product)
+class ProductAdmin(admin.ModelAdmin):
+    exclude = ('image',)
+    readonly_fields = ('catalog', 'name', 'unit', 'category', 'price', 'discount_price', 'available_qty')
+@admin.register(Order)
+class OrderAdmin(admin.ModelAdmin):
+    readonly_fields = ("status", "buyer", "market", "subtotal", "delivery_fee", "total", "checkout_key")
+    def has_add_permission(self, request):
+        return False
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+@admin.register(OrderItem)
+class OrderItemAdmin(admin.ModelAdmin):
+    readonly_fields = tuple(field.name for field in OrderItem._meta.fields)
+    def has_add_permission(self, request):
+        return False
+    def has_delete_permission(self, request, obj=None):
+        return False
+@admin.register(QAReport)
+class QAReportAdmin(admin.ModelAdmin):
+    exclude = ("inspection_image",)
+    readonly_fields = tuple(field.name for field in QAReport._meta.fields if field.name != "inspection_image")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+@admin.register(DeliveryAssignment)
+class DeliveryAssignmentAdmin(admin.ModelAdmin):
+    exclude = ("proof_image",)
+    readonly_fields = tuple(field.name for field in DeliveryAssignment._meta.fields if field.name != "proof_image")
+    def has_add_permission(self, request):
+        return False
+    def has_delete_permission(self, request, obj=None):
+        return False
+
 admin.site.register(Dispute)
 admin.site.register(AdminActionLog)
 admin.site.register(Rating)
+
+from .models import CatalogProduct
+from django import forms
+from PIL import Image
+from core_app.utils.catalog_images import candidate_bytes
+
+class CatalogProductForm(forms.ModelForm):
+    class Meta:
+        model = CatalogProduct
+        fields = '__all__'
+
+    def clean_image(self):
+        image = self.cleaned_data.get('image')
+        if 'image' in self.changed_data and image:
+            try:
+                if image.size > 40000:
+                    raise ValueError('size')
+                with Image.open(image) as decoded:
+                    if decoded.format != 'WEBP' or decoded.size != (320, 320) or getattr(decoded, 'is_animated', False):
+                        raise ValueError('format')
+                    decoded.load()
+            except (OSError, ValueError) as exc:
+                raise forms.ValidationError('Use a static 320 × 320 WebP image under 40 KB.') from exc
+            finally:
+                image.seek(0)
+        return image
+
+    def clean(self):
+        data = super().clean()
+        from .measurements import RULES
+        if data.get('unit') not in RULES:
+            self.add_error('unit', 'Use kg, litre or piece.')
+        if self.instance.pk and 'unit' in self.changed_data and self.instance.offers.exists():
+            self.add_error('unit', 'Cannot change the unit of an existing offer.')
+        if 'image' in self.changed_data:
+            data['image_approved'] = False
+        if data.get('image_approved'):
+            if not data.get('image'):
+                self.add_error('image_approved', 'An image is required for approval.')
+            elif 'image_approved' in self.changed_data:
+                try:
+                    candidate_bytes(self.instance)
+                except ValueError as exc:
+                    self.add_error('image_approved', str(exc))
+        return data
+
+@admin.register(CatalogProduct)
+class CatalogProductAdmin(admin.ModelAdmin):
+    form = CatalogProductForm
+    list_display = ('code', 'name', 'unit', 'active', 'image_approved')
+    search_fields = ('code', 'name', 'aliases')
+    list_filter = ('active', 'image_approved', 'category')
+

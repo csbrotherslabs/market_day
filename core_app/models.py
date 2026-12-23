@@ -1,5 +1,8 @@
 from django.contrib.auth.models import User
 from django.db import models
+from django.core.validators import MinValueValidator, MaxValueValidator
+from decimal import Decimal
+from core_app.measurements import offer_measurement, decimal_text
 from core_app.utils.uploads import delivery_proof_image_path, profile_image_upload_path, qa_inspection_image_path, review_image_path, seller_product_image_path, seller_profile_image_path, seller_store_image_path
 
 class Profile(models.Model):
@@ -18,6 +21,7 @@ class Profile(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
 class Market(models.Model):
+    country_ref = models.ForeignKey('Country', on_delete=models.PROTECT, null=True, blank=True)
     name=models.CharField(max_length=255); city=models.CharField(max_length=100); region=models.CharField(max_length=100); country=models.CharField(max_length=120, blank=True, default=''); description=models.TextField(blank=True); latitude=models.DecimalField(max_digits=9, decimal_places=6, blank=True, null=True); longitude=models.DecimalField(max_digits=9, decimal_places=6, blank=True, null=True); active=models.BooleanField(default=True); created_at=models.DateTimeField(auto_now_add=True)
 
 class Category(models.Model):
@@ -55,13 +59,35 @@ class SellerStore(models.Model):
         return self.name
 
 class DriverProfile(models.Model):
+    available = models.BooleanField(default=True)
     user=models.OneToOneField(User,on_delete=models.CASCADE); vehicle_type=models.CharField(max_length=100,blank=True); license_id=models.CharField(max_length=100,blank=True); region=models.CharField(max_length=100,blank=True); active=models.BooleanField(default=True); rating_avg=models.DecimalField(max_digits=3, decimal_places=2, default=0)
 
 class QAProfile(models.Model):
     user=models.OneToOneField(User,on_delete=models.CASCADE); region=models.CharField(max_length=100,blank=True); active=models.BooleanField(default=True)
 
+class CatalogProduct(models.Model):
+    code = models.SlugField(max_length=80, unique=True)
+    name = models.CharField(max_length=255)
+    category = models.ForeignKey(Category, on_delete=models.PROTECT)
+    unit = models.CharField(max_length=50)
+    aliases = models.CharField(max_length=255, blank=True)
+    image = models.ImageField(upload_to='catalog/', blank=True)
+    image_approved = models.BooleanField(default=False)
+    active = models.BooleanField(default=False)
+
+    def __str__(self):
+        return self.name
+
 class Product(models.Model):
-    seller=models.ForeignKey(SellerProfile,on_delete=models.CASCADE,related_name='products'); store=models.ForeignKey(SellerStore,on_delete=models.SET_NULL,blank=True,null=True,related_name='products'); category=models.ForeignKey(Category,on_delete=models.SET_NULL,blank=True,null=True); name=models.CharField(max_length=255); description=models.TextField(blank=True); price=models.DecimalField(max_digits=10, decimal_places=2); unit=models.CharField(max_length=50, default='piece'); available_qty=models.PositiveIntegerField(default=0); image=models.ImageField(upload_to=seller_product_image_path, blank=True, null=True); active=models.BooleanField(default=True); created_at=models.DateTimeField(auto_now_add=True)
+    catalog = models.ForeignKey(CatalogProduct, null=True, blank=True, on_delete=models.PROTECT, related_name='offers')
+
+    @property
+    def approved_image(self):
+        if self.catalog_id and self.catalog.image_approved and self.catalog.image:
+            return self.catalog.image
+        return None
+
+    seller=models.ForeignKey(SellerProfile,on_delete=models.CASCADE,related_name='products'); store=models.ForeignKey(SellerStore,on_delete=models.SET_NULL,blank=True,null=True,related_name='products'); category=models.ForeignKey(Category,on_delete=models.SET_NULL,blank=True,null=True); name=models.CharField(max_length=255); description=models.TextField(blank=True); price=models.DecimalField(max_digits=10, decimal_places=2); unit=models.CharField(max_length=50, default='piece'); available_qty=models.DecimalField(max_digits=13, decimal_places=3, default=0, validators=[MinValueValidator(0), MaxValueValidator(Decimal("2147483647"))]); image=models.ImageField(upload_to=seller_product_image_path, blank=True, null=True); active=models.BooleanField(default=True); created_at=models.DateTimeField(auto_now_add=True)
     discount_price=models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True)
     featured=models.BooleanField(default=False)
     promoted=models.BooleanField(default=False)
@@ -69,25 +95,127 @@ class Product(models.Model):
     made_in_ghana=models.BooleanField(default=False)
 
     @property
+    def minimum_purchase(self):
+        try:
+            return decimal_text(offer_measurement(self).minimum)
+        except ValueError:
+            return ""
+
+    @property
+    def can_purchase(self):
+        try:
+            return self.price >= 0 and (not self.catalog_id or self.catalog.active) and self.available_qty >= offer_measurement(self).minimum
+        except ValueError:
+            return False
+
+    @property
+    def display_price(self):
+        return self.discount_price if self.has_discount else self.price
+
+    @property
+    def has_discount(self):
+        return self.discount_price is not None and 0 <= self.discount_price < self.price
+
+    @property
     def discount_percentage(self):
-        if self.discount_price is not None and self.price and self.discount_price < self.price:
+        if self.discount_price is not None and self.price and 0 <= self.discount_price < self.price:
             return round(((self.price - self.discount_price) / self.price) * 100)
         return 0
 
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(available_qty__gte=0), name="product_stock_nonnegative")]
+
 class Order(models.Model):
+    checkout_key = models.UUIDField(null=True, blank=True, unique=True, editable=False)
     STATUS_CHOICES=[('CREATED','Created'),('SELLER_CONFIRMED','Seller Confirmed'),('QA_PENDING','QA Pending'),('QA_APPROVED','QA Approved'),('QA_PARTIAL','QA Partial'),('QA_REJECTED','QA Rejected'),('DRIVER_PENDING_ASSIGNMENT','Driver Pending Assignment'),('DRIVER_ASSIGNED','Driver Assigned'),('OUT_FOR_DELIVERY','Out For Delivery'),('DELIVERED','Delivered'),('CANCELLED','Cancelled'),('DISPUTED','Disputed')]
     buyer=models.ForeignKey(User,on_delete=models.CASCADE,related_name='buyer_orders'); market=models.ForeignKey(Market,on_delete=models.SET_NULL,blank=True,null=True); status=models.CharField(max_length=40,choices=STATUS_CHOICES,default='CREATED'); delivery_address=models.CharField(max_length=255); delivery_landmark=models.CharField(max_length=255,blank=True); delivery_phone=models.CharField(max_length=30); subtotal=models.DecimalField(max_digits=10, decimal_places=2, default=0); delivery_fee=models.DecimalField(max_digits=10, decimal_places=2, default=0); total=models.DecimalField(max_digits=10, decimal_places=2, default=0); created_at=models.DateTimeField(auto_now_add=True); updated_at=models.DateTimeField(auto_now=True)
 
+class OrderTrackingEvent(models.Model):
+    """Customer-safe status history; no fabricated backfill or private actor data."""
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="tracking_events")
+    status = models.CharField(max_length=40, choices=Order.STATUS_CHOICES)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [models.Index(fields=["order", "-created_at", "-id"], name="order_tracking_recent_idx")]
+
+
 class OrderItem(models.Model):
-    order=models.ForeignKey(Order,on_delete=models.CASCADE,related_name='items'); product=models.ForeignKey(Product,on_delete=models.CASCADE); seller=models.ForeignKey(SellerProfile,on_delete=models.CASCADE); qty_requested=models.PositiveIntegerField(default=1); qty_approved=models.PositiveIntegerField(blank=True,null=True); unit_price=models.DecimalField(max_digits=10, decimal_places=2); line_total=models.DecimalField(max_digits=10, decimal_places=2)
+    QA_CONDITIONS = [("PASS", "Acceptable"), ("PARTIAL", "Partly acceptable"), ("FAIL", "Unacceptable"), ("MISSING", "Unavailable")]
+    qa_condition = models.CharField(max_length=12, choices=QA_CONDITIONS, blank=True, default="")
+    unit_snapshot = models.CharField(max_length=50, blank=True, default="")
+    reserved_qty = models.DecimalField(max_digits=13, decimal_places=3, default=0, validators=[MinValueValidator(0)])
+    seller_stage = models.CharField(max_length=16, default="PENDING", choices=[("PENDING","Pending"),("CONFIRMED","Confirmed"),("READY","Ready")])
+
+    order=models.ForeignKey(Order,on_delete=models.CASCADE,related_name='items'); product=models.ForeignKey(Product,on_delete=models.CASCADE); seller=models.ForeignKey(SellerProfile,on_delete=models.CASCADE); qty_requested=models.DecimalField(max_digits=13, decimal_places=3, default=1, validators=[MinValueValidator(0), MaxValueValidator(Decimal("2147483647"))]); qty_approved=models.DecimalField(max_digits=13, decimal_places=3, blank=True,null=True, validators=[MinValueValidator(0), MaxValueValidator(Decimal("2147483647"))]); unit_price=models.DecimalField(max_digits=10, decimal_places=2); line_total=models.DecimalField(max_digits=10, decimal_places=2)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(qty_requested__gte=0), name="order_requested_nonnegative"),
+            models.CheckConstraint(condition=models.Q(qty_approved__gte=0) | models.Q(qty_approved__isnull=True), name="order_approved_nonnegative"),
+            models.CheckConstraint(condition=models.Q(reserved_qty__gte=0) & models.Q(reserved_qty__lte=models.F("qty_requested")), name="order_valid_reservation"),
+        ]
 
 class QAReport(models.Model):
+    packed_at = models.DateTimeField(null=True, blank=True)
+    packed_by = models.ForeignKey(User, on_delete=models.PROTECT, null=True, blank=True, related_name="packed_qa_reports")
     RESULT_CHOICES=[('APPROVED','Approved'),('PARTIAL','Partial'),('REJECTED','Rejected')]
     order=models.OneToOneField(Order,on_delete=models.CASCADE); qa_user=models.ForeignKey(User,on_delete=models.CASCADE); result=models.CharField(max_length=20,choices=RESULT_CHOICES); notes=models.TextField(blank=True); inspection_image=models.ImageField(upload_to=qa_inspection_image_path, blank=True, null=True); created_at=models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        constraints = [models.CheckConstraint(
+            condition=(models.Q(packed_at__isnull=True, packed_by__isnull=True) |
+                       models.Q(packed_at__isnull=False, packed_by__isnull=False, result="APPROVED")),
+            name="qa_packing_requires_approval_and_actor",
+        )]
+
+
+class QAInspectionEvidence(models.Model):
+    """Bounded private, sanitized pilot evidence; never served via public MEDIA_URL."""
+    report = models.OneToOneField(QAReport, on_delete=models.CASCADE, related_name="private_evidence")
+    image_webp = models.BinaryField(max_length=1048576, editable=False)
+
+
 class DeliveryAssignment(models.Model):
-    STATUS_CHOICES=[('ASSIGNED','Assigned'),('ACCEPTED','Accepted'),('DECLINED','Declined'),('COMPLETED','Completed')]
+    STATUS_CHOICES=[('ASSIGNED','Assigned'),('ACCEPTED','Accepted'),('DECLINED','Declined'),('COMPLETED','Completed'),('EXCEPTION','Exception')]
+    HANDOFF_CHOICES=[("BUYER", "Buyer"), ("AUTHORIZED", "Authorized recipient")]
+    dispatch_version = models.PositiveIntegerField(default=1)
+    assigned_at = models.DateTimeField(null=True, blank=True)
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    picked_up_at = models.DateTimeField(null=True, blank=True)
+    handoff_recipient = models.CharField(max_length=12, choices=HANDOFF_CHOICES, blank=True, default="")
     order=models.OneToOneField(Order,on_delete=models.CASCADE); driver=models.ForeignKey(User,on_delete=models.CASCADE); assigned_by=models.ForeignKey(User,on_delete=models.SET_NULL,blank=True,null=True,related_name='driver_assignments_created'); status=models.CharField(max_length=20,choices=STATUS_CHOICES,default='ASSIGNED'); proof_image=models.ImageField(upload_to=delivery_proof_image_path, blank=True, null=True); delivered_at=models.DateTimeField(blank=True,null=True); created_at=models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(
+            condition=models.Q(handoff_recipient="") | models.Q(status="COMPLETED", delivered_at__isnull=False, handoff_recipient__in=("BUYER", "AUTHORIZED")),
+            name="delivery_handoff_requires_completion",
+        )]
+
+
+class DeliveryEvidence(models.Model):
+    """Private bounded proof for newly completed deliveries."""
+    assignment = models.OneToOneField(DeliveryAssignment, on_delete=models.CASCADE, related_name="private_proof")
+    image_webp = models.BinaryField(max_length=1048576, editable=False)
+
+
+class DeliveryIncident(models.Model):
+    KIND_CHOICES = [("DECLINED", "Declined"), ("EXCEPTION", "Delivery exception")]
+    REASONS = [("UNAVAILABLE", "Unavailable"), ("VEHICLE", "Vehicle issue"), ("PACKAGE", "Package issue"),
+               ("ADDRESS", "Address issue"), ("RECIPIENT", "Recipient unavailable"), ("OTHER", "Other")]
+    assignment = models.ForeignKey(DeliveryAssignment, on_delete=models.CASCADE, related_name="incidents")
+    driver = models.ForeignKey(User, on_delete=models.PROTECT, related_name="delivery_incidents")
+    dispatch_version = models.PositiveIntegerField()
+    kind = models.CharField(max_length=12, choices=KIND_CHOICES)
+    reason = models.CharField(max_length=16, choices=REASONS)
+    notes = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["assignment", "dispatch_version"], name="delivery_one_incident_per_dispatch")]
+        indexes = [models.Index(fields=["driver", "-created_at"], name="driver_incident_recent_idx")]
+
 
 class Dispute(models.Model):
     STATUS_CHOICES=[('OPEN','Open'),('IN_REVIEW','In Review'),('RESOLVED','Resolved'),('REJECTED','Rejected')]
@@ -101,3 +229,27 @@ class Rating(models.Model):
 
 class Review(models.Model):
     reviewer=models.ForeignKey(User,on_delete=models.CASCADE); order=models.ForeignKey(Order,on_delete=models.SET_NULL,null=True,blank=True); seller=models.ForeignKey(SellerProfile,on_delete=models.SET_NULL,null=True,blank=True); driver=models.ForeignKey(User,on_delete=models.SET_NULL,null=True,blank=True,related_name='driver_reviews'); rating=models.PositiveSmallIntegerField(default=5); comment=models.TextField(blank=True); review_image=models.ImageField(upload_to=review_image_path, blank=True, null=True); created_at=models.DateTimeField(auto_now_add=True)
+
+
+class Currency(models.Model):
+    code = models.CharField(max_length=3, primary_key=True)
+    minor_units = models.PositiveSmallIntegerField(default=2)
+
+class Country(models.Model):
+    code = models.CharField(max_length=2, primary_key=True)
+    name = models.CharField(max_length=120)
+    currency = models.ForeignKey(Currency, on_delete=models.PROTECT)
+    timezone = models.CharField(max_length=64)
+    active = models.BooleanField(default=True)
+
+class AuditEvent(models.Model):
+    actor = models.ForeignKey(User, null=True, on_delete=models.SET_NULL)
+    action = models.CharField(max_length=100)
+    target_type = models.CharField(max_length=100)
+    target_id = models.CharField(max_length=64)
+    correlation_id = models.UUIDField()
+    reason = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+
