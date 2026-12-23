@@ -24,19 +24,11 @@ def cart_values(session):
 
 
 def purchasable_products():
-    return Product.objects.filter(
-        active=True, seller__active=True, seller__user__is_active=True, store__active=True,
-        store__market__active=True, store__seller_id=F("seller_id"),
-    ).filter(Q(category__isnull=True) | Q(category__active=True)).filter(
-        Q(store__market__country_ref_id="GH") |
-        Q(store__market__country_ref__isnull=True, store__market__country__iexact="Ghana") |
-        Q(store__market__country_ref__isnull=True, store__market__country__iexact="GH") |
-        Q(store__market__country_ref__isnull=True, store__market__country="")
-    ).select_related("catalog__category", "seller", "store__market")
-
+    from core_app.catalog_policy import eligible_offers
+    return eligible_offers(require_stock=False).select_related("catalog__category")
 
 def purchase_quantity(product, value):
-    if product.catalog_id and (not product.catalog.active or not product.catalog.category.active):
+    if product.catalog_id and (not product.catalog.active or not product.catalog.category.active or product.category_id != product.catalog.category_id):
         raise ValueError("Catalog product is unavailable.")
     amount = quantity(value, offer_measurement(product))
     if amount > product.available_qty:

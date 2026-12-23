@@ -46,7 +46,13 @@ admin.site.register(QAProfile, OwnedPersonnelProfileAdmin)
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
     exclude = ('image',)
-    readonly_fields = ('catalog', 'name', 'unit', 'category', 'price', 'discount_price', 'available_qty')
+    readonly_fields = ('catalog', 'name', 'unit', 'category', 'price', 'discount_price', 'available_qty', 'seller', 'store')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
     readonly_fields = ("status", "buyer", "market", "subtotal", "delivery_fee", "total", "checkout_key")
@@ -117,8 +123,13 @@ class CatalogProductForm(forms.ModelForm):
         from .measurements import RULES
         if data.get('unit') not in RULES:
             self.add_error('unit', 'Use kg, litre or piece.')
-        if self.instance.pk and 'unit' in self.changed_data and self.instance.offers.exists():
-            self.add_error('unit', 'Cannot change the unit of an existing offer.')
+        if self.instance.pk:
+            if 'code' in self.changed_data:
+                self.add_error('code', 'Catalog codes are permanent identities.')
+            if self.instance.offers.exists():
+                for field in ('unit', 'category'):
+                    if field in self.changed_data:
+                        self.add_error(field, 'Cannot change measurement or category of an existing offer.')
         if 'image' in self.changed_data:
             data['image_approved'] = False
         if data.get('image_approved'):
@@ -137,6 +148,21 @@ class CatalogProductAdmin(admin.ModelAdmin):
     list_display = ('code', 'name', 'unit', 'active', 'image_approved')
     search_fields = ('code', 'name', 'aliases')
     list_filter = ('active', 'image_approved', 'category')
+
+    def has_delete_permission(self, request, obj=None):
+        # Retire catalog identities instead of recycling codes.
+        return False
+
+    def get_object(self, request, object_id, from_field=None):
+        if request.method == "POST":
+            # Django's changeform transaction serializes identity edits against listing creation.
+            queryset = self.get_queryset(request).select_for_update(of=("self",))
+            field = queryset.model._meta.pk if from_field is None else queryset.model._meta.get_field(from_field)
+            try:
+                return queryset.get(**{field.name: field.to_python(object_id)})
+            except (queryset.model.DoesNotExist, forms.ValidationError, ValueError):
+                return None
+        return super().get_object(request, object_id, from_field)
 
 
 

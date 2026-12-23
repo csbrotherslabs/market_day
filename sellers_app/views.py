@@ -4,7 +4,10 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 from django.db.models import Q
 from core_app.decorators import role_required
-from core_app.policies import seller_products, seller_stores
+from core_app.policies import seller_products, seller_stores, scoped_grants
+from core_app.grants import lock_actor
+from core_app.catalog_policy import eligible_catalog, eligible_stores, legacy_candidates, associate_legacy_offer
+from django.core.exceptions import PermissionDenied
 from core_app.measurements import measurement, offer_measurement, inventory_quantity
 from core_app.ordering import seller_transition
 from core_app.services import validate_offer_prices, set_seller_offer_prices, record_audit
@@ -360,18 +363,24 @@ def product_list(request):
 @transaction.atomic
 @never_cache
 def add_product(request):
+    if request.method == 'POST':
+        lock_actor(request.user)
+        if not scoped_grants(request.user, "SELLER").filter(scope="OWNED").exists():
+            raise PermissionDenied
     seller_profile = _get_seller_profile(request.user)
-    stores = SellerStore.objects.filter(seller=seller_profile, active=True).select_related('market').order_by('name')
+    if not seller_profile.active:
+        raise PermissionDenied
+    stores = eligible_stores().filter(seller=seller_profile).select_related('market').order_by('name')
 
     if request.method == 'POST':
         catalog_id = request.POST.get('catalog', '')
-        catalog = CatalogProduct.objects.filter(pk=catalog_id, active=True, category__active=True).first() if catalog_id.isascii() and catalog_id.isdigit() and len(catalog_id) <= 18 else None
+        catalog = eligible_catalog().select_for_update(of=("self",)).filter(pk=catalog_id).first() if catalog_id.isascii() and catalog_id.isdigit() and len(catalog_id) <= 18 else None
         price = request.POST.get('price', '').strip()
         available_qty = request.POST.get('available_qty', '0').strip()
         description = request.POST.get('description', '').strip()
         store_id = request.POST.get('store') or None
 
-        store = SellerStore.objects.filter(id=store_id, seller=seller_profile, active=True).first() if store_id and str(store_id).isascii() and str(store_id).isdigit() and len(str(store_id)) <= 18 else None
+        store = eligible_stores().filter(id=store_id, seller=seller_profile).first() if store_id and str(store_id).isascii() and str(store_id).isdigit() and len(str(store_id)) <= 18 else None
         if not stores.exists():
             messages.error(request, 'Create a store before adding products.')
         elif not store:
@@ -403,7 +412,7 @@ def add_product(request):
                 messages.success(request, f'Product added to {store.name}.')
                 return redirect('seller_products')
 
-    return render(request, 'sellers_app/add_product.html', {'catalog_products': CatalogProduct.objects.filter(active=True, category__active=True).order_by('name'), 'stores': stores})
+    return render(request, 'sellers_app/add_product.html', {'catalog_products': eligible_catalog().order_by('name'), 'stores': stores})
 
 
 @login_required
@@ -411,14 +420,31 @@ def add_product(request):
 @transaction.atomic
 @never_cache
 def edit_product(request, product_id):
+    if request.method == 'POST':
+        lock_actor(request.user)
+        if not scoped_grants(request.user, "SELLER").filter(scope="OWNED").exists():
+            raise PermissionDenied
     seller_profile = _get_seller_profile(request.user)
-    product = get_object_or_404(seller_products(request.user).select_for_update(), id=product_id)
+    if not seller_profile.active:
+        raise PermissionDenied
+    product = get_object_or_404(seller_products(request.user).select_for_update(of=("self",)), id=product_id)
     categories = Category.objects.filter(active=True)
-    stores = SellerStore.objects.filter(seller=seller_profile, active=True).select_related('market').order_by('name')
+    stores = eligible_stores().filter(seller=seller_profile).select_related('market').order_by('name')
 
     if request.method == 'POST':
+        if request.POST.get("action") == "associate_catalog":
+            catalog_id = request.POST.get("catalog", "")
+            try:
+                if request.FILES or not catalog_id.isascii() or not catalog_id.isdigit() or len(catalog_id) > 18:
+                    raise ValueError("Choose a valid catalog identity.")
+                associate_legacy_offer(request.user, product.pk, catalog_id)
+            except ValueError as exc:
+                messages.error(request, str(exc))
+            else:
+                messages.success(request, "Catalog identity associated. Price and stock are unchanged.")
+            return redirect("edit_product", product_id=product.pk)
         store_id = request.POST.get('store') or None
-        store = SellerStore.objects.filter(id=store_id, seller=seller_profile, active=True).first() if store_id and str(store_id).isascii() and str(store_id).isdigit() and len(str(store_id)) <= 18 else None
+        store = eligible_stores().filter(id=store_id, seller=seller_profile).first() if store_id and str(store_id).isascii() and str(store_id).isdigit() and len(str(store_id)) <= 18 else None
         if request.FILES:
             messages.error(request, 'Custom product images are not accepted.')
         elif not store:
@@ -426,6 +452,9 @@ def edit_product(request, product_id):
         else:
             try:
                 parsed_price, discount = validate_offer_prices(request.POST.get("price", product.price), request.POST.get("discount_price", product.discount_price))
+                if product.catalog_id and request.POST.get("active") == "on" and not eligible_catalog().filter(
+                        pk=product.catalog_id, unit=product.unit, category_id=product.category_id).exists():
+                    raise ValueError("Catalog identity is unavailable or inconsistent. Deactivate the listing and contact support.")
                 rule = offer_measurement(product)
                 parsed_qty = inventory_quantity(request.POST.get("available_qty", product.available_qty), rule)
                 if (parsed_qty != product.available_qty or "stock_before" in request.POST) and ("stock_before" not in request.POST or inventory_quantity(request.POST["stock_before"], rule) != product.available_qty):
@@ -453,6 +482,7 @@ def edit_product(request, product_id):
         'product': product,
         'stock_step': '0.001' if product.unit in ('kg', 'litre') else '1',
         'categories': categories,
+        'legacy_candidates': legacy_candidates(product) if not product.catalog_id and not OrderItem.objects.filter(product=product).exists() else [],
         'stores': stores,
     })
 

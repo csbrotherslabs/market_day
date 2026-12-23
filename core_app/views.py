@@ -1,3 +1,4 @@
+from core_app.catalog_policy import eligible_offers, eligible_stores, ghana_markets
 from decimal import Decimal, DecimalException
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
@@ -101,14 +102,9 @@ def _apply_product_filters(request, products):
 
 def public_storefront(request, store_id):
     store = get_object_or_404(
-        SellerStore.objects.select_related('seller', 'seller__user', 'market'),
-        id=store_id,
-        active=True,
-        seller__active=True,
+        eligible_stores().select_related('seller', 'seller__user', 'market'), id=store_id,
     )
-    base_products = Product.objects.filter(
-        store=store, active=True, available_qty__gt=0
-    ).select_related('seller', 'seller__user', 'seller__user__profile', 'store', 'store__market', 'category', 'catalog')
+    base_products = eligible_offers().filter(store=store)
     categories = (
         base_products.filter(category__isnull=False)
         .values('category_id', 'category__name')
@@ -326,8 +322,8 @@ def profile_view(request):
 
 
 def market_detail(request, market_id):
-    market = get_object_or_404(Market, id=market_id, active=True)
-    products = Product.objects.filter(seller__market=market, active=True).select_related('seller', 'category')
+    market = get_object_or_404(ghana_markets(), id=market_id)
+    products = eligible_offers().filter(store__market=market)
     return render(request, 'core_app/market_detail.html', {'market': market, 'products': products})
 
 

@@ -150,7 +150,7 @@ class FractionalOrderTests(TestCase):
         other_vendor = self.actor("vendor2", "SELLER")
         other_seller = SellerProfile.objects.create(user=other_vendor, market=self.market)
         store = SellerStore.objects.create(name="Other store", seller=other_seller, market=self.market)
-        other = Product.objects.create(catalog=self.catalog, seller=other_seller, store=store,
+        other = Product.objects.create(catalog=self.catalog, category=self.catalog.category, seller=other_seller, store=store,
             name="Tomatoes", unit="kg", price=D("11"), available_qty=D("2"))
         cart = {**self.cart(), str(other.pk): "0.5"}
         order, _ = place_order(self.buyer, cart, self.quote(cart), "Address", "", "123")

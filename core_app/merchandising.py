@@ -3,6 +3,7 @@ from django.db.models.functions import RowNumber
 from django.db.models.functions import Mod
 from django.utils import timezone
 from .models import Category, Market, Product, SellerStore
+from .catalog_policy import ghana_markets, eligible_offers
 
 def location(request):
     profile = getattr(request.user, 'profile', None) if request.user.is_authenticated else None
@@ -11,7 +12,7 @@ def location(request):
 
 def scoped_markets(request):
     loc = location(request)
-    markets = Market.objects.filter(active=True).filter(Q(country_ref_id='GH') | Q(country_ref__isnull=True, country__iexact='Ghana') | Q(country_ref__isnull=True, country__iexact='GH') | Q(country_ref__isnull=True, country=''))
+    markets = ghana_markets()
     if loc['country'] and loc['country'].casefold() not in ('ghana', 'gh'):
         return markets.none()
     if loc['city']:
@@ -21,10 +22,7 @@ def scoped_markets(request):
     return markets
 
 def scoped_products(request):
-    return Product.objects.filter(active=True, available_qty__gt=0, store__active=True,
-        seller__active=True, seller__user__is_active=True, store__market__in=scoped_markets(request),
-        store__seller_id=F('seller_id')).filter(Q(category__isnull=True) | Q(category__active=True)).select_related(
-        'seller', 'seller__user', 'seller__user__profile', 'store', 'store__market', 'category', 'catalog')
+    return eligible_offers().filter(store__market__in=scoped_markets(request))
 
 def daily_selection(products):
     day = timezone.localdate().toordinal()

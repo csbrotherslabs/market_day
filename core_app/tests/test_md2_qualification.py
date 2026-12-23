@@ -125,7 +125,7 @@ class MD2MigrationQualificationTests(TransactionTestCase):
         from core_app.models import Order, OrderItem, Product, Profile
         from core_app.grants import grants_for
         before = ("core_app","0014_driver_workspace")
-        after = ("core_app","0019_staff_authority_mfa")
+        after = ("core_app","0020_catalog_governance")
         executor = MigrationExecutor(connection)
         executor.migrate([before])
         old = executor.loader.project_state([before]).apps

@@ -23,6 +23,27 @@
     <label class="checkbox-row full-span"><input type="checkbox" name="active" {% if product.active %}checked{% endif %}> Active</label>
     <div class="full-span"><button class="shop-primary" type="submit">Save changes</button></div>
   </form>
+  {% if not product.catalog_id %}
+  <div class="seller-section">
+    <h3>Legacy catalog identity</h3>
+    {% if legacy_candidates %}
+    <form method="post" class="form-grid">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="associate_catalog">
+      <label>Associate an exact catalog match
+        <select name="catalog" required>
+          <option value="">Choose an identity</option>
+          {% for candidate in legacy_candidates %}<option value="{{ candidate.pk }}">{{ candidate.name }} · {{ candidate.unit }} · {{ candidate.code }}</option>{% endfor %}
+        </select>
+      </label>
+      <p>Association does not convert measurements or change price or stock.</p>
+      <button class="shop-primary" type="submit">Associate catalog identity</button>
+    </form>
+    {% else %}
+    <p>No eligible exact match, or this listing has order history. Contact support for review.</p>
+    {% endif %}
+  </div>
+  {% endif %}
 </div>
 {% endblock %}
 

@@ -21,7 +21,7 @@ class ShoppingExperienceTests(TestCase):
         category = Category.objects.create(name="Vegetables")
         cls.catalog = CatalogProduct.objects.create(code="tomatoes", name="Tomatoes", category=category, unit="kg", active=True,
                                                      image="catalog/tomatoes.webp", image_approved=True)
-        cls.product = Product.objects.create(seller=seller, store=cls.store, catalog=cls.catalog, name="Tomatoes", unit="kg",
+        cls.product = Product.objects.create(seller=seller, store=cls.store, catalog=cls.catalog, category=category, name="Tomatoes", unit="kg",
             price=D("12"), discount_price=D("10.02"), available_qty=D("1.125"))
 
     def setUp(self):

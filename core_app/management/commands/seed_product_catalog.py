@@ -1,4 +1,5 @@
 from django.core.management.base import BaseCommand
+from django.conf import settings
 from django.db import transaction
 from django.utils.text import slugify
 from core_app.models import CatalogProduct, Category, Product
@@ -23,6 +24,11 @@ class Command(BaseCommand):
             for name in names.split('|'):
                 item, _ = CatalogProduct.objects.get_or_create(code=slugify(name), defaults={
                     'name': name, 'category': category, 'unit': 'kg', 'active': True})
-                Product.objects.filter(catalog__isnull=True, name='[DEMO] '+name, unit=item.unit,
-                    seller__user__username__startswith='md_demo_seller_').update(catalog=item)
+                # The metadata seed must never map real listings or historical order lines.
+                if settings.DEBUG and settings.DJANGO_ENV == "development" and item.active and item.category_id == category.pk:
+                    Product.objects.filter(catalog__isnull=True, name='[DEMO] '+name, unit=item.unit,
+                        category=category, seller__user__username__startswith='md_demo_seller_',
+                        seller__user__password__startswith='!', store__name__startswith='[DEMO] ',
+                        orderitem__isnull=True).update(catalog=item)
         self.stdout.write(self.style.SUCCESS('Starter catalog seeded; demo offers linked where units match.'))
+

@@ -1,3 +1,4 @@
+from core_app.catalog_policy import eligible_offers, ghana_markets
 from decimal import Decimal
 from django.views.decorators.http import require_POST
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -41,14 +42,8 @@ def dashboard(request):
 @login_required
 @role_required(SHOPPER_ROLES, shopping=True)
 def market_products(request, market_id):
-    market = get_object_or_404(Market, id=market_id, active=True)
-    base_products = Product.objects.filter(
-        store__market=market,
-        store__active=True,
-        seller__active=True,
-        active=True,
-        available_qty__gt=0,
-    ).select_related('seller', 'seller__user', 'store', 'store__market', 'category', 'catalog', 'seller__user__profile')
+    market = get_object_or_404(ghana_markets(), id=market_id)
+    base_products = eligible_offers().filter(store__market=market)
 
     categories = (
         base_products.filter(category__isnull=False)

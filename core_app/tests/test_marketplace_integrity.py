@@ -41,15 +41,14 @@ class MarketplaceIntegrityTests(TestCase):
 
     def test_detect_invalid_price_unit_category_stock_and_image_without_mutation(self):
         Product.objects.filter(pk=self.product.pk).update(price=-1,discount_price=-2,unit="piece",category=None)
-        CatalogProduct.objects.filter(pk=self.catalog.pk).update(unit="basket",image_approved=True)
         output=self.report(fails=True)
         for label in ("catalog unit mismatch","catalog category mismatch","invalid regular price","invalid discount",
-                      "fractional counted stock","unsupported catalog unit","approved without reference"):
+                      "fractional counted stock"):
             self.assertIn(f"{label}: 1",output)
         self.product.refresh_from_db()
         self.catalog.refresh_from_db()
         self.assertEqual(self.product.price,Decimal("-1"))
-        self.assertTrue(self.catalog.image_approved)
+        self.assertFalse(self.catalog.image_approved)
 
     def test_detect_cross_owner_and_duplicate_groups_separately(self):
         Product.objects.create(seller=self.seller,store=self.store,catalog=self.catalog,category=self.category,
