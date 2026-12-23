@@ -292,7 +292,7 @@ class RecoveryRequest(models.Model):
 
 class RoleGrant(models.Model):
     """Authoritative access assignment; Profile.role is a legacy display hint only."""
-    ROLE_CHOICES = [*Profile.ROLE_CHOICES, ("DJANGO_ADMIN", "Technical administration")]
+    ROLE_CHOICES = [*Profile.ROLE_CHOICES, ("DJANGO_ADMIN", "Technical administration"), ("PERSONNEL_REVIEWER", "Personnel reviewer")]
     SCOPE_CHOICES = [
         ("SELF", "Own account and orders"), ("OWNED", "Owned seller records"),
         ("ASSIGNED", "Assigned deliveries"), ("MARKET", "Explicit market"),
@@ -320,6 +320,7 @@ class RoleGrant(models.Model):
                 models.Q(role="SELLER", scope="OWNED") |
                 models.Q(role="DRIVER", scope="ASSIGNED") |
                 models.Q(role="QA", scope__in=("MARKET", "LEGACY_REGION")) |
+                models.Q(role="PERSONNEL_REVIEWER", scope="MARKET") |
                 models.Q(role="ADMIN_STAFF", scope="LEGACY_OPS") |
                 models.Q(role="SUPER_USER", scope="PREVIEW") |
                 models.Q(role="DJANGO_ADMIN", scope="TECHNICAL")
@@ -340,9 +341,50 @@ class RoleGrant(models.Model):
             models.CheckConstraint(condition=~models.Q(scope__in=("LEGACY_REGION","LEGACY_OPS","PREVIEW","TECHNICAL")) |
                                    models.Q(source__in=("MIGRATED","DEVELOPMENT")),
                                    name="role_grant_legacy_source"),
+            models.CheckConstraint(condition=~models.Q(role="PERSONNEL_REVIEWER") | models.Q(source="DEVELOPMENT"),
+                                   name="role_grant_reviewer_development"),
             models.UniqueConstraint(fields=["user", "role", "scope"], condition=models.Q(market__isnull=True, revoked_at__isnull=True),
                                     name="role_grant_unique_unscoped_live"),
             models.UniqueConstraint(fields=["user", "role", "scope", "market"], condition=models.Q(market__isnull=False, revoked_at__isnull=True),
                                     name="role_grant_unique_market_live"),
         ]
         indexes = [models.Index(fields=["user", "role", "status"], name="role_grant_actor_lookup")]
+
+
+class PersonnelApplication(models.Model):
+    ROLES = [("SELLER", "Seller"), ("DRIVER", "Driver"), ("QA", "Quality assurance"), ("ADMIN_STAFF", "Operations staff")]
+    STATES = [(key, label) for key, label in (
+        ("INVITED", "Invited"), ("SUBMITTED", "Awaiting review"), ("APPROVED", "Approved"),
+        ("REJECTED", "Declined"), ("WITHDRAWN", "Withdrawn"))]
+    REASONS = [("CHECKS_PASSED", "Eligibility checks completed"), ("INELIGIBLE", "Eligibility checks not met"),
+               ("POLICY", "Policy review"), ("SAFETY", "Safety review"), ("REQUESTED", "Account holder request"),
+               ("RESOLVED", "Review resolved")]
+    user = models.ForeignKey(User, on_delete=models.PROTECT, related_name="personnel_applications")
+    market = models.ForeignKey(Market, on_delete=models.PROTECT)
+    role = models.CharField(max_length=20, choices=ROLES)
+    status = models.CharField(max_length=12, choices=STATES)
+    verification_at = models.DateTimeField()
+    invited_by = models.ForeignKey(User, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    reviewed_by = models.ForeignKey(User, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    reason = models.CharField(max_length=20, choices=REASONS, blank=True)
+    grant = models.OneToOneField(RoleGrant, on_delete=models.PROTECT, null=True, blank=True, related_name="personnel_application")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=(
+                models.Q(role__in=("SELLER", "DRIVER"), invited_by__isnull=True) |
+                models.Q(role__in=("QA", "ADMIN_STAFF"), invited_by__isnull=False)
+            ), name="personnel_invitation_role"),
+            models.CheckConstraint(condition=(
+                models.Q(status__in=("INVITED", "SUBMITTED", "WITHDRAWN"), reviewed_by__isnull=True, reviewed_at__isnull=True, grant__isnull=True) |
+                models.Q(status="REJECTED", reviewed_by__isnull=False, reviewed_at__isnull=False, grant__isnull=True) |
+                models.Q(status="APPROVED", reviewed_by__isnull=False, reviewed_at__isnull=False, role="ADMIN_STAFF", grant__isnull=True) |
+                models.Q(status="APPROVED", reviewed_by__isnull=False, reviewed_at__isnull=False, role__in=("SELLER", "DRIVER", "QA"), grant__isnull=False)
+            ), name="personnel_decision_state"),
+            models.UniqueConstraint(fields=["user", "role"], condition=models.Q(status__in=("INVITED", "SUBMITTED"), role__in=("SELLER", "DRIVER")), name="personnel_pending_commercial"),
+            models.UniqueConstraint(fields=["user", "role", "market"], condition=models.Q(status__in=("INVITED", "SUBMITTED"), role__in=("QA", "ADMIN_STAFF")), name="personnel_pending_market"),
+        ]
+        indexes = [models.Index(fields=["market", "status", "created_at"], name="personnel_review_queue")]

@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}Join Market Day{% endblock %}
+{% block content %}
+<div style="max-width:850px;margin:0 auto;display:grid;gap:16px">
+  <div class="card">
+    <div class="section-head"><h2>Join Market Day</h2><a class="btn btn-ghost btn-sm" href="{% url 'profile' %}">My account</a></div>
+    <p class="muted">Apply to sell or deliver. Quality assurance and operations positions require an invitation.</p>
+    {% if verified %}
+      <form method="post" class="form-grid">{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary" type="submit">Submit application</button></form>
+    {% else %}
+      <p>Verify your email before applying or accepting an invitation.</p><a class="btn btn-secondary" href="{% url 'profile' %}">Account verification</a>
+    {% endif %}
+    {% if can_review %}<p><a class="btn btn-secondary" href="{% url 'personnel_review' %}">Personnel review queue</a></p>{% endif %}
+  </div>
+  <div class="card"><h3>Your applications</h3>
+    {% for app in page %}
+      <section style="border-top:1px solid var(--border);padding:16px 0;overflow-wrap:anywhere">
+        <div class="section-head"><strong>{{ app.get_role_display }} · {{ app.market.name }}</strong><span class="pill">{{ app.get_status_display }}</span></div>
+        <p class="muted">{{ app.created_at|date:"M j, Y" }}{% if app.grant %} · Access: {{ app.grant.get_status_display }}{% elif app.status == 'APPROVED' %} · Staff activation pending{% endif %}</p>
+        {% if app.status == 'REJECTED' %}<p>{{ app.get_reason_display }}</p>{% endif %}
+        {% if app.status == 'INVITED' or app.status == 'SUBMITTED' %}
+        <form method="post" action="{% url 'personnel_candidate_action' app.pk %}" style="display:flex;gap:8px;flex-wrap:wrap">{% csrf_token %}
+          {% if app.status == 'INVITED' and verified %}<button class="btn btn-primary" name="action" value="accept">Accept invitation</button>{% endif %}
+          <button class="btn btn-secondary" name="action" value="withdraw">Withdraw</button>
+        </form>{% endif %}
+      </section>
+    {% empty %}<p class="muted">No applications yet.</p>{% endfor %}
+    {% include 'core_app/personnel_pagination.html' %}
+  </div>
+</div>
+{% endblock %}

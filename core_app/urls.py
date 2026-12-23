@@ -1,7 +1,11 @@
 from django.urls import path
-from . import views, api
+from . import views, api, personnel_views
 
 urlpatterns = [
+    path("accounts/personnel/", personnel_views.applications, name="personnel_applications"),
+    path("accounts/personnel/<int:app_id>/action/", personnel_views.candidate_action, name="personnel_candidate_action"),
+    path("personnel/review/", personnel_views.review_queue, name="personnel_review"),
+    path("personnel/review/<int:app_id>/action/", personnel_views.reviewer_action, name="personnel_reviewer_action"),
     path('api/v1/countries/', api.country_reference, name='api_country_reference'),
     path('products/<str:collection>/', views.product_collection, name='product_collection'),
     path('shops/<int:store_id>/', views.public_storefront, name='public_storefront'),
@@ -10,3 +14,4 @@ urlpatterns = [
     path('location/update/', views.location_update, name='location_update'),
     path('location/manual-update/', views.manual_location_update, name='manual_location_update'),
 ]
+

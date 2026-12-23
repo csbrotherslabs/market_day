@@ -64,7 +64,7 @@
       {% if request.session.md2_email_challenge %}<a class="btn btn-secondary" href="{% url 'email_challenge_confirm' %}">Continue email confirmation</a>{% endif %}
       <form method="post" action="{% url 'signout_everywhere' %}" class="form-grid">{% csrf_token %}<label><span>Current password</span><input type="password" name="current_password" autocomplete="current-password" maxlength="4096" required></label><button class="btn btn-secondary" type="submit">Sign out on all devices</button></form>
     </section>
-    <div class="account-page-actions"><a class="btn btn-primary btn-sm" href="{% url 'profile' %}?view=settings">Edit account information</a>{% if workspace_links %}<a class="btn btn-secondary btn-sm" href="{% url workspace_home %}">Open workspace</a>{% endif %}</div>
+    <div class="account-page-actions"><a class="btn btn-secondary btn-sm" href="{% url 'personnel_applications' %}">Personnel &amp; seller applications</a><a class="btn btn-primary btn-sm" href="{% url 'profile' %}?view=settings">Edit account information</a>{% if workspace_links %}<a class="btn btn-secondary btn-sm" href="{% url workspace_home %}">Open workspace</a>{% endif %}</div>
   </div>
 {% endif %}
 </div>

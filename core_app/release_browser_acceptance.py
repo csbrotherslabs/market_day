@@ -200,3 +200,59 @@ class ReleaseBrowserAcceptance(StaticLiveServerTestCase):
                 browser.close()
         change_grant(grant.pk, "REVOKED", development=True)
         self.assertEqual(self.client.get(reverse("seller_dashboard")).status_code, 302)
+
+    def test_personnel_application_and_review_responsive(self):
+        from playwright.sync_api import expect, sync_playwright
+        from core_app.tests.test_personnel import candidate
+        from core_app.models import Market, PersonnelApplication
+        from core_app.grants import provision_development_grant
+
+        user = candidate("browser-applicant")
+        reviewer = candidate("browser-reviewer")
+        market = Market.objects.create(name="Browser market", city="Accra", region="Accra")
+        provision_development_grant(reviewer, "PERSONNEL_REVIEWER", market=market)
+        self.client.force_login(user)
+        user_session = self.client.session.session_key
+        from django.test import Client
+        reviewer_client = Client()
+        reviewer_client.force_login(reviewer)
+        reviewer_session = reviewer_client.session.session_key
+        with sync_playwright() as playwright:
+            options = {"headless": True}
+            if os.environ.get("MD1_CHROMIUM_EXECUTABLE"):
+                options["executable_path"] = os.environ["MD1_CHROMIUM_EXECUTABLE"]
+            browser = playwright.chromium.launch(**options)
+            try:
+                context = browser.new_context(service_workers="block", reduced_motion="reduce")
+                context.route("**/*", lambda route: route.continue_() if route.request.url.startswith(self.live_server_url + "/") else route.abort())
+                context.add_cookies([{"name": settings.SESSION_COOKIE_NAME, "value": user_session, "url": self.live_server_url}])
+                page = context.new_page()
+                url = self.live_server_url + reverse("personnel_applications")
+                page.goto(url)
+                for width in (320, 390, 768, 1440):
+                    page.set_viewport_size({"width": width, "height": 900})
+                    for theme in ("light", "dark"):
+                        page.evaluate("(theme) => localStorage.setItem('marketflow-theme',theme)", theme)
+                        page.goto(url)
+                        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width + 1)
+                        expect(page.get_by_role("button", name="Submit application")).to_be_visible()
+                page.get_by_label("Role").select_option("SELLER")
+                page.get_by_label("Market:", exact=True).select_option(str(market.pk))
+                page.get_by_role("button", name="Submit application").click()
+                expect(page.get_by_text("Awaiting review", exact=True)).to_be_visible()
+                context.clear_cookies()
+                context.add_cookies([{"name": settings.SESSION_COOKIE_NAME, "value": reviewer_session, "url": self.live_server_url}])
+                url = self.live_server_url + reverse("personnel_review")
+                for width in (320, 390, 768, 1440):
+                    page.set_viewport_size({"width": width, "height": 900})
+                    for theme in ("light", "dark"):
+                        page.evaluate("(theme) => localStorage.setItem('marketflow-theme',theme)", theme)
+                        page.goto(url)
+                        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width + 1)
+                        expect(page.get_by_role("button", name="Approve", exact=True)).to_be_visible()
+                page.get_by_label("Decision reason").select_option("CHECKS_PASSED")
+                page.get_by_role("button", name="Approve", exact=True).click()
+                expect(page.get_by_text("Personnel decision recorded.")).to_be_visible()
+            finally:
+                browser.close()
+        self.assertEqual(PersonnelApplication.objects.get(user=user).grant.status, "ACTIVE")

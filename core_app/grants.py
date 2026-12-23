@@ -1,4 +1,4 @@
-"""Role grants and workspace context. No request may create or modify a grant."""
+"""Role grants and workspace context. Grant issuance is restricted to trusted provisioning and personnel approval services."""
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -94,10 +94,12 @@ def provision_development_grant(user, role, *, market=None, region="", audit=Tru
         raise PermissionDenied("Development provisioning is disabled")
     if role not in dict(RoleGrant.ROLE_CHOICES):
         raise ValidationError("Unknown role")
-    scope = ("MARKET" if market else "LEGACY_REGION") if role == "QA" else ROLE_SCOPE[role]
+    scope = ("MARKET" if market else "LEGACY_REGION") if role in ("QA", "PERSONNEL_REVIEWER") else ROLE_SCOPE[role]
     if role == "QA" and not market and not region.strip():
         raise ValidationError("QA requires a market or explicit legacy region")
-    if role != "QA" and (market or region):
+    if role == "PERSONNEL_REVIEWER" and (not market or region):
+        raise ValidationError("Reviewer requires an explicit market")
+    if role not in ("QA", "PERSONNEL_REVIEWER") and (market or region):
         raise ValidationError("Scope does not apply to this role")
     if market and region:
         raise ValidationError("Choose one QA scope")

@@ -27,13 +27,13 @@ class Command(BaseCommand):
             if opts["list_user"] is not None:
                 rows = RoleGrant.objects.filter(user_id=opts["list_user"]).order_by("pk")
                 for row in rows:
-                    self.stdout.write(f"Grant {row.pk}: {row.role} / {row.scope} / {row.status}")
+                    self.stdout.write(f"Grant {row.pk}: {row.role} / {row.scope} / {row.status}" + (f" / market {row.market_id}" if row.market_id else ""))
                 if not rows:
                     self.stdout.write("No grants recorded.")
                 return
             if opts["grant_user"] is not None:
                 if not opts["role"] or opts["status"]:
-                    raise CommandError("Grant creation requires --role; QA requires --market.")
+                    raise CommandError("Grant creation requires --role; QA and personnel reviewers require --market.")
                 user = User.objects.get(pk=opts["grant_user"])
                 market = Market.objects.get(pk=opts["market"]) if opts["market"] else None
                 row = provision_development_grant(user, opts["role"], market=market)
@@ -41,6 +41,6 @@ class Command(BaseCommand):
                 if not opts["status"] or opts["role"] or opts["market"]:
                     raise CommandError("Lifecycle changes require --status only.")
                 row = change_grant(opts["change_grant"], opts["status"], development=True)
-            self.stdout.write(self.style.SUCCESS(f"Grant {row.pk}: {row.role} / {row.scope} / {row.status}"))
+            self.stdout.write(self.style.SUCCESS(f"Grant {row.pk}: {row.role} / {row.scope} / {row.status}" + (f" / market {row.market_id}" if row.market_id else "")))
         except (ValidationError, User.DoesNotExist, Market.DoesNotExist, RoleGrant.DoesNotExist) as exc:
             raise CommandError("Grant action rejected. Check the IDs, scope and current state.") from exc
