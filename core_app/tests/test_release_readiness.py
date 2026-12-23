@@ -5,6 +5,7 @@ from unittest.mock import patch
 from urllib.parse import urlsplit
 
 from django.contrib.auth.models import User
+from django.db import IntegrityError, transaction
 from django.core import mail
 from django.core.management import call_command, CommandError
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -41,12 +42,15 @@ class ReleaseBoundaryTests(TestCase):
         self.assertTrue(self.user.check_password("Changed-secret-2026!"))
         self.assertContains(self.client.get(path), "Reset link unavailable")
 
-    def test_reset_unknown_and_ambiguous_email_are_generic(self):
-        User.objects.create_user("duplicate-email", email=self.user.email, password="Another-secret-2026!")
-        for email in (self.user.email, "unknown@example.invalid"):
-            response = self.client.post(reverse("password_reset"), {"email": email})
-            self.assertRedirects(response, reverse("password_reset_done"))
+    def test_reset_unknown_and_duplicate_email_are_safe(self):
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            User.objects.create_user("duplicate-email", email=self.user.email, password="Another-secret-2026!")
+        response = self.client.post(reverse("password_reset"), {"email": "unknown@example.invalid"})
+        self.assertRedirects(response, reverse("password_reset_done"))
         self.assertEqual(len(mail.outbox), 0)
+        response = self.client.post(reverse("password_reset"), {"email": self.user.email})
+        self.assertRedirects(response, reverse("password_reset_done"))
+        self.assertEqual(len(mail.outbox), 1)
 
     def test_logout_requires_post_with_csrf(self):
         client = Client(enforce_csrf_checks=True)

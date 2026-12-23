@@ -3,7 +3,7 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Q, Sum, F, Case, When
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -25,7 +25,7 @@ from .models import (
     SellerStore,
 )
 from .utils.uploads import reverse_geocode_coordinates
-from .account_forms import AccountSettingsForm
+from .account_forms import AccountSettingsForm, RegistrationForm
 
 
 def _get_user_city(request):
@@ -201,7 +201,7 @@ def login_view(request):
         return _redirect_authenticated_user(request.user)
 
     if request.method == 'POST':
-        login_value = request.POST.get('username', '').strip()
+        login_value = request.POST.get('username', '').strip(' ')
         password = request.POST.get('password', '')
         user = authenticate(request, username=login_value, password=password)
         if user:
@@ -216,54 +216,28 @@ def register_view(request):
     if request.user.is_authenticated:
         return _redirect_authenticated_user(request.user)
 
-    markets = Market.objects.filter(active=True)
-    errors = {}
-    if request.method == 'POST':
-        first_name = request.POST.get('first_name', '').strip()
-        last_name = request.POST.get('last_name', '').strip()
-        username = request.POST.get('username', '').strip()
-        email = request.POST.get('email', '').strip().lower()
-        password = request.POST.get('password', '')
-        confirm_password = request.POST.get('confirm_password', '')
-        role = request.POST.get('role', 'BUYER')
-        phone = request.POST.get('phone', '').strip()
-
-        if role not in {'BUYER', 'SELLER', 'DRIVER'}:
-            errors['role'] = 'Select a public account type.'
-        if not first_name:
-            errors['first_name'] = 'First name is required.'
-        if not username:
-            errors['username'] = 'Username is required.'
-        if User.objects.filter(username=username).exists():
-            errors['username'] = 'Username already exists.'
-        if not email:
-            errors['email'] = 'Email is required.'
-        elif User.objects.filter(email__iexact=email).exists():
-            errors['email'] = 'An account with this email already exists.'
-        if password != confirm_password:
-            errors['password'] = 'Passwords do not match.'
-        from django.contrib.auth.password_validation import validate_password
-        from django.core.exceptions import ValidationError
+    form = RegistrationForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        data = form.cleaned_data
         try:
-            validate_password(password, User(username=username, email=email, first_name=first_name, last_name=last_name))
-        except ValidationError as exc:
-            errors['password'] = ' '.join(exc.messages)
-
-        if not errors:
-            user = User.objects.create_user(
-                username=username,
-                email=email,
-                password=password,
-                first_name=first_name,
-                last_name=last_name,
-            )
-            user.profile.role = role
-            user.profile.phone = phone
-            user.profile.save()
+            with transaction.atomic():
+                user = User.objects.create_user(
+                    username=data["username"], email=data["email"], password=data["password"],
+                    first_name=data["first_name"], last_name=data["last_name"],
+                )
+                # Role activation policy is migrated in MD2.C/D, not this identity batch.
+                profile = user.profile
+                profile.role = data["role"]
+                profile.phone = data["phone"]
+                profile.save(update_fields=["role", "phone"])
+        except IntegrityError:
+            # Validation is advisory; the database is the final concurrent arbiter.
+            form.add_error(None, "Account could not be created. Check your identifiers and try again.")
+        else:
             login(request, user)
             messages.success(request, 'Account created successfully.')
             return _redirect_authenticated_user(user)
-    return render(request, 'core_app/register.html', {'markets': markets, 'errors': errors})
+    return render(request, "core_app/register.html", {"form": form, "errors": form.errors})
 
 
 @login_required
@@ -276,28 +250,34 @@ def logout_view(request):
 
 @login_required
 def profile_view(request):
-    profile = request.user.profile
-    if request.method == 'POST':
-        form = AccountSettingsForm(request.POST, request.FILES, user=request.user)
-        if form.is_valid():
-            data = form.cleaned_data
+    if request.method == "POST":
+        try:
             with transaction.atomic():
-                for field in ("first_name", "last_name", "email"):
-                    setattr(request.user, field, data[field])
-                request.user.save(update_fields=["first_name", "last_name", "email"])
-                profile.phone = data["phone"]
-                profile.theme_preference = data["theme_preference"]
-                fields = ["phone", "theme_preference"]
-                if data["profile_image"]:
-                    profile.profile_image = data["profile_image"]
-                    fields.append("profile_image")
-                profile.save(update_fields=fields)
-            messages.success(request, 'Account information updated successfully.')
-            return redirect('/accounts/profile/?view=settings')
-        for errors in form.errors.values():
-            for error in errors:
-                messages.error(request, error)
-        return redirect('/accounts/profile/?view=settings')
+                # Revalidate the password and identity against the locked account.
+                user = User.objects.select_for_update().get(pk=request.user.pk)
+                profile = Profile.objects.select_for_update().get(user=user)
+                form = AccountSettingsForm(request.POST, request.FILES, user=user)
+                if form.is_valid():
+                    data = form.cleaned_data
+                    for field in ("first_name", "last_name", "email"):
+                        setattr(user, field, data[field])
+                    user.save(update_fields=["first_name", "last_name", "email"])
+                    profile.phone = data["phone"]
+                    profile.theme_preference = data["theme_preference"]
+                    fields = ["phone", "theme_preference"]
+                    if data["profile_image"]:
+                        profile.profile_image = data["profile_image"]
+                        fields.append("profile_image")
+                    profile.save(update_fields=fields)
+                    messages.success(request, "Account information updated successfully.")
+                else:
+                    for errors in form.errors.values():
+                        for error in errors:
+                            messages.error(request, error)
+        except IntegrityError:
+            messages.error(request, "Account update could not be completed. Check your identifiers and try again.")
+        return redirect("/accounts/profile/?view=settings")
+    profile = request.user.profile
     return render(request, 'core_app/profile.html', {
         'profile': profile,
         'settings_view': request.GET.get('view') == 'settings',

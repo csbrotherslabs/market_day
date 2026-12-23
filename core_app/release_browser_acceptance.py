@@ -60,3 +60,45 @@ class ReleaseBrowserAcceptance(StaticLiveServerTestCase):
                 context.close()
             finally:
                 browser.close()
+
+    def test_identity_registration_and_email_login(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        with sync_playwright() as playwright:
+            options = {"headless": True}
+            if os.environ.get("MD1_CHROMIUM_EXECUTABLE"):
+                options["executable_path"] = os.environ["MD1_CHROMIUM_EXECUTABLE"]
+            browser = playwright.chromium.launch(**options)
+            try:
+                context = browser.new_context(viewport={"width": 320, "height": 900}, service_workers="block")
+                context.route("**/*", lambda route: route.continue_() if route.request.url.startswith(self.live_server_url + "/") else route.abort())
+                page = context.new_page()
+                page.goto(self.live_server_url + reverse("register"))
+                for theme in ("light", "dark"):
+                    page.evaluate("(theme) => localStorage.setItem('marketflow-theme', theme)", theme)
+                    page.reload()
+                    self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 321)
+                    expect(page.get_by_role("button", name="Create account")).to_be_visible()
+                for field, value in (
+                    ("first_name", "Demo"), ("username", "browser-identity"),
+                    ("email", "Browser@Example.invalid"), ("password", "Local-only!Password-2026"),
+                    ("confirm_password", "bad-confirmation"),
+                ):
+                    page.locator(f'[name="{field}"]').fill(value)
+                page.get_by_role("button", name="Create account").click()
+                expect(page.get_by_role("alert")).to_contain_text("Passwords do not match")
+                self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 321)
+                page.locator('[name="password"]').fill("Local-only!Password-2026")
+                page.locator('[name="confirm_password"]').fill("Local-only!Password-2026")
+                page.get_by_role("button", name="Create account").click()
+                page.wait_for_url(self.live_server_url + reverse("home"))
+                context.clear_cookies()
+                page.goto(self.live_server_url + reverse("login"))
+                page.locator('[name="username"]').fill("BROWSER@EXAMPLE.INVALID")
+                page.locator('[name="password"]').fill("Local-only!Password-2026")
+                page.get_by_role("button", name="Sign in", exact=True).click()
+                page.wait_for_url(self.live_server_url + reverse("home"))
+                context.close()
+            finally:
+                browser.close()
+        self.assertEqual(User.objects.get(username="browser-identity").email, "browser@example.invalid")

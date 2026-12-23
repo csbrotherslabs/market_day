@@ -128,7 +128,6 @@ LOGOUT_REDIRECT_URL = "home"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTHENTICATION_BACKENDS = [
     "core_app.auth_backends.UsernameOrEmailBackend",
-    "django.contrib.auth.backends.ModelBackend",
 ]
 
 SESSION_COOKIE_HTTPONLY = True

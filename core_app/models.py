@@ -253,3 +253,13 @@ class AuditEvent(models.Model):
 
 
 
+
+
+class IdentityKey(models.Model):
+    """Database-maintained, globally unique username/email namespace.
+
+    Auth user INSERT/UPDATE/DELETE triggers own this derived index. Application
+    code must not create, update or delete claims independently.
+    """
+    key = models.CharField(max_length=254, primary_key=True)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="+")

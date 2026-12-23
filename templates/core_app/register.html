@@ -5,23 +5,25 @@
   <div class="card auth-card wide-card">
     <div class="section-head"><h3>Create your account</h3><span class="pill">New user</span></div>
     <form method="POST" class="form-grid two-col-form">
+      {% if form.errors %}<div class="full-span" role="alert">{{ form.errors }}</div>{% endif %}
       {% csrf_token %}
-      <label><span>First name</span><input type="text" name="first_name" value="{{ request.POST.first_name }}" required></label>
-      <label><span>Last name</span><input type="text" name="last_name" value="{{ request.POST.last_name }}"></label>
-      <label><span>Username</span><input type="text" name="username" value="{{ request.POST.username }}" required>{% if errors.username %}<small class="muted">{{ errors.username }}</small>{% endif %}</label>
-      <label><span>Email</span><input type="email" name="email" value="{{ request.POST.email }}" required autocomplete="email">{% if errors.email %}<small class="muted">{{ errors.email }}</small>{% endif %}</label>
-      <label><span>Phone</span><input type="text" name="phone" value="{{ request.POST.phone }}"></label>
+      <label><span>First name</span><input type="text" name="first_name" maxlength="150" value="{{ request.POST.first_name }}" required></label>
+      <label><span>Last name</span><input type="text" name="last_name" maxlength="150" value="{{ request.POST.last_name }}"></label>
+      <label><span>Username</span><input type="text" name="username" maxlength="150" value="{{ request.POST.username }}" required></label>
+      <label><span>Email</span><input type="email" name="email" maxlength="254" value="{{ request.POST.email }}" required autocomplete="email"></label>
+      <label><span>Phone</span><input type="text" name="phone" maxlength="30" value="{{ request.POST.phone }}"></label>
       <label><span>Role</span>
         <select name="role">
-          <option value="BUYER">Buyer</option>
-          <option value="SELLER">Seller</option>
-          <option value="DRIVER">Driver</option>
-        </select>{% if errors.role %}<small>{{ errors.role }}</small>{% endif %}
+          <option value="BUYER"{% if request.POST.role == "BUYER" %} selected{% endif %}>Buyer</option>
+          <option value="SELLER"{% if request.POST.role == "SELLER" %} selected{% endif %}>Seller</option>
+          <option value="DRIVER"{% if request.POST.role == "DRIVER" %} selected{% endif %}>Driver</option>
+        </select>
       </label>
-      <label><span>Password</span><input type="password" name="password" autocomplete="new-password" required></label>
-      <label><span>Confirm password</span><input type="password" name="confirm_password" autocomplete="new-password" required>{% if errors.password %}<small class="muted">{{ errors.password }}</small>{% endif %}</label>
+      <label><span>Password</span><input type="password" name="password" maxlength="4096" autocomplete="new-password" required></label>
+      <label><span>Confirm password</span><input type="password" name="confirm_password" maxlength="4096" autocomplete="new-password" required></label>
       <div class="full-span"><button class="btn btn-primary" type="submit">Create account</button></div>
     </form>
   </div>
 </div>
 {% endblock %}
+

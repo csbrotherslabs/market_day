@@ -1,4 +1,7 @@
 from django.contrib import admin
+from django.contrib.auth.admin import UserAdmin
+from django.contrib.auth.models import User
+from core_app.account_forms import IdentityAdminCreationForm, IdentityAdminChangeForm
 from .models import (
     AdminActionLog, Category, DeliveryAssignment, Dispute, DriverProfile,
     Market, Order, OrderItem, Product, Profile, QAProfile, QAReport,
@@ -106,3 +109,13 @@ class CatalogProductAdmin(admin.ModelAdmin):
     search_fields = ('code', 'name', 'aliases')
     list_filter = ('active', 'image_approved', 'category')
 
+
+
+# Keep the standard Django user admin experience, with identity collision validation.
+admin.site.unregister(User)
+
+
+@admin.register(User)
+class IdentityUserAdmin(UserAdmin):
+    add_form = IdentityAdminCreationForm
+    form = IdentityAdminChangeForm
