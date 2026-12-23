@@ -1,9 +1,10 @@
 <article class="md-product-card">
-  <div class="md-product-media">
+  {% if not comparison_view %}<div class="md-product-media">
     {% if product.approved_image %}<img loading="lazy" decoding="async" src="{{ product.approved_image.url }}" alt="Representative image of {{ product.name }}">{% else %}<div class="md-product-placeholder"><i class="fa-solid fa-basket-shopping"></i></div>{% endif %}
     {% if is_sponsored_collection or product.promoted %}<span class="md-sponsored-badge">Sponsored</span>{% endif %}
-  </div>
+  </div>{% endif %}
   <div class="md-product-content">
+    {% if comparison_view %}<div class="md-compare-offer-flags">{% if product.display_price == comparison.lowest %}<span class="md-compare-best">Lowest listed price</span>{% endif %}{% if product.promoted %}<span>Sponsored</span>{% endif %}</div>{% endif %}
     <h3 class="md-product-name" title="{{ product.name }}">{{ product.name }}</h3>
     <div class="md-price-row">
       <div class="md-current-price"><strong>GH₵{{ product.display_price }}</strong><span class="md-unit">/ {{ product.unit }}</span></div>

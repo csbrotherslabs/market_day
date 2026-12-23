@@ -1,12 +1,14 @@
 """Seller-only read models. Values are quoted merchandise, not settlements."""
 from datetime import timedelta
 from decimal import Decimal
-from django.db.models import Case, Count, DecimalField, F, Q, Sum, Value, When
+from django.db.models import Case, Count, DecimalField, Exists, F, OuterRef, Q, Subquery, Sum, Value, When
 from django.db.models.functions import Coalesce
 from django.core.paginator import Paginator
 from django.utils import timezone
 from core_app.models import Product, Order, SellerStore
 from core_app.measurements import RULES, measurement
+from core_app.inventory import pending_reservations
+from core_app.discovery import effective_price_expression
 
 OPEN = ("CREATED", "SELLER_CONFIRMED")
 MONEY = DecimalField(max_digits=20, decimal_places=2)
@@ -35,6 +37,8 @@ def stock_metrics(products):
         low=Count("pk", filter=Q(stock_state="Low stock")),
         out=Count("pk", filter=Q(stock_state="Out of stock")),
         inactive=Count("pk", filter=Q(active=False)),
+        discounted=Count("pk", filter=Q(active=True, discount_price__gte=0, discount_price__lt=F("price"))),
+        unmapped=Count("pk", filter=Q(catalog__isnull=True)),
     )
     counts["active"] = counts.pop("active_count")
     return counts
@@ -69,3 +73,26 @@ def page_context(request, queryset, size=20):
     params = request.GET.copy()
     params.pop("page", None)
     return {"page": page, "page_query": params.urlencode()}
+
+
+def commercial_inventory(products):
+    # Only aggregate recorded positive reservations with matching owner and unit.
+    pending = pending_reservations(product_id=OuterRef("pk"), seller_id=OuterRef("seller_id"))
+    matching = pending.filter(unit_snapshot=OuterRef("unit")).order_by().values("product_id").annotate(
+        total=Sum("reserved_qty")).values("total")
+    return products.annotate(
+        current_price=effective_price_expression(),
+        reserved=Coalesce(Subquery(matching, output_field=QUANTITY), Value(Decimal("0")), output_field=QUANTITY),
+        reservation_review=Exists(pending.exclude(unit_snapshot=OuterRef("unit"))),
+    )
+
+
+def history_context(product):
+    # Actual observed rows only; chart scales are local to this offer and unit.
+    prices = list(product.price_events.filter(seller_id_snapshot=product.seller_id, unit=product.unit, currency="GHS")[:10])
+    movements = list(product.stock_movements.filter(seller_id_snapshot=product.seller_id, unit=product.unit)[:10])
+    return {
+        "price_events": prices, "stock_movements": movements,
+        "price_chart_max": max([Decimal("0.01"), *(event.after_price for event in prices)]),
+        "stock_chart_max": max([Decimal("0.001"), *(event.after_qty for event in movements)]),
+    }

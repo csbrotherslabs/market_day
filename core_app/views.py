@@ -1,5 +1,5 @@
 from core_app.catalog_policy import eligible_offers, eligible_stores, ghana_markets, eligible_catalog
-from core_app.discovery import (bounded_id, category_options, filters, filter_context, normalize_query, paginate, summary, store_options)
+from core_app.discovery import (bounded_id, category_options, effective_price_expression, filters, filter_context, normalize_query, paginate, summary, store_options)
 from core_app.merchandising import scoped_markets, location
 from decimal import Decimal, DecimalException
 from django.contrib import messages
@@ -144,9 +144,12 @@ def compare_products(request, catalog_id):
     base = eligible_offers().filter(store__market=market) if market else _marketplace_products(request)
     base = base.filter(catalog=catalog, unit=catalog.unit)
     products, values, errors = filters(request, base, comparison=True)
+    comparison = products.annotate(comparison_price=effective_price_expression()).aggregate(
+        offers=models.Count("pk"), shops=models.Count("store_id", distinct=True),
+        lowest=models.Min("comparison_price"), highest=models.Max("comparison_price"))
     return render(request, "core_app/compare_products.html", {
-        **paginate(request, products, values), **filter_context(values, errors),
-        "catalog": catalog, "market": market, "comparison_enabled": False, "comparison_view": True,
+        **paginate(request, products, values, total=comparison["offers"]), **filter_context(values, errors),
+        "comparison": comparison, "catalog": catalog, "market": market, "comparison_enabled": False, "comparison_view": True,
         "comparison_market": market.pk if market else "",
     })
 

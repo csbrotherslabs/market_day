@@ -2,7 +2,7 @@ from decimal import Decimal, InvalidOperation
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
-from django.db.models import Q, Sum
+from django.db.models import Case, F, Q, Sum, Value, When, IntegerField
 from core_app.decorators import role_required
 from core_app.policies import seller_products, seller_stores, scoped_grants
 from core_app.grants import lock_actor
@@ -14,9 +14,10 @@ from core_app.inventory import require_stock_revision, set_seller_stock, pending
 from core_app.services import (validate_offer_prices, set_seller_offer_prices, record_audit,
                                create_seller_offer, require_price_revision)
 from django.views.decorators.cache import never_cache
-from .workspace import inventory, stock_metrics, orders_for, order_metrics, stores_for, page_context, OPEN
+from .workspace import inventory, stock_metrics, orders_for, order_metrics, stores_for, page_context, OPEN, commercial_inventory, history_context
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from core_app.discovery import bounded_id, normalize_query, search_offers
 from core_app.models import Category, Market, Order, Product, SellerProfile, SellerStore, CatalogProduct, OrderItem
 
 
@@ -119,12 +120,14 @@ def _merged_store_values(store, posted=None):
 @never_cache
 def dashboard(request):
     seller = _get_seller_profile(request.user)
+    if not seller.active:
+        raise PermissionDenied
     products = inventory(seller)
     orders = orders_for(seller)
     stores = stores_for(seller)
     return render(request, "sellers_app/dashboard.html", {
         "stock": stock_metrics(products), "metrics": order_metrics(orders),
-        "alerts": products.filter(stock_state__in=("Low stock", "Out of stock")).select_related("catalog", "store").order_by("stock_state", "name", "pk")[:6],
+        "alerts": commercial_inventory(products.filter(stock_state__in=("Low stock", "Out of stock"))).select_related("catalog", "store").order_by("stock_state", "name", "pk")[:6],
         "orders": orders.filter(status__in=OPEN).filter(Q(pending__gt=0) | Q(confirmed__gt=0))[:6],
         "stores": stores[:4], "store_count": stores.count(),
     })
@@ -353,26 +356,52 @@ def change_store_design(request, store_id):
 @never_cache
 def product_list(request):
     seller = _get_seller_profile(request.user)
+    if not seller.active:
+        raise PermissionDenied
     base = inventory(seller)
-    products = base.select_related("store", "store__market", "category", "catalog")
-    query = request.GET.get("q", "").strip()[:100]
+    products = commercial_inventory(base).select_related("store", "store__market", "category", "catalog")
+    query = normalize_query(request.GET.get("q", ""))[:100]
     store_id = request.GET.get("store", "")
     status = request.GET.get("status", "all")
     sort = request.GET.get("sort", "newest")
+    errors = []
     if query:
-        products = products.filter(Q(name__icontains=query) | Q(store__name__icontains=query) | Q(category__name__icontains=query))
-    if store_id.isascii() and store_id.isdigit() and len(store_id) <= 18:
-        products = products.filter(store_id=int(store_id))
+        products = search_offers(products, query)
+    if store_id:
+        parsed = bounded_id(store_id)
+        if parsed is None or not seller_stores(request.user).filter(pk=parsed).exists():
+            errors.append("Select one of your stores.")
+            products = products.none()
+            store_id = ""
+        else:
+            products = products.filter(store_id=parsed)
+            store_id = str(parsed)
     if status == "active":
         products = products.filter(active=True)
     elif status in ("out", "low", "inactive"):
         products = products.filter(stock_state={"out":"Out of stock","low":"Low stock","inactive":"Inactive"}[status])
-    sorts = {"name": ("name", "pk"), "price-low": ("price", "pk"), "price-high": ("-price", "pk"),
-             "stock-low": ("-stock_state", "name", "pk")}
-    products = products.order_by(*sorts.get(sort, ("-created_at", "-pk")))
+    elif status == "discounted":
+        products = products.filter(active=True, discount_price__gte=0, discount_price__lt=F("price"))
+    elif status == "unmapped":
+        products = products.filter(catalog__isnull=True)
+    elif status == "reserved":
+        products = products.filter(Q(reserved__gt=0) | Q(reservation_review=True))
+    elif status != "all":
+        status = "all"
+    products = products.annotate(stock_priority=Case(
+        When(stock_state="Out of stock", then=Value(0)), When(stock_state="Low stock", then=Value(1)),
+        When(stock_state="In stock", then=Value(2)), default=Value(3), output_field=IntegerField()))
+    sorts = {"name": ("name", "pk"), "price-low": ("current_price", "pk"), "price-high": ("-current_price", "pk"),
+             "stock-low": ("stock_priority", "name", "pk"), "newest": ("-created_at", "-pk")}
+    sort = sort if sort in sorts else "newest"
+    products = products.order_by(*sorts[sort])
+    from django.http import QueryDict
+    params = QueryDict(mutable=True)
+    params.update({"q": query, "store": store_id, "status": status, "sort": sort})
     return render(request, "sellers_app/products.html", {
-        **page_context(request, products), "stock": stock_metrics(base),
+        **page_context(request, products), "page_query": params.urlencode(), "stock": stock_metrics(base),
         "stores": stores_for(seller), "query": query, "selected_store": store_id, "status": status, "sort": sort,
+        "filter_errors": errors,
     })
 
 
@@ -429,7 +458,15 @@ def add_product(request):
                 messages.success(request, f'Product added to {store.name}.')
                 return redirect('seller_products')
 
-    return render(request, 'sellers_app/add_product.html', {'catalog_products': eligible_catalog().order_by('name'), 'stores': stores})
+    catalog_products = list(eligible_catalog().select_related("category").order_by("name", "pk"))
+    for item in catalog_products:
+        rule = measurement(item.unit, item.code)
+        item.purchase_minimum = rule.minimum
+        item.purchase_increment = rule.increment
+    return render(request, 'sellers_app/add_product.html', {
+        'catalog_products': catalog_products, 'stores': stores,
+        'values': {key: request.POST.get(key, '') for key in ('store','catalog','price','discount_price','available_qty','description')} if request.method == 'POST' else {'available_qty': '0'},
+    })
 
 
 @login_required
@@ -444,7 +481,10 @@ def edit_product(request, product_id):
     seller_profile = _get_seller_profile(request.user)
     if not seller_profile.active:
         raise PermissionDenied
-    product = get_object_or_404(seller_products(request.user).select_for_update(of=("self",)), id=product_id)
+    products = seller_products(request.user).select_related("catalog", "store", "category")
+    if request.method == "POST":
+        products = products.select_for_update(of=("self",))
+    product = get_object_or_404(products, id=product_id)
     categories = Category.objects.filter(active=True)
     stores = eligible_stores().filter(seller=seller_profile).select_related('market').order_by('name')
 
@@ -502,9 +542,9 @@ def edit_product(request, product_id):
 
     return render(request, 'sellers_app/edit_product.html', {
         'product': product,
-        'price_events': product.price_events.all()[:10],
-        'stock_movements': product.stock_movements.all()[:10],
-        'pending_qty': pending_reservations(product=product).aggregate(total=Sum('reserved_qty'))['total'] or Decimal('0'),
+        **history_context(product),
+        'pending_qty': pending_reservations(product=product, seller=product.seller, unit_snapshot=product.unit).aggregate(total=Sum('reserved_qty'))['total'] or Decimal('0'),
+        'reservation_review': pending_reservations(product=product, seller=product.seller).exclude(unit_snapshot=product.unit).exists(),
         'stock_step': '0.001' if product.unit in ('kg', 'litre') else '1',
         'categories': categories,
         'legacy_candidates': legacy_candidates(product) if not product.catalog_id and not OrderItem.objects.filter(product=product).exists() else [],

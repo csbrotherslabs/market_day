@@ -1,8 +1,10 @@
 {% extends 'sellers_app/workspace_base.html' %}
 {% block title %}Edit Product{% endblock %}
 {% block seller_content %}
-<div class="shop-panel seller-section seller-form-panel">
-  <div class="section-head"><h3>Edit product</h3></div>
+<header class="shop-heading seller-commercial-heading"><div><a class="shop-back" href="{% url 'seller_products' %}">← Inventory</a><h1>Edit {{ product.name }}</h1><p>{{ product.store.name|default:"No store" }} · {{ product.unit }}{% if product.catalog_id %} · {{ product.catalog.code }}{% endif %}</p></div></header>
+<div class="seller-edit-grid">
+<div class="shop-panel seller-section seller-form-panel seller-edit-form">
+  <h2>Listing and pricing</h2>
   <form method="POST" class="form-grid two-col-form">
     {% csrf_token %}
     <label>
@@ -14,7 +16,7 @@
         {% endfor %}
       </select>
     </label>
-    <p><strong>{{ product.name }}</strong> · per {{ product.unit }}</p>
+    <div class="seller-catalog-identity">{% include "buyers_app/includes/product_thumbnail.html" %}<div><strong>{{ product.name }}</strong><p>Per {{ product.unit }} · {% if product.catalog_id %}Catalog identity{% else %}Legacy listing{% endif %}</p></div></div>
     <label><span>Regular price (GHS per unit)</span><input type="number" step="0.01" min="0" name="price" value="{{ product.price }}" required></label>
     <label><span>Sale price (optional, GHS per unit)</span><input type="number" step="0.01" min="0" name="discount_price" value="{{ product.discount_price|default_if_none:"" }}"><small>Leave blank for regular pricing. Sale price must be lower.</small></label>
     <label><span>Available stock ({{ product.unit }})</span><input type="number" min="0" step="{{ stock_step }}" name="available_qty" value="{{ product.available_qty }}"></label>
@@ -25,33 +27,6 @@
     <label class="checkbox-row full-span"><input type="checkbox" name="active" {% if product.active %}checked{% endif %}> Active</label>
     <div class="full-span"><button class="shop-primary" type="submit">Save changes</button></div>
   </form>
-  <section class="seller-section">
-    <h3>Inventory</h3>
-    <p>Available: {{ product.available_qty }} {{ product.unit }} · Outstanding reserved: {{ pending_qty }} {{ product.unit }}</p>
-    <p class="muted">Available stock excludes reserved quantities. Adjust only unreserved stock.</p>
-    <h4>Recent stock movements</h4>
-    {% for movement in stock_movements %}
-      <div class="shop-panel seller-section">
-        <strong>{{ movement.kind }} · {{ movement.created_at|date:"d M Y, H:i" }}</strong>
-        <p>{% if movement.before_qty != None %}{{ movement.before_qty }} → {% endif %}{{ movement.after_qty }} {{ movement.unit }}</p>
-      </div>
-    {% empty %}
-      <p>No recorded stock movements yet.</p>
-    {% endfor %}
-  </section>
-  <section class="seller-section">
-    <h3>Recent price changes</h3>
-    <p class="muted">GHS per recorded unit. Changes before history tracking started are not reconstructed.</p>
-    {% for event in price_events %}
-      <div class="shop-panel seller-section">
-        <strong>{{ event.created_at|date:"d M Y, H:i" }}</strong>
-        <p>Regular: {% if event.before_price != None %}{{ event.before_price }} → {% endif %}{{ event.after_price }} / {{ event.unit }}</p>
-        <p>Sale: {{ event.before_discount|default_if_none:"None" }} → {{ event.after_discount|default_if_none:"None" }}</p>
-      </div>
-    {% empty %}
-      <p>No recorded price changes yet.</p>
-    {% endfor %}
-  </section>
   {% if not product.catalog_id %}
   <div class="seller-section">
     <h3>Legacy catalog identity</h3>
@@ -74,6 +49,15 @@
   </div>
   {% endif %}
 </div>
+<aside class="shop-panel seller-section seller-current-summary">
+  <h2>Current offer</h2><div><span>Effective price / {{ product.unit }}</span><strong>GHS {{ product.display_price|floatformat:2 }}</strong>{% if product.has_discount %}<p>Regular GHS {{ product.price|floatformat:2 }} · {{ product.discount_percentage }}% off</p>{% endif %}</div>
+  <div><span>Available to sell</span><strong>{{ product.available_qty|floatformat:"-3" }} {{ product.unit }}</strong></div>
+  <div><span>Outstanding reserved</span><strong>{{ pending_qty|floatformat:"-3" }} {{ product.unit }}</strong></div>
+  <p>Available stock excludes reserved quantities. Adjust only unreserved stock.</p>
+  {% if reservation_review %}<p role="alert">Some recorded reservations have a different or missing measurement. Review with support; no quantity conversion was assumed.</p>{% endif %}
+</aside>
+</div>
+{% include "sellers_app/includes/commercial_history.html" %}
 {% endblock %}
 
 
