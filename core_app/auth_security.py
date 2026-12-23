@@ -21,6 +21,7 @@ from core_app.services import record_audit
 
 SESSION_KEY = "md2_auth_generation"
 LIMITS = {
+    "staff-mfa": (300, 60, 8),
     "login": (300, 60, 10), "register": (900, 30, 15),
     "reset": (900, 30, 5), "verify": (3600, 30, 5),
     "email-change": (3600, 30, 5), "confirm": (900, 60, 10),

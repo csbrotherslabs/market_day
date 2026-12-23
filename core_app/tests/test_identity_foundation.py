@@ -191,7 +191,7 @@ class IdentityMigrationTests(TransactionTestCase):
             if after not in current.loader.applied_migrations:
                 old_user.objects.all().delete()
                 current.migrate([after])
-            MigrationExecutor(connection).migrate([("core_app", "0018_personnel_onboarding")])
+            MigrationExecutor(connection).migrate([("core_app", "0019_staff_authority_mfa")])
 
 
 @skipUnless(connection.vendor == "postgresql", "PostgreSQL concurrent uniqueness qualification")

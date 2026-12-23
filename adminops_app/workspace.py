@@ -7,7 +7,7 @@ from django.utils import timezone
 from django.core.paginator import Paginator
 from django.contrib.auth.models import User
 from core_app.models import (Order, Dispute, Market, SellerStore, CatalogProduct, Product,
-                             Profile, QAProfile, DeliveryAssignment, DeliveryIncident, AuditEvent)
+                             Profile, QAProfile, DeliveryAssignment, DeliveryIncident, AuditEvent, PersonnelApplication)
 from core_app.policies import available_drivers
 from core_app.grants import live_grants
 from core_app.models import RoleGrant
@@ -48,21 +48,25 @@ def order_rows(query="", status="", queue="", buyer_id=None):
     return rows
 
 
-def overview():
-    by_status = dict(Order.objects.values_list("status").annotate(count=Count("pk")))
+def overview(actor):
+    from core_app import operations_policy as ops
+    orders = ops.scoped(Order.objects.all(), actor, "ORDER_READ") if ops.has(actor, "ORDER_READ") else Order.objects.none()
+    markets = ops.markets(actor, "MARKET_READ") if ops.has(actor, "MARKET_READ") else Market.objects.none()
+    cases = ops.scoped(Dispute.objects.all(), actor, "CASE_READ", "order__market_id") if ops.has(actor, "CASE_READ") else Dispute.objects.none()
+    by_status = dict(orders.values_list("status").annotate(count=Count("pk")))
     queues = [{"key": key, "count": sum(by_status.get(s, 0) for s in states)}
               for key, states in QUEUES.items()]
-    recent = Order.objects.filter(created_at__gte=timezone.now()-timedelta(days=7))
+    recent = orders.filter(created_at__gte=timezone.now()-timedelta(days=7))
     delivered = recent.filter(status="DELIVERED").aggregate(
         count=Count("pk"), value=Coalesce(Sum("total"), Value(Decimal("0")), output_field=Order._meta.get_field("total"))
     )
     return {
         "orders": sum(by_status.values()), "queues": queues,
-        "open_cases": Dispute.objects.filter(status__in=("OPEN","IN_REVIEW")).count(),
-        "available_drivers": available_drivers().count(),
-        "active_markets": Market.objects.filter(active=True).count(),
-        "active_stores": SellerStore.objects.filter(active=True).count(),
-        "catalog_review": CatalogProduct.objects.exclude(image="").filter(image_approved=False).count(),
+        "open_cases": cases.filter(status__in=("OPEN","IN_REVIEW")).count(),
+        "available_drivers": available_drivers().count() if ops.legacy(actor) else (available_drivers().filter(pk__in=PersonnelApplication.objects.filter(role="DRIVER",status="APPROVED",market_id__in=ops.markets(actor,"PEOPLE_READ").values("pk"),grant__source="APPROVED",grant__status="ACTIVE").values("user_id")).count() if ops.has(actor,"PEOPLE_READ") else 0),
+        "active_markets": markets.filter(active=True).count(),
+        "active_stores": SellerStore.objects.filter(active=True, market_id__in=markets.values("pk")).count() if not ops.legacy(actor) else SellerStore.objects.filter(active=True).count(),
+        "catalog_review": CatalogProduct.objects.exclude(image="").filter(image_approved=False).count() if ops.has(actor, "CATALOG_READ") else 0,
         "delivered": delivered,
     }
 

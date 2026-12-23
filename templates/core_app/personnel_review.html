@@ -3,7 +3,7 @@
 {% block content %}
 <div style="max-width:1040px;margin:0 auto;display:grid;gap:16px">
   <div class="card"><div class="section-head"><h2>Personnel review</h2><a class="btn btn-ghost btn-sm" href="{% url 'personnel_applications' %}">My applications</a></div>
-    <p class="muted">Development review for your assigned markets only. Staff activation requires a later authorization step.</p>
+    <p class="muted">Review personnel for your assigned markets only. Staff activation requires independent access authorization.</p>
     <h3>Invite personnel</h3>
     <form method="post" class="form-grid">{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary" type="submit">Create invitation</button></form>
   </div>
@@ -14,7 +14,7 @@
         <div class="section-head"><strong>{{ app.user.username }} · {{ app.get_role_display }}</strong><span class="pill">{{ app.get_status_display }}</span></div>
         <p class="muted">{{ app.market.name }} · Account #{{ app.user_id }} · {{ app.created_at|date:"M j, Y" }}{% if app.grant %} · {{ app.grant.get_status_display }}{% elif app.status == 'APPROVED' %} · Activation pending{% endif %}</p>
         {% if app.user_id != user.pk %}
-          {% if app.status == 'SUBMITTED' and app.invited_by_id != user.pk or app.status == 'APPROVED' and app.grant and app.grant.status != 'REVOKED' %}
+          {% if app.status == 'SUBMITTED' and app.invited_by_id != user.pk or app.status == 'APPROVED' and app.role != 'ADMIN_STAFF' and app.grant and app.grant.status != 'REVOKED' %}
           <form method="post" action="{% url 'personnel_reviewer_action' app.pk %}" class="form-grid">{% csrf_token %}
             <label>Decision reason<select name="reason" required><option value="">Select reason</option>{% for key,label in reasons %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
             <div style="display:flex;gap:8px;flex-wrap:wrap">

@@ -37,11 +37,19 @@ def global_ui_context(request):
     active_role = select_role(request.user, roles)
     labels = dict(Profile.ROLE_CHOICES)
     workspace_links = WORKSPACE_LINKS.get(active_role, ())
+    ops_permissions = set()
+    if active_role == "ADMIN_STAFF":
+        from core_app.operations_policy import navigation
+        ops_permissions = navigation(request.user)
+        route_codes = {"admin_order_list":"ORDER_READ","admin_disputes":"CASE_READ","admin_marketplace":"MARKET_READ",
+                       "admin_audit":"AUDIT_READ","admin_user_list":"PEOPLE_READ"}
+        workspace_links = tuple(link for link in workspace_links if link[0] == "admin_dashboard" or
+            route_codes.get(link[0]) in ops_permissions or (link[0]=="admin_marketplace" and "CATALOG_READ" in ops_permissions))
     can_shop = "BUYER" in roles
     workspace_home = workspace_links[0][0] if workspace_links else ("buyer_dashboard" if can_shop else "profile")
     cart = request.session.get('cart', {})
     cart_count = len(cart) if isinstance(cart, dict) else 0
     return {'global_markets': markets, 'cart_count': cart_count, 'workspace_links': workspace_links, 'workspace_home': workspace_home, 'active_role': active_role,
-            'active_role_label': labels.get(active_role, 'No active workspace'), 'can_shop': can_shop,
+            'ops_permissions': ops_permissions, 'active_role_label': labels.get(active_role, 'No active workspace'), 'can_shop': can_shop,
             'workspace_options': [(key, label) for key, label in Profile.ROLE_CHOICES if key in roles], **location}
 

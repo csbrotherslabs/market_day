@@ -20,6 +20,8 @@ def review_token(product, content=None):
 
 def apply_review(product, actor, data):
     require_role(actor, {"ADMIN_STAFF"})
+    from core_app.operations_policy import require
+    require(actor, "CATALOG_REVIEW")
     action=data.get("action")
     if action not in ("approve","revoke") or product.image_approved == (action=="approve"):
         raise ValueError("This image review action is no longer available.")

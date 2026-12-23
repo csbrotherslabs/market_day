@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}Staff security{% endblock %}
+{% block content %}
+<div class="card" style="max-width:640px;margin:auto;overflow-wrap:anywhere">
+<h2>Staff authenticator</h2>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if recovery_codes %}
+<h3>Save these one-time recovery codes</h3><p>Store offline in a secure location. These codes will not be displayed again.</p>
+<ul>{% for code in recovery_codes %}<li><code>{{ code }}</code></li>{% endfor %}</ul>
+<a class="btn btn-primary" href="{% url 'profile' %}">Return to account</a>
+{% elif enabled %}
+{% if satisfied %}<p>Staff verification is active for this session.</p>{% endif %}
+<form method="post" class="form-grid">{% csrf_token %}
+<label>Current password<input name="password" type="password" autocomplete="current-password" required></label>
+<label>Authenticator code<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
+<button class="btn btn-primary" name="action" value="verify">Verify staff access</button>
+</form>
+<details><summary>Lost your authenticator?</summary><p>Use a saved recovery code and your password. This signs out all sessions and requires a new authenticator.</p>
+<form method="post" class="form-grid">{% csrf_token %}<label>Current password<input name="password" type="password" required></label><label>Recovery code<input name="code" maxlength="128" required></label><button class="btn btn-secondary" name="action" value="recover">Reset authenticator</button></form></details>
+{% else %}
+<p>Use an authenticator app to secure sensitive staff access. Verify your current email first.</p>
+{% if secret %}<p>Enter this setup key manually in your authenticator app (time-based, six digits):</p><p><code>{{ secret }}</code></p>{% endif %}
+<form method="post" class="form-grid">{% csrf_token %}<label>Current password<input name="password" type="password" autocomplete="current-password" required></label><button class="btn btn-secondary" name="action" value="enroll">Generate setup key</button></form>
+{% if pending %}<form method="post" class="form-grid">{% csrf_token %}<label>Current password<input name="password" type="password" required></label><label>Authenticator code<input name="code" inputmode="numeric" maxlength="6" required></label><button class="btn btn-primary" name="action" value="confirm">Confirm enrollment</button></form>{% endif %}
+{% endif %}
+</div>
+{% endblock %}

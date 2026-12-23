@@ -16,6 +16,10 @@ def role_required(roles, *, shopping=False):
                 permitted = role in allowed
                 if permitted:
                     request.user._workspace_context = role
+            if permitted and not shopping and role in ("QA", "ADMIN_STAFF"):
+                from core_app.staff_mfa import staff_gate
+                if not staff_gate(request.user, role):
+                    return redirect("staff_mfa")
             if not permitted:
                 messages.error(request, "You do not have access to that page.")
                 return redirect("home")

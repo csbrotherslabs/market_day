@@ -17,6 +17,9 @@ def scoped_grants(user, role):
     # request a particular capability but still need a live grant and object scope.
     selected = getattr(user, "_workspace_context", None)
     rows = grants_for(user, role)
+    if role == "QA":
+        from core_app.staff_mfa import approved_staff
+        rows = approved_staff(user, role)
     return rows.none() if selected is not None and selected != role else rows
 
 

@@ -20,7 +20,10 @@ def live_grants():
         Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now()))
     # Synthetic development assignments must not become real permissions merely
     # because someone points a production-configured process at a demo database.
-    return rows.exclude(source="DEVELOPMENT") if settings.DJANGO_ENV == "production" else rows
+    if settings.DJANGO_ENV == "production":
+        return rows.exclude(source="DEVELOPMENT").exclude(scope__in=("LEGACY_OPS", "LEGACY_REGION")).exclude(
+            Q(role__in=("DJANGO_ADMIN", "STAFF_GOVERNOR", "PERSONNEL_REVIEWER"), source="MIGRATED"))
+    return rows
 
 
 def grants_for(user, role=None):
@@ -68,6 +71,8 @@ def change_grant(grant_id, status, *, actor=None, development=False):
     user_id = RoleGrant.objects.values_list("user_id", flat=True).get(pk=grant_id)
     User.objects.select_for_update().get(pk=user_id)
     grant = RoleGrant.objects.select_for_update().get(pk=grant_id)
+    if grant.source == "APPROVED":
+        raise PermissionDenied("Approved grants require governed lifecycle")
     if grant.status == status:
         return grant
     if grant.status == "REVOKED":
@@ -92,7 +97,7 @@ def provision_development_grant(user, role, *, market=None, region="", audit=Tru
     """Explicit local/demo/test provisioning; never called from a public view."""
     if settings.DJANGO_ENV not in ("development", "test"):
         raise PermissionDenied("Development provisioning is disabled")
-    if role not in dict(RoleGrant.ROLE_CHOICES):
+    if role == "STAFF_GOVERNOR" or role not in dict(RoleGrant.ROLE_CHOICES):
         raise ValidationError("Unknown role")
     scope = ("MARKET" if market else "LEGACY_REGION") if role in ("QA", "PERSONNEL_REVIEWER") else ROLE_SCOPE[role]
     if role == "QA" and not market and not region.strip():

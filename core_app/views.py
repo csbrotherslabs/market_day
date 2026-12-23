@@ -311,10 +311,12 @@ def profile_view(request):
             messages.error(request, "Account update could not be completed. Check your identifiers and try again.")
         return redirect("/accounts/profile/?view=settings")
     profile = request.user.profile
+    from core_app.staff_mfa import eligible as staff_mfa_eligible
     return render(request, 'core_app/profile.html', {
         'profile': profile,
         'settings_view': request.GET.get('view') == 'settings',
         'email_verified': email_verified(request.user, profile),
+        'staff_mfa_eligible': staff_mfa_eligible(request.user),
     })
 
 

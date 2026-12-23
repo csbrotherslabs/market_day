@@ -292,10 +292,10 @@ class RecoveryRequest(models.Model):
 
 class RoleGrant(models.Model):
     """Authoritative access assignment; Profile.role is a legacy display hint only."""
-    ROLE_CHOICES = [*Profile.ROLE_CHOICES, ("DJANGO_ADMIN", "Technical administration"), ("PERSONNEL_REVIEWER", "Personnel reviewer")]
+    ROLE_CHOICES = [*Profile.ROLE_CHOICES, ("DJANGO_ADMIN", "Technical administration"), ("PERSONNEL_REVIEWER", "Personnel reviewer"), ("STAFF_GOVERNOR", "Staff access governor")]
     SCOPE_CHOICES = [
         ("SELF", "Own account and orders"), ("OWNED", "Owned seller records"),
-        ("ASSIGNED", "Assigned deliveries"), ("MARKET", "Explicit market"),
+        ("ASSIGNED", "Assigned deliveries"), ("MARKET", "Explicit market"), ("COUNTRY", "Explicit country"), ("GLOBAL", "Explicit global capability"),
         ("LEGACY_REGION", "Migrated QA region"), ("LEGACY_OPS", "Existing operations remit"),
         ("PREVIEW", "Store design preview"), ("TECHNICAL", "Existing Django permissions"),
     ]
@@ -306,6 +306,7 @@ class RoleGrant(models.Model):
     role = models.CharField(max_length=20, choices=ROLE_CHOICES)
     scope = models.CharField(max_length=20, choices=SCOPE_CHOICES)
     market = models.ForeignKey(Market, on_delete=models.PROTECT, null=True, blank=True)
+    country = models.ForeignKey(Country, on_delete=models.PROTECT, null=True, blank=True)
     region = models.CharField(max_length=100, blank=True, default="")
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="ACTIVE")
     source = models.CharField(max_length=14, choices=SOURCE_CHOICES)
@@ -321,14 +322,16 @@ class RoleGrant(models.Model):
                 models.Q(role="DRIVER", scope="ASSIGNED") |
                 models.Q(role="QA", scope__in=("MARKET", "LEGACY_REGION")) |
                 models.Q(role="PERSONNEL_REVIEWER", scope="MARKET") |
-                models.Q(role="ADMIN_STAFF", scope="LEGACY_OPS") |
+                models.Q(role="ADMIN_STAFF", scope__in=("LEGACY_OPS", "MARKET", "COUNTRY", "GLOBAL")) |
+                models.Q(role="STAFF_GOVERNOR", scope="GLOBAL") |
                 models.Q(role="SUPER_USER", scope="PREVIEW") |
                 models.Q(role="DJANGO_ADMIN", scope="TECHNICAL")
             ), name="role_grant_valid_role_scope"),
             models.CheckConstraint(condition=(
-                models.Q(scope="MARKET", market__isnull=False, region="") |
-                (models.Q(scope="LEGACY_REGION", market__isnull=True) & ~models.Q(region="")) |
-                (~models.Q(scope__in=("MARKET", "LEGACY_REGION")) & models.Q(market__isnull=True, region=""))
+                models.Q(scope="MARKET", market__isnull=False, country__isnull=True, region="") |
+                models.Q(scope="COUNTRY", market__isnull=True, country__isnull=False, region="") |
+                (models.Q(scope="LEGACY_REGION", market__isnull=True, country__isnull=True) & ~models.Q(region="")) |
+                (~models.Q(scope__in=("MARKET", "LEGACY_REGION", "COUNTRY")) & models.Q(market__isnull=True, country__isnull=True, region=""))
             ), name="role_grant_scope_parameters"),
             models.CheckConstraint(condition=(
                 models.Q(status__in=("ACTIVE", "SUSPENDED"), revoked_at__isnull=True) |
@@ -338,13 +341,14 @@ class RoleGrant(models.Model):
                                    name="role_grant_valid_source"),
             models.CheckConstraint(condition=~models.Q(source="SELF_SERVICE") | models.Q(role="BUYER"),
                                    name="role_grant_self_service_buyer_only"),
-            models.CheckConstraint(condition=~models.Q(scope__in=("LEGACY_REGION","LEGACY_OPS","PREVIEW","TECHNICAL")) |
+            models.CheckConstraint(condition=~models.Q(scope__in=("LEGACY_REGION","LEGACY_OPS","PREVIEW")) |
                                    models.Q(source__in=("MIGRATED","DEVELOPMENT")),
                                    name="role_grant_legacy_source"),
-            models.CheckConstraint(condition=~models.Q(role="PERSONNEL_REVIEWER") | models.Q(source="DEVELOPMENT"),
-                                   name="role_grant_reviewer_development"),
-            models.UniqueConstraint(fields=["user", "role", "scope"], condition=models.Q(market__isnull=True, revoked_at__isnull=True),
+            models.CheckConstraint(condition=~models.Q(role__in=("PERSONNEL_REVIEWER","STAFF_GOVERNOR")) | models.Q(source__in=("DEVELOPMENT","APPROVED")),
+                                   name="role_grant_reviewer_source"),
+            models.UniqueConstraint(fields=["user", "role", "scope"], condition=models.Q(market__isnull=True, country__isnull=True, revoked_at__isnull=True),
                                     name="role_grant_unique_unscoped_live"),
+            models.UniqueConstraint(fields=["user", "role", "country"], condition=models.Q(country__isnull=False, revoked_at__isnull=True), name="role_grant_unique_country_live"),
             models.UniqueConstraint(fields=["user", "role", "scope", "market"], condition=models.Q(market__isnull=False, revoked_at__isnull=True),
                                     name="role_grant_unique_market_live"),
         ]
@@ -381,10 +385,61 @@ class PersonnelApplication(models.Model):
             models.CheckConstraint(condition=(
                 models.Q(status__in=("INVITED", "SUBMITTED", "WITHDRAWN"), reviewed_by__isnull=True, reviewed_at__isnull=True, grant__isnull=True) |
                 models.Q(status="REJECTED", reviewed_by__isnull=False, reviewed_at__isnull=False, grant__isnull=True) |
-                models.Q(status="APPROVED", reviewed_by__isnull=False, reviewed_at__isnull=False, role="ADMIN_STAFF", grant__isnull=True) |
+                models.Q(status="APPROVED", reviewed_by__isnull=False, reviewed_at__isnull=False, role="ADMIN_STAFF") |
                 models.Q(status="APPROVED", reviewed_by__isnull=False, reviewed_at__isnull=False, role__in=("SELLER", "DRIVER", "QA"), grant__isnull=False)
             ), name="personnel_decision_state"),
             models.UniqueConstraint(fields=["user", "role"], condition=models.Q(status__in=("INVITED", "SUBMITTED"), role__in=("SELLER", "DRIVER")), name="personnel_pending_commercial"),
             models.UniqueConstraint(fields=["user", "role", "market"], condition=models.Q(status__in=("INVITED", "SUBMITTED"), role__in=("QA", "ADMIN_STAFF")), name="personnel_pending_market"),
         ]
         indexes = [models.Index(fields=["market", "status", "created_at"], name="personnel_review_queue")]
+
+
+class OperationalCapability(models.Model):
+    CODES = [(key, key.replace("_", " ").title()) for key in (
+        "ORDER_READ", "ORDER_DISPATCH", "ORDER_CANCEL", "ORDER_DISPUTE",
+        "EVIDENCE_READ", "CASE_READ", "CASE_DECIDE", "MARKET_READ",
+        "PEOPLE_READ", "CATALOG_READ", "CATALOG_REVIEW", "AUDIT_READ")]
+    grant = models.ForeignKey(RoleGrant, on_delete=models.PROTECT, related_name="capabilities")
+    code = models.CharField(max_length=24, choices=CODES)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["grant", "code"], name="unique_operational_capability"),
+            models.CheckConstraint(condition=models.Q(code__in=("ORDER_READ","ORDER_DISPATCH","ORDER_CANCEL","ORDER_DISPUTE","EVIDENCE_READ","CASE_READ","CASE_DECIDE","MARKET_READ","PEOPLE_READ","CATALOG_READ","CATALOG_REVIEW","AUDIT_READ")), name="valid_operational_capability"),
+        ]
+
+
+class StaffMFA(models.Model):
+    user = models.OneToOneField(User, on_delete=models.PROTECT)
+    secret = models.TextField(blank=True, default="")
+    pending_until = models.DateTimeField(null=True, blank=True)
+    enabled_at = models.DateTimeField(null=True, blank=True)
+    last_counter = models.BigIntegerField(default=-1)
+    recovery_digests = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=(
+            models.Q(secret="", enabled_at__isnull=True, pending_until__isnull=True) |
+            (~models.Q(secret="") & models.Q(enabled_at__isnull=True, pending_until__isnull=False)) |
+            (~models.Q(secret="") & models.Q(enabled_at__isnull=False, pending_until__isnull=True))
+        ), name="staff_mfa_valid_state")]
+
+
+class StaffAuthorityChange(models.Model):
+    user = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    proposed_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    approved_by = models.ForeignKey(User, on_delete=models.PROTECT, null=True, related_name="+")
+    proposal = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    decided_at = models.DateTimeField(null=True)
+    grant = models.ForeignKey(RoleGrant, on_delete=models.PROTECT, null=True, related_name="+")
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=~models.Q(proposed_by=models.F("user")), name="staff_proposal_no_self"),
+            models.CheckConstraint(condition=(
+                models.Q(approved_by__isnull=True, decided_at__isnull=True, grant__isnull=True) |
+                (models.Q(approved_by__isnull=False, decided_at__isnull=False) &
+                ~models.Q(approved_by=models.F("user")) & ~models.Q(approved_by=models.F("proposed_by")))
+            ), name="staff_independent_decision"),
+        ]

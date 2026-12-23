@@ -15,6 +15,7 @@ from django.db import transaction
 from django.db.models import Q
 from core_app.models import AdminActionLog, DeliveryAssignment, Dispute, DriverProfile, Order, QAReport, QAInspectionEvidence, DeliveryEvidence, DeliveryIncident
 from core_app.policies import available_drivers
+from core_app import operations_policy as ops
 from django.utils import timezone
 from drivers_app.views import proof_response
 from django.views.decorators.cache import never_cache
@@ -28,8 +29,8 @@ from qa_app.views import evidence_response
 @require_GET
 def dashboard(request):
     return render(request, "adminops_app/dashboard.html", {
-        "metrics":overview(), "recent_orders":order_rows()[:8],
-        "recent_cases":case_rows("", "open")[:5],
+        "metrics":overview(request.user), "recent_orders":ops.scoped(order_rows(), request.user, "ORDER_READ")[:8] if ops.has(request.user, "ORDER_READ") else [],
+        "recent_cases":ops.scoped(case_rows("", "open"), request.user, "CASE_READ", "order__market_id")[:5] if ops.has(request.user, "CASE_READ") else [],
     })
 
 
@@ -46,7 +47,7 @@ def order_list(request):
     if queue not in QUEUES:
         queue = ""
     return render(request, "adminops_app/orders.html", {
-        **page_context(request,order_rows(query,status,queue)), "query":query,
+        **page_context(request,ops.scoped(order_rows(query,status,queue), request.user, "ORDER_READ")), "query":query,
         "status":status, "queue":queue, "statuses":Order.STATUS_CHOICES,
     })
 
@@ -57,10 +58,13 @@ def order_list(request):
 @require_http_methods(["GET","POST"])
 @transaction.atomic
 def order_detail(request, order_id):
-    order = get_object_or_404(Order.objects.select_for_update() if request.method == 'POST' else Order.objects.all(), id=order_id)
-    drivers = available_drivers().order_by("username")
+    order = get_object_or_404(ops.scoped(Order.objects.select_for_update() if request.method == "POST" else Order.objects.all(), request.user, "ORDER_READ"), id=order_id)
+    drivers = ops.drivers(available_drivers(), request.user, order).order_by("username") if ops.at_market(request.user, "ORDER_DISPATCH", order.market_id) else User.objects.none()
     if request.method == 'POST':
         action = request.POST.get('action')
+        permission = {"assign_driver": "ORDER_DISPATCH", "cancel_order": "ORDER_CANCEL", "mark_disputed": "ORDER_DISPUTE"}.get(action)
+        if permission:
+            get_object_or_404(ops.scoped(Order.objects.all(), request.user, permission), pk=order.pk)
         expected = request.POST.get("expected_status")
         if expected is not None and expected != order.status:
             messages.error(request,"Order status changed. Reload before taking action.")
@@ -74,7 +78,7 @@ def order_detail(request, order_id):
                 messages.error(request, 'Select an active driver.')
                 return redirect('admin_order_detail', order_id=order.id)
             profile = DriverProfile.objects.select_for_update().filter(user_id=driver_id, active=True, available=True).first()
-            driver = available_drivers().filter(pk=driver_id).first() if profile else None
+            driver = drivers.filter(pk=driver_id).first() if profile else None
             if not driver:
                 messages.error(request, "Select an active, available driver.")
                 return redirect("admin_order_detail", order_id=order.id)
@@ -133,10 +137,10 @@ def order_detail(request, order_id):
     report = QAReport.objects.filter(order=order).first()
     delivery = DeliveryAssignment.objects.filter(order=order).select_related("driver").first()
     return render(request, 'adminops_app/order_detail.html', {
-        'order': order, 'drivers': list(drivers[:50]) if order.status == "DRIVER_PENDING_ASSIGNMENT" else [], 'driver_q':driver_q, 'items': order.items.select_related("product__catalog","seller__user"),
-        'timeline': order.tracking_events.order_by("-created_at","-pk")[:30], 'cases': order.dispute_set.order_by("-created_at","-pk")[:10],
-        'qa_report': report, 'qa_photo': bool(report and QAInspectionEvidence.objects.filter(report=report).exists()),
-        'delivery': delivery, 'delivery_proof': bool(delivery and DeliveryEvidence.objects.filter(assignment=delivery).exists()),
+        'can_dispatch':ops.at_market(request.user,'ORDER_DISPATCH',order.market_id), 'can_cancel':ops.at_market(request.user,'ORDER_CANCEL',order.market_id), 'can_dispute':ops.at_market(request.user,'ORDER_DISPUTE',order.market_id), 'can_cases':ops.at_market(request.user,'CASE_READ',order.market_id), 'order': order, 'drivers': list(drivers[:50]) if order.status == "DRIVER_PENDING_ASSIGNMENT" else [], 'driver_q':driver_q, 'items': order.items.select_related("product__catalog","seller__user"),
+        'timeline': order.tracking_events.order_by("-created_at","-pk")[:30], 'cases': order.dispute_set.order_by("-created_at","-pk")[:10] if ops.at_market(request.user,'CASE_READ',order.market_id) else [],
+        'qa_report': report, 'qa_photo': bool(report and ops.has(request.user, 'EVIDENCE_READ') and (ops.legacy(request.user) or ops.markets(request.user,'EVIDENCE_READ').filter(pk=order.market_id).exists()) and QAInspectionEvidence.objects.filter(report=report).exists()),
+        'delivery': delivery, 'delivery_proof': bool(delivery and ops.has(request.user,'EVIDENCE_READ') and (ops.legacy(request.user) or ops.markets(request.user,'EVIDENCE_READ').filter(pk=order.market_id).exists()) and DeliveryEvidence.objects.filter(assignment=delivery).exists()),
         'delivery_incidents': DeliveryIncident.objects.filter(assignment__order=order).select_related("driver").order_by("-created_at")[:20],
     })
 
@@ -147,7 +151,7 @@ def order_detail(request, order_id):
 @require_GET
 def qa_photo(request, order_id):
     # Same authorized operations scope as order_detail.
-    return evidence_response(get_object_or_404(Order, pk=order_id))
+    return evidence_response(get_object_or_404(ops.scoped(Order.objects.all(), request.user, "EVIDENCE_READ"), pk=order_id))
 
 
 
@@ -156,7 +160,7 @@ def qa_photo(request, order_id):
 @never_cache
 @require_GET
 def delivery_proof(request, order_id):
-    return proof_response(get_object_or_404(DeliveryAssignment, order_id=order_id, status="COMPLETED"))
+    return proof_response(get_object_or_404(ops.scoped(DeliveryAssignment.objects.all(), request.user, "EVIDENCE_READ", "order__market_id"), order_id=order_id, status="COMPLETED"))
 
 
 @login_required
@@ -168,7 +172,7 @@ def user_list(request):
     status=request.GET.get("status","")
     query=request.GET.get("q","").strip()[:100]
     return render(request,"adminops_app/users.html",{
-        **page_context(request,people_rows(role,query,status)), "role":role, "status":status,
+        **page_context(request,ops.people(people_rows(role,query,status), request.user)), "role":role, "status":status,
         "query":query, "roles":Profile.ROLE_CHOICES,
     })
 
@@ -178,12 +182,12 @@ def user_list(request):
 @never_cache
 @require_GET
 def user_detail(request,user_id):
-    person=get_object_or_404(people_rows("","",""),pk=user_id)
+    person=get_object_or_404(ops.people(people_rows("","",""), request.user),pk=user_id)
     seller=getattr(person,"sellerprofile",None)
-    context={"person":person,"buyer_orders":order_rows(buyer_id=person.pk)[:8],
-             "seller_stores":seller.stores.select_related("market").order_by("name","pk")[:8] if seller else [],
-             "deliveries":DeliveryAssignment.objects.filter(driver=person).select_related("order__market").order_by("-pk")[:8],
-             "inspections":QAReport.objects.filter(qa_user=person).select_related("order__market").order_by("-created_at")[:8]}
+    context={"person":person,"buyer_orders":ops.scoped(ops.scoped(order_rows(buyer_id=person.pk),request.user,"PEOPLE_READ"), request.user,"ORDER_READ")[:8] if ops.has(request.user,"ORDER_READ") else [],
+             "seller_stores":ops.scoped(seller.stores.select_related("market"),request.user,"PEOPLE_READ").order_by("name","pk")[:8] if seller else [],
+             "deliveries":ops.scoped(DeliveryAssignment.objects.filter(driver=person).select_related("order__market"),request.user,"PEOPLE_READ","order__market_id").order_by("-pk")[:8],
+             "inspections":ops.scoped(QAReport.objects.filter(qa_user=person).select_related("order__market"),request.user,"PEOPLE_READ","order__market_id").order_by("-created_at")[:8]}
     return render(request,"adminops_app/user_detail.html",context)
 
 
@@ -192,14 +196,19 @@ def user_detail(request,user_id):
 @never_cache
 @require_GET
 def marketplace(request):
-    section=request.GET.get("section","markets")
+    section=request.GET.get("section", "markets" if ops.has(request.user,"MARKET_READ") else "catalog")
     if section not in ("markets","stores","offers","catalog"):
         section="markets"
     status=request.GET.get("status","")
     query=request.GET.get("q","").strip()[:100]
     filters={key:numeric_id(request.GET.get(key,"")) for key in ("market","store","catalog")}
+    rows = directory_rows(section,query,status,**filters)
+    if section == "catalog":
+        ops.require(request.user, "CATALOG_READ")
+    else:
+        rows = ops.scoped(rows, request.user, "MARKET_READ", {"markets":"pk", "stores":"market_id", "offers":"store__market_id"}[section])
     return render(request,"adminops_app/marketplace.html",{
-        **page_context(request,directory_rows(section,query,status,**filters)), "section":section,"query":query,"status":status, "directory_filters":filters,
+        **page_context(request,rows), "section":section,"query":query,"status":status, "directory_filters":filters,
     })
 
 
@@ -209,6 +218,9 @@ def marketplace(request):
 @require_http_methods(["GET","POST"])
 @transaction.atomic
 def catalog_detail(request,catalog_id):
+    ops.require(request.user, "CATALOG_READ")
+    if request.method == "POST":
+        ops.require(request.user, "CATALOG_REVIEW")
     rows=CatalogProduct.objects.select_related("category")
     if request.method=="POST":
         rows=rows.select_for_update(of=("self",))
@@ -230,9 +242,9 @@ def catalog_detail(request,catalog_id):
         content=None
         error=str(exc)
     return render(request,"adminops_app/catalog_detail.html",{
-        "product":product,"candidate_valid":content is not None,"candidate_error":error,
+        "product":product,"can_review":ops.has(request.user,"CATALOG_REVIEW"),"candidate_valid":content is not None,"candidate_error":error,
         "review_token":review_token(product, None if product.image_approved else content),
-        "offers":product.offers.select_related("seller__user","store").order_by("pk")[:10],
+        "offers":ops.scoped(product.offers.select_related("seller__user","store"),request.user,"MARKET_READ","store__market_id").order_by("pk")[:10] if ops.has(request.user,"MARKET_READ") else [],
     })
 
 
@@ -241,6 +253,7 @@ def catalog_detail(request,catalog_id):
 @never_cache
 @require_GET
 def catalog_preview(request,catalog_id):
+    ops.require(request.user, "CATALOG_READ")
     product=get_object_or_404(CatalogProduct,pk=catalog_id)
     try:
         content=candidate_bytes(product)
@@ -262,7 +275,7 @@ CASE_TRANSITIONS={"OPEN":("IN_REVIEW","RESOLVED","REJECTED"),"IN_REVIEW":("RESOL
 def dispute_list(request):
     if request.method=="POST":
         dispute_id=numeric_id(request.POST.get("dispute_id",""))
-        dispute=get_object_or_404(Dispute.objects.select_for_update(),pk=dispute_id)
+        dispute=get_object_or_404(ops.scoped(Dispute.objects.select_for_update(),request.user,"CASE_DECIDE","order__market_id"),pk=dispute_id)
         status=request.POST.get("status","")
         notes=request.POST.get("resolution_notes","").strip()
         if (request.POST.get("expected_status")!=dispute.status or status not in CASE_TRANSITIONS.get(dispute.status,())
@@ -279,7 +292,7 @@ def dispute_list(request):
     status=request.GET.get("status","open")
     query=request.GET.get("q","").strip()[:100]
     return render(request,"adminops_app/disputes.html",{
-        **page_context(request,case_rows(query,status)),"status":status,"query":query,"statuses":Dispute.STATUS_CHOICES,
+        **page_context(request,ops.scoped(case_rows(query,status),request.user,"CASE_READ","order__market_id")),"status":status,"query":query,"statuses":Dispute.STATUS_CHOICES,
     })
 
 
@@ -288,8 +301,8 @@ def dispute_list(request):
 @never_cache
 @require_GET
 def dispute_detail(request,dispute_id):
-    dispute=get_object_or_404(Dispute.objects.select_related("order","opened_by"),pk=dispute_id)
-    choices=[(key,label) for key,label in Dispute.STATUS_CHOICES if key in CASE_TRANSITIONS.get(dispute.status,())]
+    dispute=get_object_or_404(ops.scoped(Dispute.objects.select_related("order","opened_by"),request.user,"CASE_READ","order__market_id"),pk=dispute_id)
+    choices=[(key,label) for key,label in Dispute.STATUS_CHOICES if key in CASE_TRANSITIONS.get(dispute.status,())] if ops.at_market(request.user,"CASE_DECIDE",dispute.order.market_id) else []
     return render(request,"adminops_app/dispute_detail.html",{"dispute":dispute,"choices":choices})
 
 
@@ -298,6 +311,7 @@ def dispute_detail(request,dispute_id):
 @never_cache
 @require_GET
 def audit_log(request):
+    ops.require(request.user, "AUDIT_READ")
     query=request.GET.get("q","").strip()[:100]
     target=request.GET.get("target","").strip()[:100]
     return render(request,"adminops_app/audit.html",{

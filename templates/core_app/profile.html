@@ -60,6 +60,7 @@
     {% endif %}
     <section class="settings-section">
       <h4>Account security</h4>
+      {% if staff_mfa_eligible %}<a class="btn btn-secondary" href="{% url 'staff_mfa' %}">Staff authenticator</a>{% endif %}
       {% if user.email and not email_verified %}<form method="post" action="{% url 'email_verify' %}">{% csrf_token %}<button class="btn btn-secondary" type="submit">Send verification link</button></form>{% endif %}
       {% if request.session.md2_email_challenge %}<a class="btn btn-secondary" href="{% url 'email_challenge_confirm' %}">Continue email confirmation</a>{% endif %}
       <form method="post" action="{% url 'signout_everywhere' %}" class="form-grid">{% csrf_token %}<label><span>Current password</span><input type="password" name="current_password" autocomplete="current-password" maxlength="4096" required></label><button class="btn btn-secondary" type="submit">Sign out on all devices</button></form>

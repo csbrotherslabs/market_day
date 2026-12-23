@@ -1,4 +1,4 @@
-"""MD2.D controlled onboarding; reviewer permissions are local-only until MD2.E."""
+"""Controlled onboarding using explicitly scoped reviewer authority."""
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -17,10 +17,8 @@ PENDING = ("INVITED", "SUBMITTED")
 
 
 def reviewer_markets(user):
-    if settings.DJANGO_ENV not in ("development", "test"):
-        return Market.objects.none()
-    return Market.objects.filter(pk__in=grants_for(user, "PERSONNEL_REVIEWER")
-                                 .filter(scope="MARKET", source="DEVELOPMENT").values("market_id"))
+    from core_app.staff_mfa import approved_staff
+    return Market.objects.filter(pk__in=approved_staff(user, "PERSONNEL_REVIEWER").filter(scope="MARKET").values("market_id"))
 
 
 def _lock(*ids):
@@ -45,8 +43,10 @@ def _existing(user, role, market):
     grants = RoleGrant.objects.filter(user=user, role=role, revoked_at__isnull=True)
     if role == "QA":
         grants = grants.filter(market=market) | grants.filter(scope="LEGACY_REGION")
-    return grants.exists() or (role == "ADMIN_STAFF" and Application.objects.filter(
-        user=user, role=role, market=market, status="APPROVED").exists())
+    if role == "ADMIN_STAFF":
+        return grants.filter(scope="MARKET",market=market).exists() or Application.objects.filter(
+            user=user,role=role,market=market,status="APPROVED",grant__isnull=True).exists()
+    return grants.exists()
 
 
 def _create(user, role, market, verification, inviter=None):
@@ -78,6 +78,7 @@ def invite(actor, user_id, role, market_id):
     if role not in INVITED or actor.pk == user_id:
         raise PermissionDenied("Invitation not permitted")
     users = _lock(actor.pk, user_id)
+    users[actor.pk]._staff_mfa = getattr(actor, "_staff_mfa", None)
     _reviewer(users[actor.pk], market_id)
     user = users.get(user_id)
     # Use a generic failure for unknown/ineligible IDs.
@@ -95,7 +96,9 @@ def _application_locked(actor, app_id, owner=False):
     if not row or (owner and row["user_id"] != actor.pk):
         raise PermissionDenied("Application not accessible")
     users = _lock(actor.pk, row["user_id"])
+    proof = getattr(actor, "_staff_mfa", None)
     actor = users[actor.pk]
+    actor._staff_mfa = proof
     if not actor.is_active:
         raise PermissionDenied("Account inactive")
     if not owner:
@@ -131,6 +134,10 @@ def review(actor, app_id, action, reason):
             raise ValidationError("Identity or market changed; start a new application.")
         if _existing(user, app.role, app.market):
             raise ValidationError("Existing grant requires separate review.")
+        from core_app.staff_mfa import approved_staff
+        approved = approved_staff(actor, "PERSONNEL_REVIEWER").filter(source="APPROVED", market=app.market).exists()
+        if approved and app.invited_by_id and not grants_for(app.invited_by, "PERSONNEL_REVIEWER").filter(source="APPROVED", market=app.market).exists():
+            raise ValidationError("Invitation was not issued under approved authority.")
         if app.role != "ADMIN_STAFF":
             model = {"SELLER": SellerProfile, "DRIVER": DriverProfile, "QA": QAProfile}[app.role]
             defaults = {"market": app.market} if app.role == "SELLER" else {"region": app.market.region}
@@ -141,7 +148,7 @@ def review(actor, app_id, action, reason):
                 raise ValidationError("Existing inactive personnel profile requires separate review.")
             scope = {"SELLER": "OWNED", "DRIVER": "ASSIGNED", "QA": "MARKET"}[app.role]
             app.grant = RoleGrant.objects.create(user=user, role=app.role, scope=scope,
-                market=app.market if scope == "MARKET" else None, source="DEVELOPMENT")
+                market=app.market if scope == "MARKET" else None, source="APPROVED" if approved else "DEVELOPMENT")
             record_audit(actor, "personnel.grant.issued", app.grant, reason=reason)
         app.status = "APPROVED"
     elif action == "reject" and reason in ("INELIGIBLE", "POLICY", "SAFETY"):
@@ -160,8 +167,12 @@ def lifecycle(actor, app_id, action, reason):
     if app.status != "APPROVED" or not app.grant_id:
         raise ValidationError("No activated grant on this application.")
     grant = RoleGrant.objects.select_for_update().get(pk=app.grant_id)
-    if grant.user_id != user.pk or grant.role != app.role or grant.source != "DEVELOPMENT":
+    if grant.user_id != user.pk or grant.role != app.role or grant.source not in ("DEVELOPMENT", "APPROVED"):
         raise PermissionDenied("Grant is not managed by this workflow")
+    if grant.source == "APPROVED":
+        from core_app.staff_mfa import approved_staff
+        if not approved_staff(actor, "PERSONNEL_REVIEWER").filter(source="APPROVED", market=app.market).exists() or app.role == "ADMIN_STAFF":
+            raise PermissionDenied("Approved grant requires authorized lifecycle review")
     if grant.role == "QA" and grant.market_id != app.market_id:
         raise PermissionDenied("Grant market mismatch")
     if action == "suspend" and grant.status == "ACTIVE" and reason in ("POLICY", "SAFETY", "REQUESTED"):

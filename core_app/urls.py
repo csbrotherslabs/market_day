@@ -1,7 +1,8 @@
 from django.urls import path
-from . import views, api, personnel_views
+from . import views, api, personnel_views, staff_mfa_views
 
 urlpatterns = [
+    path("accounts/security/staff-mfa/", staff_mfa_views.security, name="staff_mfa"),
     path("accounts/personnel/", personnel_views.applications, name="personnel_applications"),
     path("accounts/personnel/<int:app_id>/action/", personnel_views.candidate_action, name="personnel_candidate_action"),
     path("personnel/review/", personnel_views.review_queue, name="personnel_review"),

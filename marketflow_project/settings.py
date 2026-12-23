@@ -175,3 +175,7 @@ CELERY_TIMEZONE = TIME_ZONE
 CELERY_TASK_ACKS_LATE = True
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 
+
+# Separate encryption key for authenticator credentials. Production MFA fails closed
+# without an explicitly configured Fernet key; development/test derive an isolated key.
+STAFF_MFA_KEY = os.environ.get("STAFF_MFA_KEY", "")

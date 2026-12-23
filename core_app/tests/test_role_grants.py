@@ -212,12 +212,12 @@ class GrantMigrationTests(TransactionTestCase):
             self.assertEqual(workspace_roles(User.objects.get(pk=staff.pk)), {"BUYER"})
             self.assertTrue(RoleGrant.objects.filter(user_id=staff.pk, role="DJANGO_ADMIN").exists())
             self.assertFalse(RoleGrant.objects.filter(user_id=unknown.pk).exists())
-            self.assertEqual(RoleGrant.objects.get(user_id=qa.pk, role="QA").region,"Greater Accra")
+            self.assertEqual(RoleGrant.objects.filter(user_id=qa.pk, role="QA").values_list("region", flat=True).get(),"Greater Accra")
             with self.assertRaisesMessage(RuntimeError, "Role grant rollback blocked"):
                 MigrationExecutor(connection).migrate([before])
             self.assertTrue(RoleGrant.objects.filter(user_id=seller.pk, role="SELLER").exists())
         finally:
-            MigrationExecutor(connection).migrate([("core_app", "0018_personnel_onboarding")])
+            MigrationExecutor(connection).migrate([("core_app", "0019_staff_authority_mfa")])
 
 
 class GrantConcurrencyTests(TransactionTestCase):

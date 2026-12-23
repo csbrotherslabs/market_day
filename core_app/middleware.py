@@ -38,6 +38,7 @@ class WorkspaceContextMiddleware:
     def __call__(self, request):
         from core_app.grants import WORKSPACE_SESSION_KEY, WORKSPACE_ROLES
         if request.user.is_authenticated:
+            request.user._staff_mfa = request.session.get("md2_staff_mfa")
             selected = request.session.get(WORKSPACE_SESSION_KEY)
             if selected in WORKSPACE_ROLES:
                 request.user._workspace_context = selected
