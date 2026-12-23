@@ -312,11 +312,16 @@ def profile_view(request):
         return redirect("/accounts/profile/?view=settings")
     profile = request.user.profile
     from core_app.staff_mfa import eligible as staff_mfa_eligible
+    from core_app.models import StaffMFA
+    from core_app.grants import grants_for
+    eligible = staff_mfa_eligible(request.user)
     return render(request, 'core_app/profile.html', {
         'profile': profile,
         'settings_view': request.GET.get('view') == 'settings',
         'email_verified': email_verified(request.user, profile),
-        'staff_mfa_eligible': staff_mfa_eligible(request.user),
+        'staff_mfa_eligible': eligible,
+        'staff_mfa_enabled': eligible and StaffMFA.objects.filter(user=request.user, enabled_at__isnull=False).exists(),
+        'can_govern': grants_for(request.user, 'STAFF_GOVERNOR').filter(source='APPROVED', scope='GLOBAL').exists(),
     })
 
 

@@ -4,6 +4,8 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
+from django.db.models import Count
+from django.utils import timezone
 from django.shortcuts import render, redirect
 from django.views.decorators.http import require_http_methods, require_POST
 
@@ -68,6 +70,9 @@ def candidate_action(request, app_id):
 def review_queue(request):
     markets = personnel.reviewer_markets(request.user)
     if not markets.exists():
+        from core_app.grants import grants_for
+        if request.method == "GET" and grants_for(request.user,"PERSONNEL_REVIEWER").filter(source="APPROVED",scope="MARKET").exists():
+            return redirect("staff_mfa")
         raise PermissionDenied("Personnel review not permitted")
     form = InvitationForm(request.POST if request.method == "POST" else None)
     form.fields["market"].queryset = markets.filter(active=True).order_by("name")
@@ -80,15 +85,40 @@ def review_queue(request):
             messages.success(request, "Invitation created. The candidate must accept before independent review.")
             return redirect("personnel_review")
     rows = Application.objects.filter(market__in=markets).select_related("market", "user", "grant").order_by("-created_at", "-pk")
+    market_filter = request.GET.get("market", "")
+    if market_filter:
+        # Intersect the requested market with the authoritative review scope.
+        if market_filter.isascii() and market_filter.isdigit() and len(market_filter) <= 18:
+            rows = rows.filter(market_id=int(market_filter))
+        else:
+            rows = rows.none()
+    query = request.GET.get("q","").strip()[:100]
+    if query:
+        rows = rows.filter(user__username__icontains=query)
+    counts = dict(rows.order_by().values_list("status").annotate(total=Count("pk")))
     state = request.GET.get("status", "SUBMITTED")
     if state in dict(Application.STATES):
         rows = rows.filter(status=state)
     elif state != "all":
         state = "SUBMITTED"
         rows = rows.filter(status=state)
+    page = Paginator(rows, 20).get_page(request.GET.get("page"))
+    from core_app.staff_mfa import approved_staff
+    approved_markets = set(approved_staff(request.user,"PERSONNEL_REVIEWER").filter(source="APPROVED").values_list("market_id",flat=True))
+    now = timezone.now()
+    for app in page:
+        independent = app.user_id != request.user.pk
+        app.can_decide = independent and app.status == "SUBMITTED" and app.invited_by_id != request.user.pk
+        app.can_lifecycle = bool(independent and app.status == "APPROVED" and app.role != "ADMIN_STAFF" and
+            app.grant and app.grant.status != "REVOKED" and (app.grant.source == "DEVELOPMENT" or
+            app.grant.source == "APPROVED" and app.market_id in approved_markets))
+        app.can_reactivate = bool(app.can_lifecycle and app.grant.status == "SUSPENDED" and
+            (not app.grant.expires_at or app.grant.expires_at > now))
     return render(request, "core_app/personnel_review.html", {
-        "form": form, "page": Paginator(rows, 20).get_page(request.GET.get("page")),
-        "states": Application.STATES, "state": state, "reasons": Application.REASONS})
+        "form": form, "page": page, "states": Application.STATES, "state": state,
+        "reasons": Application.REASONS, "review_markets": markets.order_by("name"), "market_filter": market_filter,
+        "query":query, "count_submitted":counts.get("SUBMITTED",0), "count_invited":counts.get("INVITED",0),
+        "count_approved":counts.get("APPROVED",0)})
 
 
 @login_required

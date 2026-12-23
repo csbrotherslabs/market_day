@@ -9,7 +9,10 @@ class PublicMarketTests(TestCase):
         self.assertTemplateUsed(response, "public_base.html")
         self.assertContains(response, "public-header")
         self.assertNotContains(response, 'id="mobileSidebar"')
-        self.assertTemplateUsed(self.client.get(reverse("login")), "public_base.html")
+        login = self.client.get(reverse("login"))
+        self.assertTemplateUsed(login, "core_app/identity_base.html")
+        self.assertContains(login, "identity-header")
+        self.assertNotContains(login, 'id="mobileSidebar"')
 
     def test_privileged_registration_rejected(self):
         for role in ("ADMIN_STAFF", "SUPER_USER", "QA", "UNKNOWN"):
@@ -21,3 +24,4 @@ class PublicMarketTests(TestCase):
             self.assertEqual(response.status_code, 200)
             self.assertContains(response, "Select a public account type.")
             self.assertFalse(User.objects.filter(username="publictest").exists())
+

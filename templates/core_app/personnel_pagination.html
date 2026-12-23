@@ -1,5 +1,5 @@
-{% if page.has_other_pages %}<nav aria-label="Applications pages" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
-{% if page.has_previous %}<a class="btn btn-secondary btn-sm" href="?page={{ page.previous_page_number }}{% if state %}&amp;status={{ state }}{% endif %}">Previous</a>{% endif %}
+{% if page.has_other_pages %}<nav aria-label="Applications pages" class="identity-pager">
+{% if page.has_previous %}<a class="btn btn-secondary btn-sm" href="?page={{ page.previous_page_number }}{% if state %}&amp;status={{ state|urlencode }}{% endif %}{% if market_filter %}&amp;market={{ market_filter|urlencode }}{% endif %}{% if query %}&amp;q={{ query|urlencode }}{% endif %}">Previous</a>{% endif %}
 <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
-{% if page.has_next %}<a class="btn btn-secondary btn-sm" href="?page={{ page.next_page_number }}{% if state %}&amp;status={{ state }}{% endif %}">Next</a>{% endif %}
+{% if page.has_next %}<a class="btn btn-secondary btn-sm" href="?page={{ page.next_page_number }}{% if state %}&amp;status={{ state|urlencode }}{% endif %}{% if market_filter %}&amp;market={{ market_filter|urlencode }}{% endif %}{% if query %}&amp;q={{ query|urlencode }}{% endif %}">Next</a>{% endif %}
 </nav>{% endif %}

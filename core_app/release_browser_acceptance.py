@@ -87,6 +87,9 @@ class ReleaseBrowserAcceptance(StaticLiveServerTestCase):
                     page.locator(f'[name="{field}"]').fill(value)
                 page.get_by_role("button", name="Create account").click()
                 expect(page.get_by_role("alert")).to_contain_text("Passwords do not match")
+                # A POST navigation can expose the alert before the new document
+                # finishes loading its responsive CSS. Measure the rendered page.
+                page.wait_for_load_state("load")
                 self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 321)
                 page.locator('[name="password"]').fill("Local-only!Password-2026")
                 page.locator('[name="confirm_password"]').fill("Local-only!Password-2026")

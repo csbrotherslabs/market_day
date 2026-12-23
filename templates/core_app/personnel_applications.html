@@ -1,31 +1,41 @@
-{% extends 'base.html' %}
+{% extends 'core_app/identity_workspace.html' %}
 {% block title %}Join Market Day{% endblock %}
 {% block content %}
-<div style="max-width:850px;margin:0 auto;display:grid;gap:16px">
-  <div class="card">
-    <div class="section-head"><h2>Join Market Day</h2><a class="btn btn-ghost btn-sm" href="{% url 'profile' %}">My account</a></div>
-    <p class="muted">Apply to sell or deliver. Quality assurance and operations positions require an invitation.</p>
-    {% if verified %}
-      <form method="post" class="form-grid">{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary" type="submit">Submit application</button></form>
-    {% else %}
-      <p>Verify your email before applying or accepting an invitation.</p><a class="btn btn-secondary" href="{% url 'profile' %}">Account verification</a>
-    {% endif %}
-    {% if can_review %}<p><a class="btn btn-secondary" href="{% url 'personnel_review' %}">Personnel review queue</a></p>{% endif %}
-  </div>
-  <div class="card"><h3>Your applications</h3>
-    {% for app in page %}
-      <section style="border-top:1px solid var(--border);padding:16px 0;overflow-wrap:anywhere">
-        <div class="section-head"><strong>{{ app.get_role_display }} · {{ app.market.name }}</strong><span class="pill">{{ app.get_status_display }}</span></div>
-        <p class="muted">{{ app.created_at|date:"M j, Y" }}{% if app.grant %} · Access: {{ app.grant.get_status_display }}{% elif app.status == 'APPROVED' %} · Staff activation pending{% endif %}</p>
-        {% if app.status == 'REJECTED' %}<p>{{ app.get_reason_display }}</p>{% endif %}
-        {% if app.status == 'INVITED' or app.status == 'SUBMITTED' %}
-        <form method="post" action="{% url 'personnel_candidate_action' app.pk %}" style="display:flex;gap:8px;flex-wrap:wrap">{% csrf_token %}
-          {% if app.status == 'INVITED' and verified %}<button class="btn btn-primary" name="action" value="accept">Accept invitation</button>{% endif %}
-          <button class="btn btn-secondary" name="action" value="withdraw">Withdraw</button>
-        </form>{% endif %}
-      </section>
-    {% empty %}<p class="muted">No applications yet.</p>{% endfor %}
-    {% include 'core_app/personnel_pagination.html' %}
+<div class="identity-workspace">
+  <header class="identity-page-head"><div><h1>Join Market Day</h1><p class="identity-subtitle">Manage applications and invitations for seller, driver and personnel access.</p></div>{% if can_review %}<a class="btn btn-primary" href="{% url 'personnel_review' %}">Personnel review queue</a>{% endif %}</header>
+  {% include 'core_app/identity_nav.html' %}
+  <div class="identity-layout">
+    <section class="identity-panel">
+      <div><h2>Apply to sell or deliver</h2><p class="identity-subtitle">Quality assurance and operations positions require an invitation.</p></div>
+      {% if verified %}
+        <form method="post" class="identity-form">{% csrf_token %}{{ form.non_field_errors }}
+          <div class="identity-field"><label for="{{ form.role.id_for_label }}">Role:</label>{{ form.role }}{{ form.role.errors }}</div>
+          <div class="identity-field"><label for="{{ form.market.id_for_label }}">Market:</label>{{ form.market }}{{ form.market.errors }}</div>
+          <button class="btn btn-primary identity-submit" type="submit">Submit application</button>
+        </form>
+      {% else %}
+        <p class="identity-notice">Verify your email before applying or accepting an invitation.</p>
+        <a class="btn btn-secondary" href="{% url 'profile' %}">Account verification</a>
+      {% endif %}
+    </section>
+    <section class="identity-panel">
+      <div class="identity-row-head"><div><h2>Your applications</h2><p>{{ page.paginator.count }} records</p></div></div>
+      <div class="identity-record-list">
+      {% for app in page %}
+        <article class="identity-record">
+          <div class="identity-row-head"><div><h3>{{ app.get_role_display }}</h3><p>{{ app.market.name }} · {{ app.created_at|date:"M j, Y" }}</p></div><span class="identity-status" data-state="{{ app.status }}">{{ app.get_status_display }}</span></div>
+          {% if app.grant %}<div class="identity-actions"><span class="identity-status" data-state="{{ app.grant.status }}">Access: {{ app.grant.get_status_display }}</span></div>{% elif app.status == 'APPROVED' %}<p class="identity-notice">Staff activation pending independent access authorization.</p>{% endif %}
+          {% if app.status == 'REJECTED' %}<p>{{ app.get_reason_display }}</p>{% endif %}
+          {% if app.status == 'INVITED' or app.status == 'SUBMITTED' %}
+            <form method="post" action="{% url 'personnel_candidate_action' app.pk %}" class="identity-form">{% csrf_token %}
+              <div class="identity-actions">{% if app.status == 'INVITED' and verified %}<button class="btn btn-primary" name="action" value="accept">Accept invitation</button>{% endif %}<button class="btn btn-secondary" name="action" value="withdraw">Withdraw</button></div>
+            </form>
+          {% endif %}
+        </article>
+      {% empty %}<p class="identity-empty">No applications yet.</p>{% endfor %}
+      </div>
+      {% include 'core_app/personnel_pagination.html' %}
+    </section>
   </div>
 </div>
 {% endblock %}

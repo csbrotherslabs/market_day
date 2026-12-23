@@ -1,17 +1,17 @@
-{% extends "public_base.html" %}
+{% extends "core_app/identity_base.html" %}
 {% block title %}Confirm email{% endblock %}
 {% block content %}
-<div class="auth-shell"><div class="card auth-card md-recovery">
-<h1>Confirm email address</h1>
+<div class="identity-auth"><div class="identity-panel">
+<h1 class="identity-auth-title">Confirm email address</h1>
 {% if sign_in_required %}
 <p>Sign in to the account that requested this link, then return to this page or continue from your account.</p>
-<a class="btn btn-primary" href="{% url 'login' %}">Sign in</a>
+<a class="btn btn-primary identity-submit" href="{% url 'login' %}">Sign in</a>
 {% elif has_challenge %}
 <p>Confirm that you control the email address associated with this request.</p>
-<form method="post">{% csrf_token %}<button class="btn btn-primary" type="submit">Confirm email</button></form>
+<form method="post" class="identity-form">{% csrf_token %}<button class="btn btn-primary identity-submit" type="submit">Confirm email</button></form>
 {% else %}
 <p>This link is unavailable. Request another link from your account.</p>
-<a class="btn btn-primary" href="{% url 'profile' %}">My account</a>
+<a class="btn btn-primary identity-submit" href="{% url 'profile' %}">My account</a>
 {% endif %}
 </div></div>
 {% endblock %}

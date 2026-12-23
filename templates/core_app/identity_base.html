@@ -1,0 +1,32 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{% block title %}Market Day{% endblock %} · Market Day</title>
+  <meta name="theme-color" content="#08643d">
+  <link rel="manifest" href="{% url 'pwa_manifest' %}">
+  <link rel="apple-touch-icon" href="{% url 'pwa_icon' 192 %}">
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+  <link rel="stylesheet" href="{% static 'css/design-system.css' %}">
+  <link rel="stylesheet" href="{% static 'css/identity.css' %}">
+  <script defer src="{% static 'js/app.js' %}"></script>
+  <script defer src="{% static 'js/pwa.js' %}"></script>
+</head>
+<body class="identity-body light">
+<a class="md-skip-link" href="#mainContent">Skip to content</a>
+<header class="identity-header">
+  <a class="identity-brand" href="{% url 'home' %}"><span class="brand-badge" aria-hidden="true">M</span><strong>Market Day</strong></a>
+  <div class="identity-header-actions">
+    <a class="identity-home" href="{% url 'home' %}">Marketplace</a>
+    <button type="button" class="icon-btn" id="themeToggle" aria-label="Toggle theme" aria-pressed="true">◐</button>
+  </div>
+</header>
+<main class="identity-main" id="mainContent" tabindex="-1">
+  {% if messages %}<div class="identity-messages" role="status" aria-live="polite">{% for message in messages %}<div class="identity-notice {{ message.tags }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+
+</body>
+</html>

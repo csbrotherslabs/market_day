@@ -2,6 +2,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth import logout
 from django.core.exceptions import ValidationError, PermissionDenied
 from django.shortcuts import render, redirect
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
@@ -46,7 +47,7 @@ def security(request):
         except ValidationError as exc:
             context["error"] = exc.messages[0]
     device = StaffMFA.objects.filter(user=request.user).first()
-    context.update(enabled=bool(device and device.enabled_at), pending=bool(device and device.pending_until),
+    context.update(enabled=bool(device and device.enabled_at), pending=bool(device and device.pending_until and device.pending_until > timezone.now()),
                    satisfied=staff_mfa.mfa_satisfied(request.user))
     response = render(request, "core_app/staff_mfa.html", context)
     response["Referrer-Policy"] = "same-origin"
