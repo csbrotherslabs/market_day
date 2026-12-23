@@ -163,3 +163,8 @@ body.public-market{overflow-x:clip}
 .public-market .md-animated-rail::-webkit-scrollbar-thumb{background:#438866;border-radius:999px;border:2px solid transparent;background-clip:padding-box}
 .public-market .md-animated-rail::-webkit-scrollbar-thumb:hover{background:#16865a}
 @media(max-width:600px){.public-market .market-section-head:has(.md-rail-controls){flex-wrap:wrap}.public-market .market-section-head:has(.md-rail-controls) .md-rail-header-actions{width:100%;gap:8px}.public-market .md-rail-header-actions .market-see-all{margin-left:auto}}
+
+/* Allow longer role labels to take their natural share on narrow screens. */
+@media(max-width:360px){
+  .public-market .public-bottom-nav a{flex:1 1 auto;min-width:44px}
+}

@@ -55,6 +55,16 @@ class IntegratedBrowserAcceptance(StaticLiveServerTestCase):
                                     self.assertEqual(page.locator("body").evaluate("(el) => el.classList.contains('light')"), theme == "light")
                                     self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width + 1)
                                     self.assertTrue(page.locator("#mainContent").is_visible())
+                                    # Wider system fonts must not push role navigation past the viewport.
+                                    if width == 320 and url in (reverse("home"), reverse("product_collection", args=["all"])):
+                                        style = page.add_style_tag(content=".public-market .public-bottom-nav a {font-size:13px !important}")
+                                        try:
+                                            self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width + 1)
+                                            self.assertTrue(page.locator(".public-bottom-nav a").evaluate_all(
+                                                "(links) => links.every(a => a.clientWidth >= 44 && a.clientHeight >= 44 && a.scrollWidth <= a.clientWidth + 1)"
+                                            ))
+                                        finally:
+                                            style.evaluate("(el) => el.remove()")
                     page.set_viewport_size({"width": 390, "height": 844})
                     page.goto(self.live_server_url + reverse("home"))
                     page.locator(f'.public-bottom-nav a[href="{reverse(route)}"]').click()
