@@ -1,0 +1,15 @@
+{% extends 'public_base.html' %}
+{% block title %}Explore markets · Market Day{% endblock %}
+{% block content %}
+<section class="md-discovery-shell">
+  <header class="md-discovery-heading"><a href="{% url 'home' %}" class="text-link">Marketplace</a><h1>Explore markets</h1><p>{% if all_markets %}All active Ghana markets{% elif selected_location.city or selected_location.region %}Markets matching {{ selected_location.city }} {{ selected_location.region }}{% else %}Browse Ghana's markets{% endif %}. Choose a market to explore its available offers.</p></header>
+  <form method="get" class="md-discovery-filters" aria-label="Find markets">
+    <div class="md-discovery-fields"><label>Search markets<input name="q" type="search" maxlength="120" value="{{ query }}" placeholder="Market, city or region"></label><label>Location<select name="scope"><option value="local"{% if not all_markets %} selected{% endif %}>Current shopping location</option><option value="all"{% if all_markets %} selected{% endif %}>All Ghana markets</option></select></label></div>
+    <div class="md-discovery-actions"><span>{{ result_count }} market{{ result_count|pluralize }}</span><button class="btn btn-primary" type="submit">Find markets</button></div>
+  </form>
+  <div class="market-card-grid">
+    {% for market in products %}<a class="market-card" href="{% url 'market_detail' market.pk %}"><div class="market-card-visual"><i class="fa-solid fa-shop" aria-hidden="true"></i></div><div class="market-card-body"><h3>{{ market.name }}</h3><p>{{ market.city }}, {{ market.region }}</p><p>{% if market.has_offers %}Available products{% else %}No available offers yet{% endif %}</p></div></a>{% empty %}<p class="md-discovery-empty">No markets match this location or search. Choose all Ghana markets to explore elsewhere.</p>{% endfor %}
+  </div>
+  {% include 'core_app/includes/discovery_pagination.html' %}
+</section>
+{% endblock %}

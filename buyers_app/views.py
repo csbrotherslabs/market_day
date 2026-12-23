@@ -1,4 +1,5 @@
 from core_app.catalog_policy import eligible_offers, ghana_markets
+from core_app.discovery import filters, filter_context, paginate, category_options, store_options
 from decimal import Decimal
 from django.views.decorators.http import require_POST
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -45,71 +46,11 @@ def market_products(request, market_id):
     market = get_object_or_404(ghana_markets(), id=market_id)
     base_products = eligible_offers().filter(store__market=market)
 
-    categories = (
-        base_products.filter(category__isnull=False)
-        .values('category_id', 'category__name')
-        .distinct()
-        .order_by('category__name')
-    )
-    stores = (
-        base_products.filter(store__isnull=False)
-        .values('store_id', 'store__name')
-        .distinct()
-        .order_by('store__name')
-    )
-
-    query = request.GET.get('q', '').strip()
-    category_id = request.GET.get('category', '').strip()
-    store_id = request.GET.get('store', '').strip()
-    sort = request.GET.get('sort', 'recommended')
-    deals = request.GET.get('deals') == '1'
-    ghana = request.GET.get('ghana') == '1'
-    wholesale = request.GET.get('wholesale') == '1'
-
-    products = base_products
-    if query:
-        products = products.filter(
-            Q(name__icontains=query)
-            | Q(description__icontains=query)
-            | Q(store__name__icontains=query)
-            | Q(seller__stall_name__icontains=query)
-            | Q(category__name__icontains=query)
-        )
-    if category_id.isdigit():
-        products = products.filter(category_id=int(category_id))
-    if store_id.isdigit():
-        products = products.filter(store_id=int(store_id))
-    if deals:
-        products = products.filter(discount_price__isnull=False, discount_price__lt=F('price'))
-    if ghana:
-        products = products.filter(made_in_ghana=True)
-    if wholesale:
-        products = products.filter(is_wholesale=True)
-
-    if sort == 'price-low':
-        products = products.annotate(effective_offer_price=Case(When(discount_price__gte=0, discount_price__lt=F('price'), then=F('discount_price')), default=F('price'))).order_by('effective_offer_price', '-created_at')
-    elif sort == 'price-high':
-        products = products.annotate(effective_offer_price=Case(When(discount_price__gte=0, discount_price__lt=F('price'), then=F('discount_price')), default=F('price'))).order_by('-effective_offer_price', '-created_at')
-    elif sort == 'newest':
-        products = products.order_by('-created_at')
-    elif sort == 'rating':
-        products = products.order_by('-seller__rating_avg', '-featured', '-created_at')
-    else:
-        products = products.order_by('-featured', '-promoted', '-seller__rating_avg', '-available_qty', '-created_at')
-
-    return render(request, 'buyers_app/market_products.html', {
-        'market': market,
-        'products': products,
-        'categories': categories,
-        'stores': stores,
-        'query': query,
-        'selected_category': category_id,
-        'selected_store': store_id,
-        'sort': sort,
-        'deals': deals,
-        'ghana': ghana,
-        'wholesale': wholesale,
-        'result_count': products.count(),
+    products, values, errors = filters(request, base_products)
+    return render(request, "buyers_app/market_products.html", {
+        **paginate(request, products, values), **filter_context(values, errors),
+        "market": market, "categories": category_options(base_products), "stores": store_options(base_products),
+        "comparison_enabled": True, "comparison_market": market.pk,
     })
 
 

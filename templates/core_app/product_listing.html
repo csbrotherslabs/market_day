@@ -30,17 +30,13 @@
   {% else %}
   <header class="listing-head"><div><a class="text-link" href="{% url 'home' %}"><i class="fa-solid fa-arrow-left"></i> Marketplace</a><h1>{{ page_title }}</h1><p>{{ page_subtitle }}</p></div></header>
   {% endif %}
-  <form class="listing-filters" method="get">
-    <input aria-label="Search these products" name="q" value="{{ query }}" placeholder="Search these products">
-    <select aria-label="Market" name="market"><option value="">All markets</option>{% for market in markets %}<option value="{{ market.id }}" {% if request.GET.market == market.id|stringformat:'s' %}selected{% endif %}>{{ market.name }} · {{ market.city }}</option>{% endfor %}</select>
-    <select aria-label="Sort products" name="sort"><option value="recommended" {% if sort == 'recommended' %}selected{% endif %}>Recommended</option><option value="newest" {% if sort == 'newest' %}selected{% endif %}>Newest</option><option value="price-low" {% if sort == 'price-low' %}selected{% endif %}>Price: low to high</option><option value="price-high" {% if sort == 'price-high' %}selected{% endif %}>Price: high to low</option></select>
-    <button class="btn btn-primary" type="submit">Apply</button>
-  </form>
-  <div class="quick-filters"><a class="filter-pill" href="?deals=1">Deals</a><a class="filter-pill" href="?ghana=1">Made in Ghana</a><a class="filter-pill" href="?wholesale=1">Wholesale</a><a class="filter-pill" href="?">Clear filters</a></div>
+  {% include 'core_app/includes/discovery_filters.html' %}
+  
   <div class="listing-grid">
   {% for product in products %}
     {% include 'core_app/includes/product_card.html' %}
   {% empty %}<div class="listing-empty">No products match this view yet. Try clearing filters or browsing another section.</div>{% endfor %}
   </div>
+{% include 'core_app/includes/discovery_pagination.html' %}
 </div>
 {% endblock %}

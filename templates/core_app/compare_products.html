@@ -1,0 +1,12 @@
+{% extends 'public_base.html' %}
+{% block title %}Compare {{ catalog.name }} · Market Day{% endblock %}
+{% block content %}
+<section class="md-discovery-shell">
+  <header class="md-discovery-heading"><a href="{% url 'product_collection' 'all' %}" class="text-link">Browse products</a><h1>Compare {{ catalog.name }}</h1><p>Current offers in GH₵ per {{ catalog.unit }}{% if market %} · {{ market.name }}{% else %} · Your marketplace location{% endif %}. Delivery and other checkout fees are not included.</p><p>Compare the same catalog product and measurement; each seller sets their own price.</p></header>
+  {% include 'core_app/includes/discovery_filters.html' %}
+  <div class="listing-grid md-discovery-grid">
+  {% for product in products %}{% include 'core_app/includes/product_card.html' %}{% empty %}<p class="md-discovery-empty">No matching available offers. Try clearing filters or browsing another market.</p>{% endfor %}
+  </div>
+  {% include 'core_app/includes/discovery_pagination.html' %}
+</section>
+{% endblock %}

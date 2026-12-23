@@ -1,10 +1,12 @@
-from core_app.catalog_policy import eligible_offers, eligible_stores, ghana_markets
+from core_app.catalog_policy import eligible_offers, eligible_stores, ghana_markets, eligible_catalog
+from core_app.discovery import (bounded_id, category_options, filters, filter_context, normalize_query, paginate, summary, store_options)
+from core_app.merchandising import scoped_markets, location
 from decimal import Decimal, DecimalException
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, transaction, models
 from django.db.models import Q, Sum, F, Case, When
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -69,61 +71,43 @@ def _marketplace_products(request):
     return scoped_products(request)
 
 
-def _apply_product_filters(request, products):
-    query = request.GET.get('q', '').strip()[:120]
-    market_id = request.GET.get('market', '').strip()
-    sort = request.GET.get('sort', 'recommended')
-    if query:
-        products = products.filter(
-            Q(name__icontains=query) | Q(catalog__name__icontains=query) | Q(catalog__aliases__icontains=query) | Q(description__icontains=query) |
-            Q(store__name__icontains=query) | Q(store__market__name__icontains=query)
-        )
-    if market_id.isdigit():
-        products = products.filter(store__market_id=int(market_id))
-    category_id = request.GET.get('category', '').strip()
-    if category_id.isdigit():
-        products = products.filter(category_id=int(category_id))
-    if request.GET.get('deals') == '1':
-        products = products.filter(discount_price__gte=0, discount_price__lt=F('price'))
-    if request.GET.get('ghana') == '1':
-        products = products.filter(made_in_ghana=True)
-    if request.GET.get('wholesale') == '1':
-        products = products.filter(is_wholesale=True)
-    if sort == 'price-low':
-        products = products.annotate(effective_offer_price=Case(When(discount_price__gte=0, discount_price__lt=F('price'), then=F('discount_price')), default=F('price'))).order_by('effective_offer_price', '-created_at')
-    elif sort == 'price-high':
-        products = products.annotate(effective_offer_price=Case(When(discount_price__gte=0, discount_price__lt=F('price'), then=F('discount_price')), default=F('price'))).order_by('-effective_offer_price', '-created_at')
-    elif sort == 'newest':
-        products = products.order_by('-created_at')
-    else:
-        products = products.order_by('-featured', '-promoted', '-available_qty', '-created_at')
-    return products, query, sort
+def _listing(request, base, *, collection=None, category=None, market=None):
+    products, values, errors = filters(request, base, daily=collection == "daily")
+    if values["sort"] == "recommended" and not values["q"]:
+        if collection in ("fresh", "new"):
+            products = products.order_by("-created_at", "pk")
+        elif collection == "popular":
+            products = products.order_by("-available_qty", "-created_at", "pk")
+    stats = summary(products)
+    page = paginate(request, products, values, total=stats["total"])
+    # One query for the hero, three aggregate counts in one statement.
+    hero = products.filter(catalog__image_approved=True).exclude(catalog__image="").order_by("-featured", "-created_at", "pk").first()
+    title, subtitle = MARKETPLACE_COLLECTIONS[collection] if collection else (
+        (category.name, "Browse available products in this category.") if category else
+        (market.name, f"{market.city} · {market.region}"))
+    return render(request, "core_app/product_listing.html", {
+        **page, **filter_context(values, errors), "page_title": title, "page_subtitle": subtitle,
+        "collection": collection, "category": category, "market": market,
+        "collection_product_count": stats["total"], "collection_market_count": stats["markets"],
+        "collection_store_count": stats["stores"], "collection_hero_product": hero,
+        "category_product_count": stats["total"], "category_market_count": stats["markets"],
+        "category_store_count": stats["stores"], "category_hero_product": hero,
+        "markets": scoped_markets(request).order_by("name", "pk")[:100] if not market else [],
+        "categories": category_options(base) if not category else [],
+        "stores": store_options(base) if market else [],
+        "comparison_enabled": True, "comparison_market": market.pk if market else values.get("market", ""),
+        "is_sponsored_collection": collection == "promoted",
+    })
 
 
 def public_storefront(request, store_id):
-    store = get_object_or_404(
-        eligible_stores().select_related('seller', 'seller__user', 'market'), id=store_id,
-    )
-    base_products = eligible_offers().filter(store=store)
-    categories = (
-        base_products.filter(category__isnull=False)
-        .values('category_id', 'category__name')
-        .distinct()
-        .order_by('category__name')
-    )
-    products, query, sort = _apply_product_filters(request, base_products)
-    return render(request, 'core_app/public_storefront.html', {
-        'store': store,
-        'seller': store.seller,
-        'products': products,
-        'categories': categories,
-        'query': query,
-        'sort': sort,
-        'selected_category': request.GET.get('category', '').strip(),
-        'deals': request.GET.get('deals') == '1',
-        'ghana': request.GET.get('ghana') == '1',
-        'wholesale': request.GET.get('wholesale') == '1',
-        'result_count': products.count(),
+    store = get_object_or_404(eligible_stores().select_related("seller", "seller__user", "seller__user__profile", "market"), id=store_id)
+    base = eligible_offers().filter(store=store)
+    products, values, errors = filters(request, base)
+    return render(request, "core_app/public_storefront.html", {
+        **paginate(request, products, values), **filter_context(values, errors),
+        "store": store, "seller": store.seller, "categories": category_options(base),
+        "comparison_enabled": True, "comparison_market": store.market_id,
     })
 
 
@@ -131,69 +115,52 @@ def product_collection(request, collection):
     if collection not in MARKETPLACE_COLLECTIONS:
         raise Http404
     products = _marketplace_products(request)
-    if collection == 'daily':
-        from .merchandising import daily_selection
-        products = daily_selection(products)
-    elif collection == 'featured':
-        products = products.filter(featured=True)
-    elif collection == 'deals':
-        products = products.filter(discount_price__gte=0, discount_price__lt=F('price'))
-    elif collection == 'promoted':
-        products = products.filter(promoted=True)
-    elif collection == 'wholesale':
+    if collection in ("featured", "promoted"):
+        products = products.filter(**{collection: True})
+    elif collection == "deals":
+        products = products.filter(discount_price__gte=0, discount_price__lt=F("price"))
+    elif collection == "wholesale":
         products = products.filter(is_wholesale=True)
-    elif collection == 'made-in-ghana':
+    elif collection == "made-in-ghana":
         products = products.filter(made_in_ghana=True)
-    elif collection == 'popular':
-        products = products.order_by('-available_qty', '-created_at')
-    else:
-        products = products.order_by('-created_at')
-    collection_products_base = products
-    collection_product_count = collection_products_base.count()
-    collection_market_count = collection_products_base.values('store__market_id').distinct().count()
-    collection_store_count = collection_products_base.values('store_id').distinct().count()
-    collection_hero_product = collection_products_base.filter(catalog__image_approved=True).exclude(catalog__image='').order_by('-featured', '-created_at').first()
-    products, query, sort = _apply_product_filters(request, collection_products_base)
-    if collection == 'daily' and sort == 'recommended':
-        products = daily_selection(products)
-    title, subtitle = MARKETPLACE_COLLECTIONS[collection]
-    return render(request, 'core_app/product_listing.html', {
-        'page_title': title,
-        'collection_product_count': collection_product_count,
-        'collection_market_count': collection_market_count,
-        'collection_store_count': collection_store_count,
-        'collection_hero_product': collection_hero_product,
-        'page_subtitle': subtitle,
-        'products': products[:60],
-        'markets': Market.objects.filter(active=True).order_by('name'),
-        'query': query,
-        'sort': sort,
-        'collection': collection,
-        'is_sponsored_collection': collection == 'promoted',
-    })
+    return _listing(request, products, collection=collection)
 
 
 def category_products(request, category_id):
     category = get_object_or_404(Category, id=category_id, active=True)
-    category_products_base = _marketplace_products(request).filter(category=category)
-    category_product_count = category_products_base.count()
-    category_market_count = category_products_base.values('store__market_id').distinct().count()
-    category_store_count = category_products_base.values('store_id').distinct().count()
-    category_hero_product = category_products_base.filter(catalog__image_approved=True).exclude(catalog__image='').order_by('-featured', '-created_at').first()
-    products, query, sort = _apply_product_filters(request, category_products_base)
-    return render(request, 'core_app/product_listing.html', {
-        'page_title': category.name,
-        'page_subtitle': 'Browse available products in this category.',
-        'products': products[:60],
-        'category_product_count': category_product_count,
-        'category_market_count': category_market_count,
-        'category_store_count': category_store_count,
-        'category_hero_product': category_hero_product,
-        'markets': Market.objects.filter(active=True).order_by('name'),
-        'query': query,
-        'sort': sort,
-        'category': category,
+    return _listing(request, _marketplace_products(request).filter(category=category), category=category)
+
+
+def compare_products(request, catalog_id):
+    catalog = get_object_or_404(eligible_catalog().select_related("category"), pk=catalog_id)
+    market = None
+    market_raw = request.GET.get("market", "")
+    if market_raw:
+        market_id = bounded_id(market_raw)
+        if market_id is None:
+            raise Http404
+        market = get_object_or_404(ghana_markets(), pk=market_id)
+    # A direct chosen Ghana market is explicit browsing; otherwise use location scope.
+    base = eligible_offers().filter(store__market=market) if market else _marketplace_products(request)
+    base = base.filter(catalog=catalog, unit=catalog.unit)
+    products, values, errors = filters(request, base, comparison=True)
+    return render(request, "core_app/compare_products.html", {
+        **paginate(request, products, values), **filter_context(values, errors),
+        "catalog": catalog, "market": market, "comparison_enabled": False, "comparison_view": True,
+        "comparison_market": market.pk if market else "",
     })
+
+
+def market_directory(request):
+    all_markets = request.GET.get("scope") == "all"
+    base = ghana_markets() if all_markets else scoped_markets(request)
+    query = normalize_query(request.GET.get("q", ""))
+    if query:
+        base = base.filter(Q(name__icontains=query) | Q(city__icontains=query) | Q(region__icontains=query))
+    available = eligible_offers().filter(store__market_id=models.OuterRef("pk"))
+    base = base.annotate(has_offers=models.Exists(available)).order_by("name", "pk")
+    page = paginate(request, base, {"scope": "all" if all_markets else "local", "q": query})
+    return render(request, "core_app/market_directory.html", {**page, "query": query, "all_markets": all_markets, "selected_location": location(request)})
 
 
 @sensitive_post_parameters("password")
@@ -323,8 +290,7 @@ def profile_view(request):
 
 def market_detail(request, market_id):
     market = get_object_or_404(ghana_markets(), id=market_id)
-    products = eligible_offers().filter(store__market=market)
-    return render(request, 'core_app/market_detail.html', {'market': market, 'products': products})
+    return _listing(request, eligible_offers().filter(store__market=market), market=market)
 
 
 def _save_location(request, geo):
