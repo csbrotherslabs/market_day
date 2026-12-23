@@ -59,6 +59,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "core_app.middleware.AuthGenerationMiddleware",
     "core_app.middleware.PrivateNavigationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -122,6 +123,8 @@ MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
 PASSWORD_RESET_TIMEOUT = 3600
+# Public origin for account links; never derive production links from request Host.
+ACCOUNT_PUBLIC_ORIGIN = os.environ.get("ACCOUNT_PUBLIC_ORIGIN", "https://" + next((host for host in ALLOWED_HOSTS if host and not host.startswith(".")), ""))
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "home"
 LOGOUT_REDIRECT_URL = "home"

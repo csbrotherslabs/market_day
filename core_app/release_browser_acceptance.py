@@ -102,3 +102,57 @@ class ReleaseBrowserAcceptance(StaticLiveServerTestCase):
             finally:
                 browser.close()
         self.assertEqual(User.objects.get(username="browser-identity").email, "browser@example.invalid")
+
+    def test_verified_email_account_experience(self):
+        from django.core import mail
+        from django.test import override_settings
+        from playwright.sync_api import expect, sync_playwright
+
+        user = User.objects.create_user("browser-verify", email="browser-verify@example.invalid", password="Synthetic!Browser-2026")
+        self.client.force_login(user)
+        with override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend"), sync_playwright() as playwright:
+            options = {"headless": True}
+            if os.environ.get("MD1_CHROMIUM_EXECUTABLE"):
+                options["executable_path"] = os.environ["MD1_CHROMIUM_EXECUTABLE"]
+            browser = playwright.chromium.launch(**options)
+            try:
+                context = browser.new_context(viewport={"width":320,"height":900}, service_workers="block")
+                context.route("**/*", lambda r: r.continue_() if r.request.url.startswith(self.live_server_url + "/") else r.abort())
+                context.add_cookies([{"name":settings.SESSION_COOKIE_NAME,"value":self.client.session.session_key,"url":self.live_server_url}])
+                page = context.new_page()
+                page.goto(self.live_server_url + reverse("profile"))
+                for theme in ("light", "dark"):
+                    page.evaluate("(theme) => localStorage.setItem('marketflow-theme',theme)", theme)
+                    page.reload()
+                    self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"),321)
+                    expect(page.get_by_text("Not verified", exact=True)).to_be_visible()
+                page.get_by_role("button",name="Send verification link").click()
+                page.wait_for_url(self.live_server_url + reverse("profile"))
+                link = next(line for line in mail.outbox[-1].body.splitlines() if line.startswith("http"))
+                page.goto(link)
+                page.wait_for_url(self.live_server_url + reverse("email_challenge_confirm"))
+                expect(page.get_by_role("button", name="Confirm email")).to_be_visible()
+                self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"),321)
+                page.get_by_role("button",name="Confirm email").click()
+                page.wait_for_url(self.live_server_url + reverse("profile"))
+                expect(page.get_by_text("Verified",exact=True)).to_be_visible()
+                context.clear_cookies()
+                page.goto(self.live_server_url + reverse("password_reset"))
+                page.get_by_label("Email address").fill(user.email)
+                page.get_by_role("button", name="Send reset link").click()
+                page.wait_for_url(self.live_server_url + reverse("password_reset_done"))
+                reset_link = next(line for line in mail.outbox[-1].body.splitlines() if line.startswith("http"))
+                page.goto(reset_link)
+                expect(page.get_by_role("button", name="Save password")).to_be_visible()
+                self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"),321)
+                page.locator('[name="new_password1"]').fill("New!Browser-2026-Password")
+                page.locator('[name="new_password2"]').fill("New!Browser-2026-Password")
+                page.get_by_role("button", name="Save password").click()
+                page.wait_for_url(self.live_server_url + reverse("password_reset_complete"))
+                context.close()
+            finally:
+                browser.close()
+        user.profile.refresh_from_db()
+        self.assertIsNotNone(user.profile.email_verified_at)
+        user.refresh_from_db()
+        self.assertTrue(user.check_password("New!Browser-2026-Password"))

@@ -13,6 +13,9 @@ class Profile(models.Model):
     profile_image = models.ImageField(upload_to=profile_image_upload_path, blank=True, null=True)
     theme_preference = models.CharField(max_length=10, default='dark')
     is_verified = models.BooleanField(default=False)
+    verified_email = models.EmailField(blank=True, default="")
+    email_verified_at = models.DateTimeField(null=True, blank=True)
+    session_generation = models.PositiveBigIntegerField(default=0)
     current_city = models.CharField(max_length=120, blank=True, null=True)
     current_region = models.CharField(max_length=120, blank=True, null=True)
     current_country = models.CharField(max_length=120, blank=True, null=True)
@@ -263,3 +266,25 @@ class IdentityKey(models.Model):
     """
     key = models.CharField(max_length=254, primary_key=True)
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="+")
+
+
+class EmailChallenge(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    purpose = models.CharField(max_length=12, choices=[("verify", "Verify"), ("change", "Change")])
+    target_email = models.EmailField()
+    digest = models.CharField(max_length=64, unique=True)
+    generation = models.PositiveBigIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(db_index=True)
+    consumed_at = models.DateTimeField(null=True, blank=True)
+
+
+class AuthThrottle(models.Model):
+    key = models.CharField(max_length=64, primary_key=True)
+    window = models.DateTimeField(db_index=True)
+    count = models.PositiveIntegerField(default=0)
+
+
+class RecoveryRequest(models.Model):
+    email = models.EmailField()
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)

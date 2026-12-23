@@ -18,8 +18,16 @@ class UniqueEmailPasswordResetForm(PasswordResetForm):
             key=identity_key(email), key__exact=Lower(Trim("user__email")),
             user__is_active=True,
         ).first()
-        if claim and claim.user.has_usable_password():
+        from core_app.auth_security import email_verified
+        if claim and claim.user.has_usable_password() and email_verified(claim.user):
             yield claim.user
+
+    def send_mail(self, subject_template_name, email_template_name, context, from_email, to_email, html_email_template_name=None):
+        from django.template.loader import render_to_string
+        from core_app.auth_security import _send
+        subject = "".join(render_to_string(subject_template_name, context).splitlines())
+        _send(subject, render_to_string(email_template_name, context), to_email)
+
 
 
 
@@ -56,7 +64,9 @@ class AccountSettingsForm(forms.Form):
         if email is not None and email != self.user.email.strip().lower():
             if not self.user.check_password(data.get("current_password", "")):
                 self.add_error("current_password", "Enter your current password to change your email.")
-            if email and identity_conflict(email, user_id=self.user.pk):
+            if not email:
+                self.add_error("email", "Enter a new email address.")
+            elif identity_conflict(email, user_id=self.user.pk):
                 self.add_error("email", "An account with this email already exists.")
         return data
 
@@ -76,16 +86,12 @@ class RegistrationForm(forms.Form):
         if len(value) > 150:
             raise forms.ValidationError("Username is too long.")
         UnicodeUsernameValidator()(value)
-        if identity_conflict(value):
-            raise forms.ValidationError("This identifier is already in use.")
         return value
 
     def clean_email(self):
         value = self.cleaned_data["email"].lower()
         if len(value) > 254:
             raise forms.ValidationError("Email is too long.")
-        if identity_conflict(value):
-            raise forms.ValidationError("This identifier is already in use.")
         return value
 
     def clean_role(self):
@@ -93,6 +99,10 @@ class RegistrationForm(forms.Form):
 
     def clean(self):
         data = super().clean()
+        username_conflict = identity_conflict(data.get("username"))
+        email_conflict = identity_conflict(data.get("email"))
+        if username_conflict or email_conflict:
+            self.add_error(None, "Account could not be created. Check your details and try again.")
         if data.get("password") is not None and data.get("confirm_password") is not None:
             if data["password"] != data["confirm_password"]:
                 self.add_error("confirm_password", "Passwords do not match.")
@@ -122,4 +132,8 @@ class IdentityAdminCreationForm(AdminIdentityValidationMixin, AdminUserCreationF
 
 
 class IdentityAdminChangeForm(AdminIdentityValidationMixin, UserChangeForm):
-    pass
+    def clean_email(self):
+        email = self.cleaned_data["email"]
+        if self.instance.pk and email != self.instance.email:
+            raise forms.ValidationError("Use the account email confirmation workflow.")
+        return email

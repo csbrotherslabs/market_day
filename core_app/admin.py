@@ -8,7 +8,22 @@ from .models import (
     Rating, SellerProfile,
 )
 
-admin.site.register(Profile)
+@admin.register(Profile)
+class ProfileAdmin(admin.ModelAdmin):
+    readonly_fields = ("verified_email", "email_verified_at", "session_generation")
+
+    def get_readonly_fields(self, request, obj=None):
+        return (*self.readonly_fields, "user") if obj else self.readonly_fields
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            return super().save_model(request, obj, form, change)
+        # Avoid writing stale verification state or moving trust to another user.
+        fields = {field.name for field in obj._meta.concrete_fields}
+        changed = fields.intersection(form.changed_data) - set(self.readonly_fields) - {"user", "id"}
+        if changed:
+            obj.save(update_fields=changed)
+
 admin.site.register(Market)
 admin.site.register(Category)
 admin.site.register(SellerProfile)

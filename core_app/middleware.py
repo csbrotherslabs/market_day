@@ -14,3 +14,18 @@ class PrivateNavigationMiddleware:
                 and response.get("X-Market-Day-Public") != "offline-v1"):
             add_never_cache_headers(response)
         return response
+
+
+class AuthGenerationMiddleware:
+    """Invalidate all old sessions on the next request after a security event."""
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        from django.contrib.auth import logout
+        from core_app.auth_security import SESSION_KEY
+        if request.user.is_authenticated:
+            profile = getattr(request.user, "profile", None)
+            if profile is None or request.session.get(SESSION_KEY) != profile.session_generation:
+                logout(request)
+        return self.get_response(request)

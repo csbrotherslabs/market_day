@@ -11,6 +11,8 @@ from django.core.management import call_command, CommandError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
+from core_app.models import Profile, EmailChallenge
 
 
 @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
@@ -18,6 +20,7 @@ class ReleaseBoundaryTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.user = User.objects.create_user("release-buyer", email="release@example.invalid", password="Original-secret-2026!")
+        Profile.objects.filter(user=cls.user).update(verified_email=cls.user.email, email_verified_at=timezone.now())
 
     def test_password_reset_requires_token_and_prevents_replay(self):
         url = reverse("password_reset")
@@ -123,7 +126,8 @@ class ReleaseBoundaryTests(TestCase):
         self.assertEqual(self.user.email, "release@example.invalid")
         self.client.post(reverse("profile"), data)
         self.user.refresh_from_db()
-        self.assertEqual(self.user.email, "new@example.invalid")
+        self.assertEqual(self.user.email, "release@example.invalid")
+        self.assertTrue(EmailChallenge.objects.filter(user=self.user, target_email="new@example.invalid", consumed_at__isnull=True).exists())
         self.assertEqual(self.user.first_name, "Updated")
 
     @override_settings(DEBUG=True, ALLOWED_HOSTS=["localhost", "testserver"])

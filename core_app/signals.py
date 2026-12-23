@@ -12,3 +12,14 @@ def create_user_profile(sender, instance, created, update_fields=None, **kwargs)
         # Keep the login actor's role available without writing a cached (possibly stale) profile.
         getattr(instance, "profile", None)
 
+
+
+from django.contrib.auth.signals import user_logged_in
+
+
+@receiver(user_logged_in)
+def stamp_auth_generation(sender, request, user, **kwargs):
+    from core_app.auth_security import SESSION_KEY
+    generation = Profile.objects.filter(user=user).values_list("session_generation", flat=True).first()
+    if request is not None and generation is not None:
+        request.session[SESSION_KEY] = generation

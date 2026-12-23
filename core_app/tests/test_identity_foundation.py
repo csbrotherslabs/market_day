@@ -13,7 +13,8 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 
-from core_app.models import IdentityKey, Profile
+from core_app.models import IdentityKey, Profile, EmailChallenge
+from django.utils import timezone
 
 
 PASSWORD = "Synthetic!Test-2026-xQ"
@@ -105,14 +106,16 @@ class IdentityFoundationTests(TestCase):
         data["email"] = "new@example.invalid"
         self.client.post(reverse("profile"), data)
         actor.refresh_from_db()
-        self.assertEqual(actor.email, "new@example.invalid")
-        self.assertIsNone(authenticate(username="old@example.invalid", password=PASSWORD))
-        self.assertEqual(authenticate(username="new@example.invalid", password=PASSWORD), actor)
+        self.assertEqual(actor.email, "old@example.invalid")
+        self.assertTrue(EmailChallenge.objects.filter(user=actor, target_email="new@example.invalid").exists())
+        self.assertEqual(authenticate(username="old@example.invalid", password=PASSWORD), actor)
+        self.assertIsNone(authenticate(username="new@example.invalid", password=PASSWORD))
 
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
     def test_reset_does_not_use_username_as_email(self):
         from django.core import mail
-        User.objects.create_user("not-mailbox@example.invalid", email="actual@example.invalid", password=PASSWORD)
+        user = User.objects.create_user("not-mailbox@example.invalid", email="actual@example.invalid", password=PASSWORD)
+        Profile.objects.filter(user=user).update(verified_email=user.email, email_verified_at=timezone.now())
         self.client.post(reverse("password_reset"), {"email": "not-mailbox@example.invalid"})
         self.assertEqual(len(mail.outbox), 0)
         self.client.post(reverse("password_reset"), {"email": "ACTUAL@example.invalid"})
@@ -188,6 +191,7 @@ class IdentityMigrationTests(TransactionTestCase):
             if after not in current.loader.applied_migrations:
                 old_user.objects.all().delete()
                 current.migrate([after])
+            MigrationExecutor(connection).migrate([("core_app", "0016_auth_security")])
 
 
 @skipUnless(connection.vendor == "postgresql", "PostgreSQL concurrent uniqueness qualification")

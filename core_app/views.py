@@ -9,6 +9,7 @@ from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
+from django.views.decorators.debug import sensitive_post_parameters
 from .models import (
     Category,
     DeliveryAssignment,
@@ -26,6 +27,7 @@ from .models import (
 )
 from .utils.uploads import reverse_geocode_coordinates
 from .account_forms import AccountSettingsForm, RegistrationForm
+from .auth_security import allowed, issue_challenge, public_origin, email_verified
 
 
 def _get_user_city(request):
@@ -196,6 +198,7 @@ def category_products(request, category_id):
     })
 
 
+@sensitive_post_parameters("password")
 def login_view(request):
     if request.user.is_authenticated:
         return _redirect_authenticated_user(request.user)
@@ -212,11 +215,15 @@ def login_view(request):
     return render(request, 'core_app/login.html')
 
 
+@sensitive_post_parameters("password", "confirm_password")
 def register_view(request):
     if request.user.is_authenticated:
         return _redirect_authenticated_user(request.user)
 
     form = RegistrationForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and not allowed(request, "register", request.POST.get("email", "")):
+        messages.error(request, "Account could not be created. Try again later.")
+        return render(request, "core_app/register.html", {"form": RegistrationForm()})
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
         try:
@@ -230,12 +237,13 @@ def register_view(request):
                 profile.role = data["role"]
                 profile.phone = data["phone"]
                 profile.save(update_fields=["role", "phone"])
+                issue_challenge(user, profile, user.email, "verify", public_origin(request))
         except IntegrityError:
             # Validation is advisory; the database is the final concurrent arbiter.
             form.add_error(None, "Account could not be created. Check your identifiers and try again.")
         else:
             login(request, user)
-            messages.success(request, 'Account created successfully.')
+            messages.success(request, "Account created. Check your email to verify your address.")
             return _redirect_authenticated_user(user)
     return render(request, "core_app/register.html", {"form": form, "errors": form.errors})
 
@@ -249,6 +257,7 @@ def logout_view(request):
 
 
 @login_required
+@sensitive_post_parameters("current_password")
 def profile_view(request):
     if request.method == "POST":
         try:
@@ -259,9 +268,17 @@ def profile_view(request):
                 form = AccountSettingsForm(request.POST, request.FILES, user=user)
                 if form.is_valid():
                     data = form.cleaned_data
-                    for field in ("first_name", "last_name", "email"):
+                    profile.refresh_from_db()
+                    changing_email = data["email"] != user.email.strip().lower()
+                    if changing_email and not allowed(request, "email-change", user.pk):
+                        messages.error(request, "Unable to request email change. Try again later.")
+                        return redirect("/accounts/profile/?view=settings")
+                    for field in ("first_name", "last_name"):
                         setattr(user, field, data[field])
-                    user.save(update_fields=["first_name", "last_name", "email"])
+                    user.save(update_fields=["first_name", "last_name"])
+                    if changing_email:
+                        issue_challenge(user, profile, data["email"], "change", public_origin(request))
+                        messages.info(request, "Confirm the new email address using the link sent to it. Your current email remains unchanged.")
                     profile.phone = data["phone"]
                     profile.theme_preference = data["theme_preference"]
                     fields = ["phone", "theme_preference"]
@@ -281,6 +298,7 @@ def profile_view(request):
     return render(request, 'core_app/profile.html', {
         'profile': profile,
         'settings_view': request.GET.get('view') == 'settings',
+        'email_verified': email_verified(request.user, profile),
     })
 
 

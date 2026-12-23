@@ -4,7 +4,7 @@ from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import include, path, reverse_lazy
 from core_app.account_forms import UniqueEmailPasswordResetForm
-from core_app import views as core_views, pwa
+from core_app import views as core_views, pwa, security_views
 
 urlpatterns = [
     path('manifest.webmanifest', pwa.manifest, name='pwa_manifest'),
@@ -17,7 +17,11 @@ urlpatterns = [
     path('accounts/register/', core_views.register_view, name='register'),
     path('accounts/logout/', core_views.logout_view, name='logout'),
     path('accounts/profile/', core_views.profile_view, name='profile'),
-    path('accounts/password-reset/', auth_views.PasswordResetView.as_view(
+    path('accounts/email/verify/', security_views.request_verification, name='email_verify'),
+    path('accounts/email/link/<str:token>/', security_views.challenge_link, name='email_challenge_link'),
+    path('accounts/email/confirm/', security_views.challenge_confirm, name='email_challenge_confirm'),
+    path('accounts/security/signout-all/', security_views.signout_everywhere, name='signout_everywhere'),
+    path('accounts/password-reset/',  security_views.SecurePasswordResetView.as_view(
         form_class=UniqueEmailPasswordResetForm,
         template_name='core_app/password_reset_form.html',
         email_template_name='core_app/password_reset_email.txt',
@@ -25,7 +29,7 @@ urlpatterns = [
         success_url=reverse_lazy('password_reset_done')), name='password_reset'),
     path('accounts/password-reset/sent/', auth_views.PasswordResetDoneView.as_view(
         template_name='core_app/password_reset_done.html'), name='password_reset_done'),
-    path('accounts/password-reset/confirm/<uidb64>/<token>/', auth_views.PasswordResetConfirmView.as_view(
+    path('accounts/password-reset/confirm/<uidb64>/<token>/', security_views.SecurePasswordResetConfirmView.as_view(
         template_name='core_app/password_reset_confirm.html',
         success_url=reverse_lazy('password_reset_complete')), name='password_reset_confirm'),
     path('accounts/password-reset/complete/', auth_views.PasswordResetCompleteView.as_view(
