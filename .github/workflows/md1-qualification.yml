@@ -1,4 +1,4 @@
-name: MD1 release qualification
+name: Market Day release qualification
 
 on:
   pull_request:
@@ -83,6 +83,8 @@ jobs:
           python - <<'PY'
           import os
           os.environ.setdefault("DJANGO_SETTINGS_MODULE", "marketflow_project.settings")
+          from cryptography.fernet import Fernet
+          os.environ["STAFF_MFA_KEY"] = Fernet.generate_key().decode()
           import django
           django.setup()
           from django.core.checks import run_checks, WARNING
@@ -103,6 +105,9 @@ jobs:
           python manage.py seed_marketplace_demo --confirm-demo-database
           python manage.py seed_product_catalog
           python manage.py marketplace_acceptance --enforce-demo-budget
+          python manage.py check_identity_integrity
+          python manage.py check_role_grants
+          python manage.py check_identity_readiness
       - name: PostgreSQL, Redis and Celery smoke
         env:
           DJANGO_ENV: development
@@ -129,6 +134,8 @@ jobs:
           core_app.shopping_browser_acceptance
           core_app.buyer_browser_acceptance
           core_app.release_browser_acceptance
+          core_app.staff_browser_acceptance
+          core_app.identity_browser_acceptance
           --noinput
       - name: Dependency vulnerability audit
         if: ${{ !cancelled() }}

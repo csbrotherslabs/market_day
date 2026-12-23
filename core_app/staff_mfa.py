@@ -62,8 +62,21 @@ def mfa_satisfied(user):
     uid, generation, issued = proof
     if uid != user.pk or not isinstance(issued, int) or not 0 <= int(time.time()) - issued < MAX_AGE:
         return False
-    return (StaffMFA.objects.filter(user_id=uid, enabled_at__isnull=False,
-        user__is_active=True, user__profile__session_generation=generation).exclude(secret="").exists())
+    encrypted = StaffMFA.objects.filter(user_id=uid, enabled_at__isnull=False,
+        user__is_active=True, user__profile__session_generation=generation).exclude(secret="").values_list("secret", flat=True).first()
+    # A missing, invalid or replaced key must invalidate existing privileged
+    # proofs too, not merely prevent the next authenticator enrollment.
+    return usable_factor(encrypted)
+
+
+def usable_factor(encrypted):
+    if not encrypted:
+        return False
+    try:
+        raw = cipher().decrypt(encrypted.encode())
+        return len(base64.b32decode(raw)) == 20
+    except (InvalidToken, ValidationError, ValueError, TypeError):
+        return False
 
 
 def approved_staff(user, role):
