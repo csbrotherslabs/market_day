@@ -1301,3 +1301,23 @@ class DispatchRouteRevision(models.Model):
         constraints = [models.UniqueConstraint(fields=["run","revision"], name="md7_route_revision_unique"),
             models.CheckConstraint(condition=models.Q(revision__gte=1, reason__in=("INITIAL","RECALCULATE","RECOVERY")),
                 name="md7_route_revision_bounds")]
+
+
+class DeliveryCommunication(models.Model):
+    """Fixed, non-sensitive delivery coordination; exact custody version."""
+    BUYER_CODES = (("READY", "I am ready to receive the order"), ("CONTACT_SUPPORT", "I need help with delivery"))
+    DRIVER_CODES = (("ON_WAY", "I am on my way"), ("NEAR_LANDMARK", "I am near the delivery landmark"),
+                    ("RECIPIENT_CHECK", "Please be ready to receive the order"), ("CONTACT_SUPPORT", "I need help with delivery"))
+    dispatch = models.ForeignKey(CustodyDispatch, on_delete=models.PROTECT, related_name="communications")
+    sender = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    role = models.CharField(max_length=6, choices=(("BUYER","Buyer"),("DRIVER","Driver")))
+    code = models.CharField(max_length=20, choices=tuple(dict(BUYER_CODES + DRIVER_CODES).items()))
+    key = models.UUIDField(unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=(
+            models.Q(role="BUYER", code__in=("READY","CONTACT_SUPPORT")) |
+            models.Q(role="DRIVER", code__in=("ON_WAY","NEAR_LANDMARK","RECIPIENT_CHECK","CONTACT_SUPPORT"))
+        ), name="md7_communication_role_code")]
+        indexes = [models.Index(fields=["dispatch","-created_at"], name="md7_communication_recent")]
