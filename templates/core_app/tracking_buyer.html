@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% load static %}
+{% block title %}Track order #{{ order.pk }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/shopping.css' %}"><link rel="stylesheet" href="{% static 'css/buyer-account.css' %}">{% endblock %}
+{% block content %}
+<section class="shop-page buyer-page">
+<a class="shop-secondary" href="{% url 'buyer_order_detail' order.pk %}">← Order details</a>
+<header class="shop-heading"><div><h1>Track order #{{ order.pk }}</h1><p>{{ order.get_status_display }}</p></div></header>
+<section class="shop-panel shop-section" id="buyer-live-tracking" data-status="{% url 'buyer_tracking_status' order.pk %}" data-socket="/ws/delivery-tracking/{{ order.pk|stringformat:'s' }}/">
+<h2>Delivery progress</h2>
+<p id="buyer-tracking-status" role="status" aria-live="polite">{% if tracking_enabled %}Connecting to delivery updates…{% else %}Live tracking is not configured.{% endif %}</p>
+<p id="buyer-tracking-estimate"></p>
+<p class="shop-muted">Only updates for your own selected delivery stop are shared. Location and timing are approximate; delivery confirmation comes from the recorded handoff.</p>
+</section>
+</section>
+{% if tracking_enabled %}<script src="{% static 'js/md7-buyer-tracking.js' %}" defer></script>{% endif %}
+{% endblock %}
