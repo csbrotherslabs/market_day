@@ -107,7 +107,10 @@ def issue_quote(user, items, total, *, cart_context=None):
 
 
 @transaction.atomic
-def place_order(user, cart, token, address, landmark, phone, *, cart_context=None):
+def place_order(user, cart, token, address, landmark, phone, *, cart_context=None, procurement_version=0):
+    from django.conf import settings
+    if type(procurement_version) is not int or procurement_version not in (0, 1) or (procurement_version and settings.DJANGO_ENV not in ("development", "test")):
+        raise ValueError("Procurement checkout is not enabled.")
     try:
         if not isinstance(token, str) or len(token) > 64000:
             raise ValueError("Invalid checkout quote.")
@@ -131,7 +134,7 @@ def place_order(user, cart, token, address, landmark, phone, *, cart_context=Non
             signed.get("fingerprint") != record.fingerprint or not snapshot_valid(record)):
         raise ValueError("Checkout quote expired or invalid. Review the current cart.")
     if previous:
-        if previous.checkout_quote_id != record.pk:
+        if previous.checkout_quote_id != record.pk or previous.procurement_version != procurement_version:
             raise ValueError("Checkout quote is inconsistent. Contact support.")
         return previous, False
     if record.cart_context != cart_context:
@@ -148,7 +151,7 @@ def place_order(user, cart, token, address, landmark, phone, *, cart_context=Non
     if len(markets) != 1:
         raise ValueError("Please check out products from one market at a time.")
     order = Order.objects.create(buyer=user, market_id=markets.pop(), status="CREATED",
-        checkout_key=record.pk, checkout_quote=record, seller_decomposition_version=DECOMPOSITION_VERSION, lifecycle_version=1,
+        checkout_key=record.pk, checkout_quote=record, seller_decomposition_version=DECOMPOSITION_VERSION, lifecycle_version=1, procurement_version=procurement_version,
         delivery_address=address, delivery_landmark=landmark,
         delivery_phone=phone, subtotal=subtotal, delivery_fee=fee, total=total)
     record_order_created(order, actor=user)
@@ -163,6 +166,9 @@ def place_order(user, cart, token, address, landmark, phone, *, cart_context=Non
             qty_requested=qty, unit_snapshot=product.unit, reserved_qty=qty,
             unit_price=item["unit_price"], line_total=item["line_total"])
         reserve_item(product, line, user)
+    if procurement_version:
+        from core_app.procurement import materialize_locked
+        materialize_locked(order)
     return order, True
 
 
@@ -171,6 +177,8 @@ def cancel_locked_order(order, *, actor=None):
     """Only pre-QA cancellation releases stock, once under order and offer locks."""
     Order.objects.select_for_update().get(pk=order.pk)
     order.refresh_from_db()
+    if order.procurement_version:
+        raise ValueError("Procurement order cancellation is blocked until reconciliation is implemented.")
     if order.status == "CANCELLED":
         return False
     if order.status not in ("CREATED", "SELLER_CONFIRMED"):

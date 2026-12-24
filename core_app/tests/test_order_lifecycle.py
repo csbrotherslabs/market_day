@@ -184,14 +184,18 @@ class LifecycleMigrationTests(TransactionTestCase):
         saved = old.get_model("core_app", "Order").objects.create(buyer_id=buyer.pk, status="QA_PARTIAL", total=D("22.52"))
         try:
             MigrationExecutor(connection).migrate([after])
-            current = Order.objects.get(pk=saved.pk)
+            migrated = MigrationExecutor(connection)
+            historical = migrated.loader.project_state([after]).apps.get_model("core_app", "Order")
+            current = historical.objects.get(pk=saved.pk)
             self.assertEqual((current.lifecycle_version, current.lifecycle_revision, current.status, current.total),
                              (0, 0, "QA_PARTIAL", D("22.52")))
             self.assertFalse(current.lifecycle_events.exists())
+            migrated.migrate(migrated.loader.graph.leaf_nodes())
+            current = Order.objects.get(pk=saved.pk)
             set_order_status(current, "DISPUTED", action="OPS_DISPUTE", actor=User.objects.get(pk=buyer.pk))
             with self.assertRaisesMessage(RuntimeError, "preserve it"):
                 MigrationExecutor(connection).migrate([before])
-            self.assertEqual(current.lifecycle_events.count(), 1)
+            self.assertEqual(historical.objects.get(pk=saved.pk).lifecycle_events.count(), 1)
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())

@@ -56,6 +56,8 @@ def record_order_created(order, *, actor=None):
 
 
 def _evidence(order, status, action, actor):
+    if order.procurement_version and status not in ("CREATED", "SELLER_CONFIRMED", "DISPUTED"):
+        return False  # Explicit MD5.B stop gate; E must integrate verified handoff.
     if order.seller_decomposition_version:
         from core_app.seller_orders import groups_consistent
         prior = order.status

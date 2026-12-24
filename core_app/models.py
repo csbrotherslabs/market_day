@@ -7,7 +7,7 @@ from core_app.measurements import offer_measurement, decimal_text
 from core_app.utils.uploads import delivery_proof_image_path, profile_image_upload_path, qa_inspection_image_path, review_image_path, seller_product_image_path, seller_profile_image_path, seller_store_image_path
 
 class Profile(models.Model):
-    ROLE_CHOICES = [('BUYER','Buyer'),('SELLER','Seller'),('DRIVER','Driver'),('QA','QA Analyst'),('SUPER_USER','Super User'),('ADMIN_STAFF','Admin Staff')]
+    ROLE_CHOICES = [('BUYER','Buyer'),('SELLER','Seller'),('DRIVER','Driver'),('QA','QA Analyst'),('ERRAND','Errand personnel'),('SUPER_USER','Super User'),('ADMIN_STAFF','Admin Staff')]
     user = models.OneToOneField(User, on_delete=models.CASCADE)
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='BUYER')
     phone = models.CharField(max_length=30, blank=True)
@@ -68,6 +68,11 @@ class DriverProfile(models.Model):
 
 class QAProfile(models.Model):
     user=models.OneToOneField(User,on_delete=models.CASCADE); region=models.CharField(max_length=100,blank=True); active=models.BooleanField(default=True)
+
+class ErrandProfile(models.Model):
+    user = models.OneToOneField(User, on_delete=models.PROTECT)
+    active = models.BooleanField(default=True)
+
 
 class CatalogProduct(models.Model):
     code = models.SlugField(max_length=80, unique=True)
@@ -207,6 +212,7 @@ class CheckoutQuote(models.Model):
 
 
 class Order(models.Model):
+    procurement_version = models.PositiveSmallIntegerField(default=0, editable=False)
     lifecycle_version = models.PositiveSmallIntegerField(default=0, editable=False)
     lifecycle_revision = models.PositiveBigIntegerField(default=0, editable=False)
     seller_decomposition_version = models.PositiveSmallIntegerField(default=0, editable=False)
@@ -220,7 +226,8 @@ class Order(models.Model):
             models.Q(checkout_key__isnull=False) & models.Q(checkout_key=models.F("checkout_quote_id"))),
             name="order_checkout_quote_key_match"),
             models.CheckConstraint(condition=models.Q(seller_decomposition_version__in=(0, 1)), name="order_seller_decomposition_version"),
-            models.CheckConstraint(condition=models.Q(lifecycle_version__in=(0, 1)), name="order_lifecycle_version")]
+            models.CheckConstraint(condition=models.Q(lifecycle_version__in=(0, 1)), name="order_lifecycle_version"),
+            models.CheckConstraint(condition=models.Q(procurement_version=0) | models.Q(procurement_version=1, lifecycle_version=1, seller_decomposition_version=1, market__isnull=False, checkout_quote__isnull=False, status__in=("CREATED", "SELLER_CONFIRMED", "DISPUTED")), name="procurement_batch_b_order_gate")]
 
 
 class OrderTrackingEvent(models.Model):
@@ -506,6 +513,7 @@ class RoleGrant(models.Model):
                 models.Q(role="SELLER", scope="OWNED") |
                 models.Q(role="DRIVER", scope="ASSIGNED") |
                 models.Q(role="QA", scope__in=("MARKET", "LEGACY_REGION")) |
+                models.Q(role="ERRAND", scope="MARKET") |
                 models.Q(role="PERSONNEL_REVIEWER", scope="MARKET") |
                 models.Q(role="ADMIN_STAFF", scope__in=("LEGACY_OPS", "MARKET", "COUNTRY", "GLOBAL")) |
                 models.Q(role="STAFF_GOVERNOR", scope="GLOBAL") |
@@ -529,7 +537,7 @@ class RoleGrant(models.Model):
             models.CheckConstraint(condition=~models.Q(scope__in=("LEGACY_REGION","LEGACY_OPS","PREVIEW")) |
                                    models.Q(source__in=("MIGRATED","DEVELOPMENT")),
                                    name="role_grant_legacy_source"),
-            models.CheckConstraint(condition=~models.Q(role__in=("PERSONNEL_REVIEWER","STAFF_GOVERNOR")) | models.Q(source__in=("DEVELOPMENT","APPROVED")),
+            models.CheckConstraint(condition=~models.Q(role__in=("PERSONNEL_REVIEWER","STAFF_GOVERNOR","ERRAND")) | models.Q(source__in=("DEVELOPMENT","APPROVED")),
                                    name="role_grant_reviewer_source"),
             models.UniqueConstraint(fields=["user", "role", "scope"], condition=models.Q(market__isnull=True, country__isnull=True, revoked_at__isnull=True),
                                     name="role_grant_unique_unscoped_live"),
@@ -541,7 +549,7 @@ class RoleGrant(models.Model):
 
 
 class PersonnelApplication(models.Model):
-    ROLES = [("SELLER", "Seller"), ("DRIVER", "Driver"), ("QA", "Quality assurance"), ("ADMIN_STAFF", "Operations staff")]
+    ROLES = [("SELLER", "Seller"), ("DRIVER", "Driver"), ("QA", "Quality assurance"), ("ADMIN_STAFF", "Operations staff"), ("ERRAND", "Errand personnel")]
     STATES = [(key, label) for key, label in (
         ("INVITED", "Invited"), ("SUBMITTED", "Awaiting review"), ("APPROVED", "Approved"),
         ("REJECTED", "Declined"), ("WITHDRAWN", "Withdrawn"))]
@@ -565,16 +573,16 @@ class PersonnelApplication(models.Model):
         constraints = [
             models.CheckConstraint(condition=(
                 models.Q(role__in=("SELLER", "DRIVER"), invited_by__isnull=True) |
-                models.Q(role__in=("QA", "ADMIN_STAFF"), invited_by__isnull=False)
+                models.Q(role__in=("QA", "ADMIN_STAFF", "ERRAND"), invited_by__isnull=False)
             ), name="personnel_invitation_role"),
             models.CheckConstraint(condition=(
                 models.Q(status__in=("INVITED", "SUBMITTED", "WITHDRAWN"), reviewed_by__isnull=True, reviewed_at__isnull=True, grant__isnull=True) |
                 models.Q(status="REJECTED", reviewed_by__isnull=False, reviewed_at__isnull=False, grant__isnull=True) |
                 models.Q(status="APPROVED", reviewed_by__isnull=False, reviewed_at__isnull=False, role="ADMIN_STAFF") |
-                models.Q(status="APPROVED", reviewed_by__isnull=False, reviewed_at__isnull=False, role__in=("SELLER", "DRIVER", "QA"), grant__isnull=False)
+                models.Q(status="APPROVED", reviewed_by__isnull=False, reviewed_at__isnull=False, role__in=("SELLER", "DRIVER", "QA", "ERRAND"), grant__isnull=False)
             ), name="personnel_decision_state"),
             models.UniqueConstraint(fields=["user", "role"], condition=models.Q(status__in=("INVITED", "SUBMITTED"), role__in=("SELLER", "DRIVER")), name="personnel_pending_commercial"),
-            models.UniqueConstraint(fields=["user", "role", "market"], condition=models.Q(status__in=("INVITED", "SUBMITTED"), role__in=("QA", "ADMIN_STAFF")), name="personnel_pending_market"),
+            models.UniqueConstraint(fields=["user", "role", "market"], condition=models.Q(status__in=("INVITED", "SUBMITTED"), role__in=("QA", "ADMIN_STAFF", "ERRAND")), name="personnel_pending_market"),
         ]
         indexes = [models.Index(fields=["market", "status", "created_at"], name="personnel_review_queue")]
 
@@ -583,14 +591,14 @@ class OperationalCapability(models.Model):
     CODES = [(key, key.replace("_", " ").title()) for key in (
         "ORDER_READ", "ORDER_DISPATCH", "ORDER_CANCEL", "ORDER_DISPUTE",
         "EVIDENCE_READ", "CASE_READ", "CASE_DECIDE", "MARKET_READ",
-        "PEOPLE_READ", "CATALOG_READ", "CATALOG_REVIEW", "AUDIT_READ")]
+        "PEOPLE_READ", "CATALOG_READ", "CATALOG_REVIEW", "AUDIT_READ", "PROCUREMENT_READ", "PROCUREMENT_ASSIGN")]
     grant = models.ForeignKey(RoleGrant, on_delete=models.PROTECT, related_name="capabilities")
     code = models.CharField(max_length=24, choices=CODES)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["grant", "code"], name="unique_operational_capability"),
-            models.CheckConstraint(condition=models.Q(code__in=("ORDER_READ","ORDER_DISPATCH","ORDER_CANCEL","ORDER_DISPUTE","EVIDENCE_READ","CASE_READ","CASE_DECIDE","MARKET_READ","PEOPLE_READ","CATALOG_READ","CATALOG_REVIEW","AUDIT_READ")), name="valid_operational_capability"),
+            models.CheckConstraint(condition=models.Q(code__in=("ORDER_READ","ORDER_DISPATCH","ORDER_CANCEL","ORDER_DISPUTE","EVIDENCE_READ","CASE_READ","CASE_DECIDE","MARKET_READ","PEOPLE_READ","CATALOG_READ","CATALOG_REVIEW","AUDIT_READ","PROCUREMENT_READ","PROCUREMENT_ASSIGN")), name="valid_operational_capability"),
         ]
 
 
@@ -637,3 +645,77 @@ class ShoppingCart(models.Model):
     items = models.JSONField(default=dict)
     revision = models.PositiveBigIntegerField(default=0)
     needs_reset = models.BooleanField(default=False)
+
+
+class ProcurementTask(models.Model):
+    """One planned collection per observed seller order; B has no spend authority."""
+    STATES = [(x, x.title()) for x in ("PENDING", "ASSIGNED", "ACCEPTED")]
+    seller_order = models.OneToOneField(SellerOrder, on_delete=models.PROTECT, related_name="procurement_task")
+    status = models.CharField(max_length=16, choices=STATES, default="PENDING")
+    revision = models.PositiveBigIntegerField(default=0, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(status__in=("PENDING", "ASSIGNED", "ACCEPTED")), name="procurement_b_task_status")]
+        indexes = [models.Index(fields=["status", "id"], name="procurement_task_queue_idx")]
+
+
+class ProcurementLine(models.Model):
+    """Identity links to immutable MD4 line snapshots, never a second price/stock record."""
+    task = models.ForeignKey(ProcurementTask, on_delete=models.PROTECT, related_name="lines")
+    order_item = models.OneToOneField(OrderItem, on_delete=models.PROTECT, related_name="procurement_line")
+
+
+class ProcurementAssignment(models.Model):
+    """Retain attempts rather than overwriting personnel or assignment history."""
+    STATES = [(x, x.title()) for x in ("ASSIGNED", "ACCEPTED", "DECLINED", "WITHDRAWN")]
+    task = models.ForeignKey(ProcurementTask, on_delete=models.PROTECT, related_name="assignments")
+    worker = models.ForeignKey(User, on_delete=models.PROTECT, related_name="procurement_assignments")
+    assigned_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    status = models.CharField(max_length=16, choices=STATES, default="ASSIGNED")
+    assigned_at = models.DateTimeField(auto_now_add=True)
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["task"], condition=models.Q(closed_at__isnull=True), name="procurement_one_live_assignment"),
+            models.CheckConstraint(condition=~models.Q(worker=models.F("assigned_by")), name="procurement_no_self_assignment"),
+            models.CheckConstraint(condition=(
+                models.Q(status="ASSIGNED", accepted_at__isnull=True, closed_at__isnull=True) |
+                models.Q(status="ACCEPTED", accepted_at__isnull=False, closed_at__isnull=True) |
+                models.Q(status="DECLINED", accepted_at__isnull=True, closed_at__isnull=False) |
+                models.Q(status="WITHDRAWN", closed_at__isnull=False)
+            ), name="procurement_assignment_state"),
+        ]
+        indexes = [models.Index(fields=["worker", "closed_at", "task"], name="procurement_worker_queue_idx")]
+
+
+class ProcurementEvent(models.Model):
+    """Append-only command evidence; idempotency key is scoped to the task."""
+    ACTIONS = [(x, x.title()) for x in ("ASSIGN", "ACCEPT", "DECLINE", "WITHDRAW", "REASSIGN")]
+    task = models.ForeignKey(ProcurementTask, on_delete=models.PROTECT, related_name="events")
+    actor = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    assignment = models.ForeignKey(ProcurementAssignment, on_delete=models.PROTECT, related_name="events")
+    key = models.UUIDField(editable=False)
+    revision = models.PositiveBigIntegerField()
+    action = models.CharField(max_length=16, choices=ACTIONS)
+    from_status = models.CharField(max_length=16, choices=ProcurementTask.STATES)
+    to_status = models.CharField(max_length=16, choices=ProcurementTask.STATES)
+    payload_hash = models.CharField(max_length=64, editable=False)
+    reason = models.CharField(max_length=20, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["task", "key"], name="procurement_command_key"),
+            models.UniqueConstraint(fields=["task", "revision"], name="procurement_event_revision"),
+            models.CheckConstraint(condition=models.Q(revision__gt=0), name="procurement_event_positive_revision"),
+            models.CheckConstraint(condition=(
+                models.Q(action="ASSIGN", from_status="PENDING", to_status="ASSIGNED") |
+                models.Q(action="ACCEPT", from_status="ASSIGNED", to_status="ACCEPTED") |
+                models.Q(action="DECLINE", from_status="ASSIGNED", to_status="PENDING") |
+                models.Q(action="WITHDRAW", from_status__in=("ASSIGNED", "ACCEPTED"), to_status="PENDING") |
+                models.Q(action="REASSIGN", from_status__in=("ASSIGNED", "ACCEPTED"), to_status="ASSIGNED")
+            ), name="procurement_event_graph"),
+        ]

@@ -8,11 +8,11 @@ from django.utils import timezone
 from core_app.auth_security import email_verified
 from core_app.grants import grants_for
 from core_app.models import (Market, PersonnelApplication as Application, Profile,
-                             RoleGrant, SellerProfile, DriverProfile, QAProfile)
+                             RoleGrant, SellerProfile, DriverProfile, QAProfile, ErrandProfile)
 from core_app.services import record_audit
 
 COMMERCIAL = ("SELLER", "DRIVER")
-INVITED = ("QA", "ADMIN_STAFF")
+INVITED = ("QA", "ADMIN_STAFF", "ERRAND")
 PENDING = ("INVITED", "SUBMITTED")
 
 
@@ -41,7 +41,7 @@ def _verified(user):
 
 def _existing(user, role, market):
     grants = RoleGrant.objects.filter(user=user, role=role, revoked_at__isnull=True)
-    if role == "QA":
+    if role in ("QA", "ERRAND"):
         grants = grants.filter(market=market) | grants.filter(scope="LEGACY_REGION")
     if role == "ADMIN_STAFF":
         return grants.filter(scope="MARKET",market=market).exists() or Application.objects.filter(
@@ -139,14 +139,14 @@ def review(actor, app_id, action, reason):
         if approved and app.invited_by_id and not grants_for(app.invited_by, "PERSONNEL_REVIEWER").filter(source="APPROVED", market=app.market).exists():
             raise ValidationError("Invitation was not issued under approved authority.")
         if app.role != "ADMIN_STAFF":
-            model = {"SELLER": SellerProfile, "DRIVER": DriverProfile, "QA": QAProfile}[app.role]
-            defaults = {"market": app.market} if app.role == "SELLER" else {"region": app.market.region}
+            model = {"SELLER": SellerProfile, "DRIVER": DriverProfile, "QA": QAProfile, "ERRAND": ErrandProfile}[app.role]
+            defaults = {"market": app.market} if app.role == "SELLER" else {} if app.role == "ERRAND" else {"region": app.market.region}
             if app.role == "DRIVER":
                 defaults["available"] = False
             profile, _ = model.objects.get_or_create(user=user, defaults=defaults)
             if not profile.active:
                 raise ValidationError("Existing inactive personnel profile requires separate review.")
-            scope = {"SELLER": "OWNED", "DRIVER": "ASSIGNED", "QA": "MARKET"}[app.role]
+            scope = {"SELLER": "OWNED", "DRIVER": "ASSIGNED", "QA": "MARKET", "ERRAND": "MARKET"}[app.role]
             app.grant = RoleGrant.objects.create(user=user, role=app.role, scope=scope,
                 market=app.market if scope == "MARKET" else None, source="APPROVED" if approved else "DEVELOPMENT")
             record_audit(actor, "personnel.grant.issued", app.grant, reason=reason)
@@ -173,7 +173,7 @@ def lifecycle(actor, app_id, action, reason):
         from core_app.staff_mfa import approved_staff
         if not approved_staff(actor, "PERSONNEL_REVIEWER").filter(source="APPROVED", market=app.market).exists() or app.role == "ADMIN_STAFF":
             raise PermissionDenied("Approved grant requires authorized lifecycle review")
-    if grant.role == "QA" and grant.market_id != app.market_id:
+    if grant.role in ("QA", "ERRAND") and grant.market_id != app.market_id:
         raise PermissionDenied("Grant market mismatch")
     if action == "suspend" and grant.status == "ACTIVE" and reason in ("POLICY", "SAFETY", "REQUESTED"):
         grant.status = "SUSPENDED"
@@ -181,7 +181,7 @@ def lifecycle(actor, app_id, action, reason):
         if (_verified(user) != app.verification_at or not app.market.active or
                 (grant.expires_at and grant.expires_at <= timezone.now())):
             raise ValidationError("Identity, scope or expiry requires a new review.")
-        model = {"SELLER": SellerProfile, "DRIVER": DriverProfile, "QA": QAProfile}[app.role]
+        model = {"SELLER": SellerProfile, "DRIVER": DriverProfile, "QA": QAProfile, "ERRAND": ErrandProfile}[app.role]
         if not model.objects.filter(user=user, active=True).exists():
             raise ValidationError("Personnel profile is inactive.")
         grant.status = "ACTIVE"

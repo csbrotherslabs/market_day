@@ -31,9 +31,9 @@ def create_groups(order, snapshot):
     return {group.seller_id: group for group in groups}
 
 
-def aggregate_status(groups):
+def aggregate_status(groups, *, procurement_version=0):
     if all(group.stage == "READY" for group in groups):
-        return "QA_PENDING"
+        return "SELLER_CONFIRMED" if procurement_version else "QA_PENDING"
     if all(group.stage in ("CONFIRMED", "READY") for group in groups):
         return "SELLER_CONFIRMED"
     return "CREATED"
@@ -88,7 +88,7 @@ def groups_consistent(order, groups, lines, *, quote=None):
         if any(group.stage == "CANCELLED" for group in groups):
             return False
         if order.status in OPEN:
-            return aggregate_status(groups) == order.status
+            return aggregate_status(groups, procurement_version=order.procurement_version) == order.status
         if order.status in AFTER_HANDOFF:
             return aggregate_status(groups) == "QA_PENDING"
         # Operations may dispute before or after QA; do not invent preparation.
@@ -133,7 +133,7 @@ def transition_group(order, seller, action, actor):
     group.save(update_fields=fields)
     group.items.filter(seller_id=seller.pk, order_id=order.pk).update(seller_stage=group.stage)
     record_audit(actor, "order.seller." + group.stage.lower(), group)
-    set_order_status(order, aggregate_status(groups), action="SELLER_PREPARE", actor=actor)
+    set_order_status(order, aggregate_status(groups, procurement_version=order.procurement_version), action="SELLER_PREPARE", actor=actor)
     return True
 
 

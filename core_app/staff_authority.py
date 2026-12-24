@@ -8,7 +8,7 @@ from core_app.auth_security import email_verified, revoke_sessions
 from core_app.grants import grants_for
 from core_app.models import (RoleGrant, Market, Country, OperationalCapability, StaffAuthorityChange,
                              PersonnelApplication, StaffMFA, Profile)
-from core_app.operations_policy import GLOBAL_CODES, LOCAL_CODES
+from core_app.operations_policy import GLOBAL_CODES, LOCAL_CODES, PROCUREMENT_CODES
 from core_app.staff_mfa import mfa_satisfied
 from core_app.services import record_audit
 
@@ -57,6 +57,10 @@ def _validate(user, proposal):
             raise ValidationError("Invalid permission list")
         if role == "ADMIN_STAFF":
             allowed = LOCAL_CODES if scope in ("MARKET", "COUNTRY") else GLOBAL_CODES if scope == "GLOBAL" else set()
+            if scope != "MARKET":
+                allowed = allowed - PROCUREMENT_CODES
+            if "PROCUREMENT_ASSIGN" in codes and "PROCUREMENT_READ" not in codes:
+                raise ValidationError("Procurement assignment requires procurement read")
             if not codes or not set(codes) <= allowed:
                 raise ValidationError("Permissions do not match the chosen scope")
             if any(code in codes for code in ("ORDER_DISPATCH","ORDER_CANCEL","ORDER_DISPUTE","EVIDENCE_READ")) and "ORDER_READ" not in codes:

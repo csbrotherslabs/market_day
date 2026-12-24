@@ -26,7 +26,7 @@ class Command(BaseCommand):
         self.stdout.write(f"Revoked grants retained: {RoleGrant.objects.filter(status='REVOKED').count()}")
         if "core_app_staffmfa" in connection.introspection.table_names():
             from core_app.models import StaffMFA, StaffAuthorityChange
-            approved_staff = RoleGrant.objects.filter(role__in=("QA","ADMIN_STAFF","PERSONNEL_REVIEWER","DJANGO_ADMIN","STAFF_GOVERNOR"),source="APPROVED",status="ACTIVE")
+            approved_staff = RoleGrant.objects.filter(role__in=("ERRAND","QA","ADMIN_STAFF","PERSONNEL_REVIEWER","DJANGO_ADMIN","STAFF_GOVERNOR"),source="APPROVED",status="ACTIVE")
             self.stdout.write(f"Approved active staff grants: {approved_staff.count()}")
             self.stdout.write(f"Approved staff accounts without enrolled MFA: {approved_staff.exclude(user_id__in=StaffMFA.objects.filter(enabled_at__isnull=False).values('user_id')).values('user_id').distinct().count()}")
             self.stdout.write(f"Pending authority proposals: {StaffAuthorityChange.objects.filter(decided_at__isnull=True).count()}")

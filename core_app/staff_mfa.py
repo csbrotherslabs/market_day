@@ -18,7 +18,7 @@ from core_app.models import Profile, StaffMFA
 from core_app.services import record_audit
 
 SESSION = "md2_staff_mfa"
-STAFF_ROLES = ("QA", "ADMIN_STAFF", "DJANGO_ADMIN", "PERSONNEL_REVIEWER", "STAFF_GOVERNOR")
+STAFF_ROLES = ("ERRAND", "QA", "ADMIN_STAFF", "DJANGO_ADMIN", "PERSONNEL_REVIEWER", "STAFF_GOVERNOR")
 MAX_AGE = 8 * 3600
 
 
@@ -84,9 +84,9 @@ def approved_staff(user, role):
     if mfa_satisfied(user):
         return rows
     # Legacy fixtures only: no approved scope, production, or new scoped operations bypass.
-    if settings.DJANGO_ENV != "production":
+    if settings.DJANGO_ENV != "production" and role != "ERRAND":
         return rows.filter(source="DEVELOPMENT", scope__in=("LEGACY_OPS", "LEGACY_REGION", "TECHNICAL", "MARKET")).exclude(
-            role="ADMIN_STAFF", scope="MARKET")
+            role="ADMIN_STAFF", scope="MARKET").exclude(role="ERRAND")
     return rows.none()
 
 

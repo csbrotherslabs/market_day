@@ -9,8 +9,8 @@ from django.utils import timezone
 from core_app.models import RoleGrant
 
 WORKSPACE_SESSION_KEY = "md2_workspace_role"
-WORKSPACE_ROLES = ("BUYER", "SELLER", "QA", "DRIVER", "ADMIN_STAFF", "SUPER_USER")
-DEFAULT_PRIORITY = ("SELLER", "QA", "DRIVER", "ADMIN_STAFF", "SUPER_USER", "BUYER")
+WORKSPACE_ROLES = ("BUYER", "SELLER", "QA", "ERRAND", "DRIVER", "ADMIN_STAFF", "SUPER_USER")
+DEFAULT_PRIORITY = ("SELLER", "QA", "ERRAND", "DRIVER", "ADMIN_STAFF", "SUPER_USER", "BUYER")
 ROLE_SCOPE = {"BUYER": "SELF", "SELLER": "OWNED", "DRIVER": "ASSIGNED",
               "ADMIN_STAFF": "LEGACY_OPS", "SUPER_USER": "PREVIEW", "DJANGO_ADMIN": "TECHNICAL"}
 
@@ -99,12 +99,12 @@ def provision_development_grant(user, role, *, market=None, region="", audit=Tru
         raise PermissionDenied("Development provisioning is disabled")
     if role == "STAFF_GOVERNOR" or role not in dict(RoleGrant.ROLE_CHOICES):
         raise ValidationError("Unknown role")
-    scope = ("MARKET" if market else "LEGACY_REGION") if role in ("QA", "PERSONNEL_REVIEWER") else ROLE_SCOPE[role]
+    scope = ("MARKET" if market else "LEGACY_REGION") if role in ("QA", "PERSONNEL_REVIEWER", "ERRAND") else ROLE_SCOPE[role]
     if role == "QA" and not market and not region.strip():
         raise ValidationError("QA requires a market or explicit legacy region")
-    if role == "PERSONNEL_REVIEWER" and (not market or region):
+    if role in ("PERSONNEL_REVIEWER", "ERRAND") and (not market or region):
         raise ValidationError("Reviewer requires an explicit market")
-    if role not in ("QA", "PERSONNEL_REVIEWER") and (market or region):
+    if role not in ("QA", "PERSONNEL_REVIEWER", "ERRAND") and (market or region):
         raise ValidationError("Scope does not apply to this role")
     if market and region:
         raise ValidationError("Choose one QA scope")

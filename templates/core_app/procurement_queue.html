@@ -1,0 +1,12 @@
+{% extends "qa_app/workspace_base.html" %}
+{% block title %}Procurement assignments{% endblock %}
+{% block qa_content %}
+<header class="shop-heading"><div><h1>{% if operations %}Procurement assignments{% else %}My collection assignments{% endif %}</h1><p>Preparation only. Purchasing and handoff are not enabled.</p></div></header>
+<section class="shop-panel qa-section">
+{% for task in page %}
+<article class="qa-queue-row"><div><strong>Task #{{ task.pk }}</strong><p>{{ task.seller_order__order__market__name }}</p></div><div><span class="qa-state">{{ task.status|title }}</span></div>
+{% if operations %}<a class="shop-primary" href="{% url 'procurement_dispatch_task' task.pk %}">View assignment</a>{% else %}<a class="shop-primary" href="{% url 'procurement_task' task.pk %}">View assignment</a>{% endif %}</article>
+{% empty %}<div class="qa-empty"><h2>No assignments</h2><p>Eligible tasks will appear here in the preparation workspace.</p></div>{% endfor %}
+{% if page.has_other_pages %}<nav class="qa-pagination" aria-label="Pagination">{% if page.has_previous %}<a class="shop-secondary" href="?page={{ page.previous_page_number }}">Previous</a>{% endif %}<span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a class="shop-secondary" href="?page={{ page.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
+</section>
+{% endblock %}
