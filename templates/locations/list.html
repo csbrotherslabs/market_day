@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% load static %}
+{% block title %}{% if buyer %}Saved addresses{% else %}Registered locations{% endif %} | Market Day{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/locations.css' %}">{% endblock %}
+{% block content %}
+<section class="geo-workspace">
+  <header class="geo-heading"><div><h1>{% if buyer %}Saved addresses{% else %}Registered locations{% endif %}</h1><p>{% if buyer %}Manage your private delivery destinations. Checkout integration comes later.{% else %}Manage authorized marketplace locations.{% endif %}</p></div>{% if can_create %}<a class="btn btn-primary" href="{% url 'geo_location_new' %}">Add location</a>{% endif %}</header>
+  <div class="geo-cards">
+  {% for loc, editable in rows %}
+    <article class="geo-card"><div class="geo-heading"><h2>{{ loc.label }}</h2>{% if loc.is_default %}<span class="geo-tag">Default</span>{% endif %}</div>
+    <p>{{ loc.get_kind_display }}{% if loc.store %} · {{ loc.store.name }}{% endif %}{% if loc.market %} · {{ loc.market.name }}{% endif %}</p>
+    <p>{{ loc.address }}{% if loc.community %} · {{ loc.community }}{% endif %} {{ loc.city }} {{ loc.region }} · {{ loc.country.name }}</p>
+    {% if loc.landmark %}<p>Landmark: {{ loc.landmark }}</p>{% endif %}{% if loc.digital_address %}<p>Digital address: {{ loc.digital_address }}</p>{% endif %}
+    <p class="geo-coords">{{ loc.latitude }}, {{ loc.longitude }}</p>
+    <div class="geo-actions">{% if editable %}<a class="btn btn-secondary" href="{% url 'geo_location_edit' loc.pk %}">Edit</a>{% endif %}
+    {% if buyer %}<form method="post" action="{% url 'geo_location_action' loc.pk %}">{% csrf_token %}<input type="hidden" name="revision" value="{{ loc.revision }}">{% if not loc.is_default %}<button class="btn btn-secondary" name="action" value="default">Set default</button>{% endif %}<details><summary>Remove address</summary><p>Remove this saved address? This does not change existing orders.</p><button class="btn btn-secondary" name="action" value="delete">Confirm removal</button></details></form>{% endif %}</div>
+    </article>
+  {% empty %}<div class="geo-card"><h2>No locations yet</h2><p>Confirmed locations will appear here.</p></div>{% endfor %}
+  </div>
+  {% if page.has_other_pages %}<nav class="geo-actions" aria-label="Address pages">{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">Previous</a>{% endif %}<span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a href="?page={{ page.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
+</section>
+{% endblock %}
