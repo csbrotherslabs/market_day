@@ -4,15 +4,17 @@ from django.conf import settings
 from django.contrib.auth.models import User
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.urls import reverse
-from core_app.models import Country, Market
+from core_app.models import Country, Currency, Market
 
 
 class LocationBrowserAcceptance(StaticLiveServerTestCase):
     def test_responsive_gps_search_keyboard_and_save(self):
         from playwright.sync_api import sync_playwright
         buyer = User.objects.create_user("md7b-browser-buyer")
+        currency, _ = Currency.objects.get_or_create(code="GHS", defaults={"minor_units":2})
+        country, _ = Country.objects.get_or_create(code="GH", defaults={"name":"Ghana","currency":currency,"timezone":"Africa/Accra"})
         Market.objects.create(name="Adenta reference", city="Adenta", region="Greater Accra",
-                              country_ref=Country.objects.get(pk="GH"), latitude="5.7", longitude="-0.1")
+                              country_ref=country, latitude="5.7", longitude="-0.1")
         self.client.force_login(buyer)
         session = self.client.session
         with sync_playwright() as p:
@@ -33,7 +35,9 @@ class LocationBrowserAcceptance(StaticLiveServerTestCase):
                         page.evaluate("(theme)=>document.body.classList.toggle('light',theme==='light')",theme)
                         self.assertTrue(page.get_by_role("button",name="Use current location").is_visible())
                         self.assertEqual(page.locator("#id_latitude").input_value(),"")
-                        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"),width+1)
+                        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"),width+1,
+                            page.evaluate("""() => [...document.querySelectorAll('*')].filter(e=>e.scrollWidth>e.clientWidth+2 && getComputedStyle(e).visibility==='visible' && !e.closest('.hidden'))
+                                .slice(0,30).map(e=>[e.tagName,e.id,e.className.toString(),e.scrollWidth,e.clientWidth,Math.round(e.getBoundingClientRect().right)])"""))
                 page.get_by_role("button",name="Use current location").click()
                 page.wait_for_function("document.querySelector('#id_source').value === 'GPS'")
                 self.assertEqual(page.locator("#id_accuracy_m").input_value(),"12.00")
@@ -52,7 +56,11 @@ class LocationBrowserAcceptance(StaticLiveServerTestCase):
                 page.locator("#id_label").fill("Home")
                 page.locator("#id_make_default").check()
                 page.locator("#id_confirmed").check()
-                page.get_by_role("button",name="Save confirmed location").click()
+                self.assertTrue(page.locator("#geo-form").evaluate("f=>f.checkValidity()"),
+                                page.locator("#geo-form").evaluate("f=>[...f.elements].filter(e=>!e.validity?.valid).map(e=>[e.name,e.validationMessage])"))
+                with page.expect_response(lambda r: r.request.method=="POST" and r.url.endswith("/account/locations/new/"),timeout=10000) as response:
+                    page.get_by_role("button",name="Save confirmed location").click()
+                self.assertEqual(response.value.status,302,page.locator(".errorlist").all_text_contents())
                 page.wait_for_url("**/account/locations/")
                 self.assertTrue(page.get_by_role("heading",name="Home",exact=True).is_visible())
             finally:

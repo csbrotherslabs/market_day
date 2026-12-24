@@ -15,8 +15,8 @@
 .geo-fields>div{min-width:0;display:grid;gap:5px;align-content:start}
 .geo-card input:not([type=checkbox]):not([type=hidden]),.geo-card select,.geo-card textarea{width:100%;min-width:0;box-sizing:border-box;padding:11px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text)}
 .geo-card label{font-weight:600;font-size:.9rem}
-.geo-check{display:flex;align-items:flex-start;gap:8px}
-.geo-check input{flex:0 0 auto;margin-top:4px}
+.geo-check{display:grid;grid-template-columns:20px minmax(0,1fr);align-items:start;gap:8px;min-width:0;overflow-wrap:anywhere}
+.geo-check input[type=checkbox]{width:18px;height:18px;min-width:18px;padding:0;margin:4px 0 0;accent-color:var(--primary)}
 .geo-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .geo-results{display:grid;gap:6px}
 .geo-result{text-align:left;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);cursor:pointer;overflow-wrap:anywhere}

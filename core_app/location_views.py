@@ -33,7 +33,9 @@ def private(view):
                     capabilities__code="MARKET_READ").exists())):
             raise PermissionDenied
         response = view(request, *args, **kwargs)
-        response["Referrer-Policy"] = "no-referrer"
+        # Native same-origin POST forms need a valid Origin/Referer for Django CSRF.
+        # same-origin still prevents any cross-origin referrer disclosure.
+        response["Referrer-Policy"] = "same-origin" if response.get("Content-Type","").startswith("text/html") else "no-referrer"
         return response
     return wrapped
 

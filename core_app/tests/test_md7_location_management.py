@@ -81,7 +81,7 @@ class AddressManagementTests(TestCase):
         self.assertContains(page, own.label)
         self.assertNotContains(page, "Other private secret")
         self.assertIn("no-store", page.headers["Cache-Control"])
-        self.assertEqual(page.headers["Referrer-Policy"], "no-referrer")
+        self.assertEqual(page.headers["Referrer-Policy"], "same-origin")
         response = self.client.post(reverse("geo_location_lookup"), {"query":"Adenta", "country":"GH"})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.json()["results"]), 1)
@@ -103,6 +103,8 @@ class AddressManagementTests(TestCase):
         values = {"kind":"BUYER", "country_code":"GH", "label":"Home", "latitude":"5.7",
                   "longitude":"-0.1", "source":"PIN", "csrfmiddlewaretoken":token}
         self.assertEqual(client.post(url, values).status_code, 200)
+        self.assertFalse(GeoLocation.objects.filter(owner=self.buyer).exists())
+        self.assertEqual(client.post(url, values | {"confirmed":"on","make_default":"on"},HTTP_ORIGIN="null").status_code,403)
         self.assertFalse(GeoLocation.objects.filter(owner=self.buyer).exists())
         self.assertEqual(client.post(url, values | {"confirmed":"on","make_default":"on"}).status_code, 302)
         self.assertTrue(GeoLocation.objects.get(owner=self.buyer).is_default)

@@ -10,7 +10,8 @@ Ghana-first traditional market commerce: independent seller pricing, coordinated
 | MD5 | Errand procurement; spending limits, receipts and exceptions |
 | MD6 | QA, packaging and custody; verified release gates |
 | MD7 | Geospatial intelligence, location management, intelligent delivery and live tracking; geographic addressing, driver navigation, buyer live tracking, multi-stop routing, dispatch command center, assignment, evidence and recovery; scoped end-to-end acceptance |
-| MD8 | Payments, settlements and ledger; sandbox reconciliation and replay tests |
+| MD8 | Phone-number-first identity and WhatsApp-first communications; WhatsApp OTP, SMS fallback, email optional for ordinary accounts, verified consent and provider-independent messaging gateway |
+| Payments (milestone numbering to be reconciled) | Payments, settlements and ledger; sandbox reconciliation and replay tests |
 | MD9 | Operations, support and notifications; scoped workflows and reliable delivery |
 | MD10 | Market intelligence; validated observations and daily briefings |
 | MD11 | Unified assistant; scoped orchestration and policy tests |
@@ -38,11 +39,13 @@ Founder-approved revised plan (2026-12-24), seven batches of ten subtasks. See [
 | MD7.F | Premium buyer live tracking, logistics intelligence and internal command center |
 | MD7.G | Integrated geospatial, logistics and delivery integrity and release readiness |
 
-No paid provider, background GPS guarantee, production activation or merge authorized. MD6 owner acceptance and advisory remain release gates.
+No paid provider, background GPS guarantee, production activation or merge authorized. MD6 owner acceptance and advisory remain release gates. G adds the integrated read-only readiness commands; Ghana Mapbox, PostGIS, real Redis/WebSocket, physical-device and security/commercial qualification remain explicit release gates.
+
+Founder-approved MD8 follows MD7: phone-number-first, WhatsApp OTP primary with SMS fallback and optional email for ordinary accounts; stronger verified identity/MFA for sensitive and staff actions. Meta WhatsApp Cloud API preferred pending qualification, Ghana SMS provider evaluation, provider-independent gateway, consent/template governance, order/price/delivery/support notifications and future Lumi foundations. Advanced conversational actions and local-language voice remain phased; payment and settlement functionality is preserved as a separate milestone. Remaining milestone numbering is not silently shifted.
 
 ## MD5 — Intelligent Errand Procurement, Quality Assurance & Fulfillment Operations
 
-Design baseline after founder acceptance of MD4 application candidate. See [MD5 procurement contract](../architecture/MD5_PROCUREMENT_FOUNDATION.md). Extend the existing MD4 seller-ready-to-QA path with governed procurement and handoff, without changing customer quote amounts or inferring prior collection. Full packaging/custody remains MD6; logistics MD7; provider payments, settlement and ledger MD8.
+Design baseline after founder acceptance of MD4 application candidate. See [MD5 procurement contract](../architecture/MD5_PROCUREMENT_FOUNDATION.md). Extend the existing MD4 seller-ready-to-QA path with governed procurement and handoff, without changing customer quote amounts or inferring prior collection. Full packaging/custody remains MD6; logistics MD7; provider payments, settlement and ledger remain a separate future milestone.
 
 | Batch | Scope |
 |---|---|
@@ -70,4 +73,4 @@ Founder-approved MD6.A design initiation from MD5.G candidate. See [MD6 architec
 | MD6.F | Premium QA and fulfillment operations experience |
 | MD6.G | Integrated QA acceptance, integrity and release readiness |
 
-Operational food handling, labeling, cold-chain, storage/retention, custody staffing, partial fulfillment/recovery and financial policy remain approval gates. MD7 geography/tracking and MD8 financial settlement remain separate. No production activation, paid services, merge, or real handling authorized.
+Operational food handling, labeling, cold-chain, storage/retention, custody staffing, partial fulfillment/recovery and financial policy remain approval gates. MD7 geography/tracking and financial settlement remains separate. No production activation, paid services, merge, or real handling authorized.

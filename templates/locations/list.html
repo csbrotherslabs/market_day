@@ -3,7 +3,7 @@
 {% block extra_head %}<link rel="stylesheet" href="{% static 'css/locations.css' %}">{% endblock %}
 {% block content %}
 <section class="geo-workspace">
-  <header class="geo-heading"><div><h1>{% if buyer %}Saved addresses{% else %}Registered locations{% endif %}</h1><p>{% if buyer %}Manage your private delivery destinations. Checkout integration comes later.{% else %}Manage authorized marketplace locations.{% endif %}</p></div>{% if can_create %}<a class="btn btn-primary" href="{% url 'geo_location_new' %}">Add location</a>{% endif %}</header>
+  <header class="geo-heading"><div><h1>{% if buyer %}Saved addresses{% else %}Registered locations{% endif %}</h1><p>{% if buyer %}Manage your private delivery destinations for markets with configured coverage.{% else %}Manage authorized marketplace locations.{% endif %}</p></div>{% if can_create %}<a class="btn btn-primary" href="{% url 'geo_location_new' %}">Add location</a>{% endif %}</header>
   <div class="geo-cards">
   {% for loc, editable in rows %}
     <article class="geo-card"><div class="geo-heading"><h2>{{ loc.label }}</h2>{% if loc.is_default %}<span class="geo-tag">Default</span>{% endif %}</div>

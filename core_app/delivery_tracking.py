@@ -232,7 +232,7 @@ def projection(sample, *, driver=False, now=None):
     now = time.time() if now is None else now
     if sample is None:
         return {"state": "WAITING"}
-    age = max(0, int(now - sample["received"]))
+    age = max(0, int(now - sample["received"]), int(now - sample["observed"] / 1000))
     if age > FRESH_SECONDS or now - sample["observed"] / 1000 > FRESH_SECONDS:
         return {"state": "STALE", "age_seconds": age}
     if sample["accuracy"] > 100:
