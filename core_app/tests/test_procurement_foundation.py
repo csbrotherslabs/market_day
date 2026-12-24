@@ -307,14 +307,22 @@ class ProcurementConcurrencyTests(TransactionTestCase):
         try:
             executor = MigrationExecutor(connection)
             executor.migrate([after])
-            legacy = Order.objects.get(pk=saved.pk)
+            historical = MigrationExecutor(connection).loader.project_state([after]).apps
+            historical_orders = historical.get_model("core_app", "Order")
+            historical_tasks = historical.get_model("core_app", "ProcurementTask")
+            legacy = historical_orders.objects.get(pk=saved.pk)
             self.assertEqual((legacy.procurement_version, str(legacy.total), legacy.status), (0, "8.23", "QA_PARTIAL"))
-            self.assertFalse(ProcurementTask.objects.exists())
+            self.assertFalse(historical_tasks.objects.exists())
+            # Current service fixtures require the current schema (including MD6).
+            # Return to the exact historical schema before exercising MD5 reversal.
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())
             user, first, second, third = multi_fixture()
             order_for(user, [first])
+            MigrationExecutor(connection).migrate([after])
             with self.assertRaisesMessage(RuntimeError, "blocks reversal"):
                 MigrationExecutor(connection).migrate([before])
-            self.assertEqual(ProcurementTask.objects.count(), 1)
+            self.assertEqual(historical_tasks.objects.count(), 1)
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())

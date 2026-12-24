@@ -16,7 +16,7 @@ jobs:
   qualification:
     name: PostgreSQL, browser and dependency qualification
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     services:
       postgres:
         image: postgres:16
@@ -105,7 +105,7 @@ jobs:
           python manage.py seed_marketplace_demo --confirm-demo-database
           python manage.py seed_product_catalog
           python manage.py marketplace_acceptance --enforce-demo-budget
-          python manage.py check_procurement_readiness --require-postgresql
+          python manage.py check_fulfillment_readiness --require-postgresql
       - name: PostgreSQL, Redis and Celery smoke
         env:
           DJANGO_ENV: development
@@ -139,6 +139,7 @@ jobs:
           core_app.seller_order_browser_acceptance
           core_app.order_experience_browser_acceptance
           core_app.procurement_browser_acceptance
+          core_app.fulfillment_browser_acceptance
           --noinput
       - name: Dependency vulnerability audit
         if: ${{ !cancelled() }}

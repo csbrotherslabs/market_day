@@ -83,9 +83,12 @@ def at_market(user, code, market_id):
 
 
 def navigation(user):
-    # Only called for operations accounts; no public marketplace query overhead.
-    if legacy(user):
-        return GLOBAL_CODES | (LOCAL_CODES - MARKET_ONLY_CODES) | {code for code in MARKET_ONLY_CODES if capability_grants(user, code).exists()}
-    result = set(approved_staff(user,"ADMIN_STAFF").filter(scope__in=("MARKET","COUNTRY","GLOBAL"))
-               .values_list("capabilities__code",flat=True)) - MARKET_ONLY_CODES
-    return result | {code for code in MARKET_ONLY_CODES if capability_grants(user, code).exists()}
+    # One scoped projection for presentation; scoped write checks remain independent.
+    grants = approved_staff(user, "ADMIN_STAFF")
+    market_codes = set(grants.filter(scope="MARKET", source="APPROVED", capabilities__code__in=MARKET_ONLY_CODES)
+                       .values_list("capabilities__code", flat=True))
+    if settings.DJANGO_ENV != "production" and grants.filter(scope="LEGACY_OPS", source="DEVELOPMENT").exists():
+        return GLOBAL_CODES | (LOCAL_CODES - MARKET_ONLY_CODES) | market_codes
+    result = set(grants.filter(scope__in=("MARKET", "COUNTRY", "GLOBAL"))
+                 .values_list("capabilities__code", flat=True)) - MARKET_ONLY_CODES
+    return result | market_codes
