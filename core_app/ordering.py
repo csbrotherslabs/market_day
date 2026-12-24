@@ -7,7 +7,7 @@ from django.db import transaction
 from django.utils import timezone
 from core_app.quotations import QUOTE_SALT, QUOTE_SECONDS, QUOTE_VERSION, quote_snapshot, quote_token, store_quote, snapshot_valid
 from django.db.models import F, Q
-from core_app.models import CheckoutQuote, Order, OrderItem, Product, SellerStore
+from core_app.models import CheckoutQuote, Order, OrderItem, Product, SellerStore, Market
 from core_app.inventory import reserve_item, release_item
 from core_app.grants import lock_actor, shopper_grants
 from core_app.policies import scoped_grants
@@ -93,13 +93,21 @@ def cart_lines(cart, *, lock=False):
     return items, *cart_totals(items)
 
 
-def prepare_quote(user, items, total, *, cart_context=None):
+@transaction.atomic
+def prepare_quote(user, items, total, *, cart_context=None, destination_id=None):
     subtotal, fee, calculated = cart_totals(items)
     if calculated != total or not items or len(items) > MAX_CART_ITEMS:
         raise ValueError("Invalid checkout total. Review your cart.")
     if len({item["product"].store.market_id for item in items}) != 1:
         raise ValueError("Please check out products from one market at a time.")
-    return store_quote(user, quote_snapshot(items, subtotal, fee, calculated), cart_context=cart_context)
+    from core_app.delivery_zones import destination_terms
+    lock_actor(user)
+    if not shopper_grants(user).exists():
+        raise PermissionDenied("Shopping access is not granted")
+    market_id = items[0]["product"].store.market_id
+    Market.objects.select_for_update().get(pk=market_id)
+    destination = destination_terms(user, market_id, destination_id)
+    return store_quote(user, quote_snapshot(items, subtotal, fee, calculated, destination=destination), cart_context=cart_context)
 
 
 def issue_quote(user, items, total, *, cart_context=None):
@@ -107,7 +115,7 @@ def issue_quote(user, items, total, *, cart_context=None):
 
 
 @transaction.atomic
-def place_order(user, cart, token, address, landmark, phone, *, cart_context=None, procurement_version=0, fulfillment_version=0):
+def place_order(user, cart, token, address, landmark, phone, *, cart_context=None, procurement_version=0, fulfillment_version=0, destination_id=None):
     from django.conf import settings
     if type(procurement_version) is not int or procurement_version not in (0, 1) or (procurement_version and settings.DJANGO_ENV not in ("development", "test")):
         raise ValueError("Procurement checkout is not enabled.")
@@ -148,12 +156,18 @@ def place_order(user, cart, token, address, landmark, phone, *, cart_context=Non
     items, subtotal, fee, total = cart_lines(cart, lock=True)
     if record.expires_at <= timezone.now():
         raise ValueError("Checkout quote expired. Review the current cart.")
-    if quote_snapshot(items, subtotal, fee, total) != record.snapshot:
-        raise ValueError("Cart, price or availability changed. Review the current quote.")
     markets = {item["product"].store.market_id for item in items}
     if len(markets) != 1:
         raise ValueError("Please check out products from one market at a time.")
-    order = Order.objects.create(buyer=user, market_id=markets.pop(), status="CREATED",
+    from core_app.delivery_zones import destination_terms, legacy_address
+    market_id = markets.pop()
+    Market.objects.select_for_update().get(pk=market_id)
+    destination = destination_terms(user, market_id, destination_id)
+    if quote_snapshot(items, subtotal, fee, total, destination=destination) != record.snapshot:
+        raise ValueError("Cart, price, address or coverage changed. Review the current quote.")
+    if destination is not None:
+        address, landmark = legacy_address(destination)
+    order = Order.objects.create(buyer=user, market_id=market_id, status="CREATED", destination_snapshot=destination,
         checkout_key=record.pk, checkout_quote=record, seller_decomposition_version=DECOMPOSITION_VERSION, lifecycle_version=1, procurement_version=procurement_version, fulfillment_version=fulfillment_version,
         delivery_address=address, delivery_landmark=landmark,
         delivery_phone=phone, subtotal=subtotal, delivery_fee=fee, total=total)
