@@ -2,6 +2,7 @@
 from decimal import Decimal as D
 from io import StringIO
 from django.contrib.auth.models import User
+from core_app.tests.order_fixtures import synthetic_order_drift
 from django.core.management import call_command, CommandError
 from django.db import connection, transaction
 from django.test import TestCase
@@ -77,7 +78,8 @@ class MD3QualificationTests(TestCase):
         items, _, _, total = cart_lines(cart)
         order, _ = place_order(self.buyer, cart, issue_quote(self.buyer, items, total), "Address", "", "123")
         legacy = Order.objects.create(buyer=self.buyer, subtotal="30", total="1")
-        OrderItem.objects.filter(order=order).update(line_total=D("1"))
+        with synthetic_order_drift("line"):
+            OrderItem.objects.filter(order=order).update(line_total=D("1"))
         output = self.report(fail=True)
         self.assertIn("order total inconsistencies: 1; line snapshot inconsistencies: 1", output)
         self.assertIn("historical orders without checkout key (not certified): 1", output)

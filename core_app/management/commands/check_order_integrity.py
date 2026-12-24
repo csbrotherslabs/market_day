@@ -7,6 +7,7 @@ from django.db.models import Count, Exists, F, OuterRef, Subquery, Q
 from core_app.models import CheckoutQuote, Order, OrderItem, OrderTrackingEvent
 from core_app.quotations import quote_matches_order, snapshot_valid
 from core_app.seller_orders import groups_consistent
+from core_app.order_tracking import permitted, EXCEPTION_STATES
 
 
 class Command(BaseCommand):
@@ -72,6 +73,41 @@ class Command(BaseCommand):
             seller_decomposition_version=0).filter(
                 Q(seller_orders__isnull=False) | Q(items__seller_order__isnull=False)).distinct().count()
         reviews["orders predating seller decomposition"] = Order.objects.filter(seller_decomposition_version=0).count()
+        observed_lifecycle = chain_errors = tracking_errors = review_errors = 0
+        for order in Order.objects.prefetch_related("lifecycle_events__review", "tracking_events").iterator(chunk_size=250):
+            history = list(order.lifecycle_events.all())
+            if not history and order.lifecycle_version == 0 and order.lifecycle_revision == 0:
+                continue
+            observed_lifecycle += 1
+            previous = None
+            expected = 0 if order.lifecycle_version else 1
+            valid = bool(history)
+            for event in history:
+                if event.revision != expected:
+                    valid = False
+                if event.revision == 0:
+                    valid &= (event.action == "CREATE" and event.from_status == "" and event.to_status == "CREATED"
+                              and order.lifecycle_version == 1)
+                else:
+                    valid &= (previous is None or event.from_status == previous) and permitted(
+                        event.from_status, event.to_status, event.action, legacy=order.checkout_key is None)
+                if getattr(event, "review", None) and (event.to_status not in EXCEPTION_STATES or not event.review.notes.strip()):
+                    review_errors += 1
+                previous = event.to_status
+                expected += 1
+            if not valid or not history or (history[-1].revision, previous) != (order.lifecycle_revision, order.status):
+                chain_errors += 1
+            tracking = [event.status for event in reversed(list(order.tracking_events.all()))]
+            projected = [event.to_status for event in history]
+            if order.lifecycle_version and tracking != projected:
+                tracking_errors += 1
+            elif not order.lifecycle_version and projected and tracking[-len(projected):] != projected:
+                tracking_errors += 1
+        errors["inconsistent observed lifecycle chains"] = chain_errors
+        errors["inconsistent observed tracking projections"] = tracking_errors
+        errors["invalid exception acknowledgments"] = review_errors
+        reviews["orders predating lifecycle evidence"] = Order.objects.filter(lifecycle_version=0).count()
+        self.stdout.write(f"Observed lifecycle orders checked: {observed_lifecycle}")
         self.stdout.write(f"Decomposed master orders checked: {decomposed}")
         if connection.vendor == "postgresql":
             with connection.cursor() as cursor:
@@ -89,6 +125,14 @@ class Command(BaseCommand):
                       OR (tgtype=19 AND tgrelid='core_app_order'::regclass AND tgname='md4_seller_order_version'))
                 """)
                 errors["missing seller decomposition guards"] = 3 - cursor.fetchone()[0]
+                cursor.execute("""
+                    SELECT COUNT(*) FROM pg_trigger WHERE NOT tgisinternal AND tgenabled IN ('O','A')
+                    AND ((tgtype=23 AND tgrelid='core_app_orderlifecycleevent'::regclass AND tgname='md4_lifecycle_event')
+                      OR (tgtype=19 AND tgrelid='core_app_order'::regclass AND tgname='md4_order_lifecycle')
+                      OR (tgtype=19 AND tgrelid='core_app_orderitem'::regclass AND tgname='md4_order_line_terms')
+                      OR (tgtype=23 AND tgrelid='core_app_orderexceptionreview'::regclass AND tgname='md4_exception_review'))
+                """)
+                errors["missing lifecycle guards"] = 4 - cursor.fetchone()[0]
         else:
             self.stdout.write("PostgreSQL quote immutability not certified on this backend.")
         self.stdout.write(f"Durable quotes checked: {observed}")

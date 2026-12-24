@@ -61,7 +61,13 @@ class ProductAdmin(admin.ModelAdmin):
         return False
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
-    readonly_fields = ("status", "buyer", "market", "subtotal", "delivery_fee", "total", "checkout_key", "checkout_quote")
+    readonly_fields = ("status", "buyer", "market", "subtotal", "delivery_fee", "total", "checkout_key", "checkout_quote", "lifecycle_version", "lifecycle_revision")
+    def save_model(self, request, obj, form, change):
+        # Preserve the existing contact-edit path without rewriting stale status or quote terms.
+        fields = set(form.changed_data) & {"delivery_address", "delivery_landmark", "delivery_phone"}
+        if change and fields:
+            obj.save(update_fields=[*fields, "updated_at"])
+
     def has_add_permission(self, request):
         return False
     def has_delete_permission(self, request, obj=None):
@@ -94,7 +100,21 @@ class DeliveryAssignmentAdmin(admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         return False
 
-admin.site.register(Dispute)
+@admin.register(Dispute)
+class DisputeAdmin(admin.ModelAdmin):
+    readonly_fields = tuple(field.name for field in Dispute._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+
 admin.site.register(AdminActionLog)
 admin.site.register(Rating)
 

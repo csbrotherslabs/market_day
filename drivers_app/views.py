@@ -74,7 +74,8 @@ def assignment_detail(request, assignment_id):
         assignment = get_object_or_404(driver_assignments(request.user).select_for_update(of=("self",)), pk=assignment_id, order=order)
         assignment.order = order
         try:
-            transition(assignment, request.user, request.POST, request.FILES)
+            with transaction.atomic():
+                transition(assignment, request.user, request.POST, request.FILES)
         except ValueError as exc:
             messages.error(request, str(exc))
         else:

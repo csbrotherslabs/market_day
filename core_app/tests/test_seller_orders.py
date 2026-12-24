@@ -6,6 +6,7 @@ from threading import Barrier
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
+from core_app.tests.order_fixtures import synthetic_order_drift
 from django.core.exceptions import PermissionDenied
 from django.core.management import CommandError, call_command
 from django.db import IntegrityError, connection, connections, transaction
@@ -184,7 +185,8 @@ class SellerOrderTests(TestCase):
         QAProfile.objects.create(user=qa, region="Greater Accra")
         fixture_role(qa, "QA")
         order = self.order()
-        Order.objects.filter(pk=order.pk).update(status="QA_PENDING")
+        with synthetic_order_drift("order"):
+            Order.objects.filter(pk=order.pk).update(status="QA_PENDING")
         self.assertFalse(qa_orders(qa).filter(pk=order.pk).exists())
         self.client.force_login(qa)
         self.assertEqual(self.client.get(reverse("qa_order_review", args=[order.pk])).status_code, 404)
@@ -248,12 +250,16 @@ class SellerOrderMigrationTests(TransactionTestCase):
             checkout_key=key, status="SELLER_CONFIRMED", subtotal=D("7.52"), delivery_fee=15, total=D("22.52"))
         try:
             MigrationExecutor(connection).migrate([after])
-            saved = Order.objects.get(pk=legacy.pk)
+            historical = MigrationExecutor(connection).loader.project_state([after]).apps
+            saved = historical.get_model("core_app", "Order").objects.get(pk=legacy.pk)
             self.assertEqual((saved.seller_decomposition_version, saved.checkout_key, saved.total, saved.status),
                              (0, key, D("22.52"), "SELLER_CONFIRMED"))
             self.assertFalse(saved.seller_orders.exists())
-            buyer, product, second, third = multi_fixture()
-            current = order_for(buyer, [product, second, third])
+            current = historical.get_model("core_app", "Order").objects.create(buyer_id=buyer.pk, seller_decomposition_version=1)
+            for suffix in ("one", "two"):
+                vendor = historical.get_model("auth", "User").objects.create(username="historical-group-"+suffix)
+                seller = historical.get_model("core_app", "SellerProfile").objects.create(user_id=vendor.pk)
+                historical.get_model("core_app", "SellerOrder").objects.create(order_id=current.pk, seller_id=seller.pk, subtotal=3)
             with self.assertRaisesMessage(RuntimeError, "preserve it"):
                 MigrationExecutor(connection).migrate([before])
             self.assertEqual(current.seller_orders.count(), 2)

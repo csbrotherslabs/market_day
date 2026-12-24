@@ -207,6 +207,8 @@ class CheckoutQuote(models.Model):
 
 
 class Order(models.Model):
+    lifecycle_version = models.PositiveSmallIntegerField(default=0, editable=False)
+    lifecycle_revision = models.PositiveBigIntegerField(default=0, editable=False)
     seller_decomposition_version = models.PositiveSmallIntegerField(default=0, editable=False)
     checkout_quote = models.OneToOneField(CheckoutQuote, null=True, blank=True, on_delete=models.RESTRICT, related_name="placed_order", editable=False)
     checkout_key = models.UUIDField(null=True, blank=True, unique=True, editable=False)
@@ -217,7 +219,8 @@ class Order(models.Model):
         constraints = [models.CheckConstraint(condition=models.Q(checkout_quote__isnull=True) | (
             models.Q(checkout_key__isnull=False) & models.Q(checkout_key=models.F("checkout_quote_id"))),
             name="order_checkout_quote_key_match"),
-            models.CheckConstraint(condition=models.Q(seller_decomposition_version__in=(0, 1)), name="order_seller_decomposition_version")]
+            models.CheckConstraint(condition=models.Q(seller_decomposition_version__in=(0, 1)), name="order_seller_decomposition_version"),
+            models.CheckConstraint(condition=models.Q(lifecycle_version__in=(0, 1)), name="order_lifecycle_version")]
 
 
 class OrderTrackingEvent(models.Model):
@@ -229,6 +232,29 @@ class OrderTrackingEvent(models.Model):
     class Meta:
         ordering = ["-created_at", "-pk"]
         indexes = [models.Index(fields=["order", "-created_at", "-id"], name="order_tracking_recent_idx")]
+
+
+class OrderLifecycleEvent(models.Model):
+    """Observed internal transition; never infer events for historical orders."""
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="lifecycle_events")
+    revision = models.PositiveBigIntegerField()
+    from_status = models.CharField(max_length=40, blank=True)
+    to_status = models.CharField(max_length=40, choices=Order.STATUS_CHOICES)
+    action = models.CharField(max_length=32)
+    actor_id_snapshot = models.PositiveBigIntegerField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["revision"]
+        constraints = [models.UniqueConstraint(fields=["order", "revision"], name="order_lifecycle_event_revision")]
+
+
+class OrderExceptionReview(models.Model):
+    """Acknowledgment of an observed exception, not financial or fulfillment resolution."""
+    event = models.OneToOneField(OrderLifecycleEvent, on_delete=models.CASCADE, related_name="review")
+    reviewer_id_snapshot = models.PositiveBigIntegerField()
+    notes = models.CharField(max_length=2000)
+    created_at = models.DateTimeField(auto_now_add=True)
 
 
 class SellerOrder(models.Model):

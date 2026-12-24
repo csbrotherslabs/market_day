@@ -3,6 +3,7 @@ from decimal import Decimal
 from io import StringIO
 
 from django.contrib.auth.models import User
+from core_app.tests.order_fixtures import synthetic_order_drift
 from django.core.management import CommandError, call_command
 from django.test import TestCase
 
@@ -54,12 +55,13 @@ class OrderIntegrityTests(TestCase):
     def test_historical_and_tracking_findings_are_not_repaired(self):
         order = self.order()
         legacy = Order.objects.create(buyer=self.buyer, status="CREATED", total=1)
-        Order.objects.filter(pk=order.pk).update(status="DISPUTED")
-        report = self.report()
+        with synthetic_order_drift("order"):
+            Order.objects.filter(pk=order.pk).update(status="DISPUTED")
+        report = self.report(fail=True)
         self.assertIn("historical orders without checkout key: 1", report)
         self.assertIn("quoted orders with latest event differing from status: 1", report)
         OrderTrackingEvent.objects.filter(order=order).delete()
-        report = self.report()
+        report = self.report(fail=True)
         self.assertIn("quoted orders without creation event: 1", report)
         self.assertIn("quoted orders without tracking events: 1", report)
         legacy.refresh_from_db()
@@ -73,7 +75,8 @@ class OrderIntegrityTests(TestCase):
             seller_order=line.seller_order, store_id_snapshot=line.store_id_snapshot, store_name_snapshot=line.store_name_snapshot,
             product_name_snapshot=line.product_name_snapshot, qty_requested=line.qty_requested, unit_snapshot=line.unit_snapshot, unit_price=line.unit_price,
             line_total=line.line_total)
-        Order.objects.filter(pk=order.pk).update(status="CANCELLED")
+        with synthetic_order_drift("order"):
+            Order.objects.filter(pk=order.pk).update(status="CANCELLED")
         report = self.report(fail=True)
         self.assertIn("duplicate quoted offer groups: 1", report)
         self.assertIn("cancelled quoted lines retaining reservation: 1", report)

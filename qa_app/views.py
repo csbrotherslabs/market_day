@@ -10,7 +10,7 @@ from django.views.decorators.http import require_GET
 from core_app.decorators import role_required
 from core_app.models import QAProfile, QAReport, QAInspectionEvidence, OrderItem
 from core_app.services import record_audit
-from core_app.order_tracking import set_order_status
+from core_app.order_tracking import set_order_status, lifecycle_feedback
 from core_app.seller_orders import groups_consistent
 from core_app.policies import qa_orders
 from .workspace import queue, metrics, visible_orders
@@ -39,6 +39,7 @@ def dashboard(request):
 @login_required
 @role_required(["QA"])
 @never_cache
+@lifecycle_feedback("qa_order_review")
 @transaction.atomic
 def order_review(request, order_id):
     orders = visible_orders(request.user)
@@ -73,7 +74,7 @@ def order_review(request, order_id):
                 report = QAReport.objects.create(order=order, qa_user=request.user, result=result, notes=notes)
                 if evidence is not None:
                     QAInspectionEvidence.objects.create(report=report, image_webp=evidence)
-                set_order_status(order, {"APPROVED": "QA_APPROVED", "PARTIAL": "QA_PARTIAL", "REJECTED": "QA_REJECTED"}[result])
+                set_order_status(order, {"APPROVED": "QA_APPROVED", "PARTIAL": "QA_PARTIAL", "REJECTED": "QA_REJECTED"}[result], action="QA_INSPECT", actor=request.user)
                 record_audit(request.user, "order.qa.measured", order)
                 messages.success(request, "Inspection recorded. Confirm packaging before dispatch." if result == "APPROVED" else "Exception recorded for operations review.")
                 return redirect("qa_order_review", order_id=order.pk)
@@ -84,7 +85,7 @@ def order_review(request, order_id):
                 report.packed_at = timezone.now()
                 report.packed_by = request.user
                 report.save(update_fields=["packed_at", "packed_by"])
-                set_order_status(order, "DRIVER_PENDING_ASSIGNMENT")
+                set_order_status(order, "DRIVER_PENDING_ASSIGNMENT", action="QA_PACK", actor=request.user)
                 record_audit(request.user, "order.qa.packed", order)
                 messages.success(request, "Packaging confirmed. Order ready for driver assignment.")
                 return redirect("qa_order_review", order_id=order.pk)

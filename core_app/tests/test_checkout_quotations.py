@@ -6,6 +6,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from django.contrib.auth.models import User
+from core_app.tests.order_fixtures import synthetic_order_drift
 from django.core import signing
 from django.core.management import CommandError, call_command
 from django.db import IntegrityError, connection, transaction
@@ -145,7 +146,8 @@ class CheckoutQuotationTests(TestCase):
         self.assertIn("invalid durable quote snapshots: 0", out.getvalue())
         self.assertIn("orders differing from durable quotes: 0", out.getvalue())
         self.assertNotIn("Synthetic address", out.getvalue())
-        OrderItem.objects.filter(order=order).update(line_total=1)
+        with synthetic_order_drift("line"):
+            OrderItem.objects.filter(order=order).update(line_total=1)
         out = StringIO()
         with self.assertRaises(CommandError):
             call_command("check_order_integrity", stdout=out)
@@ -154,7 +156,8 @@ class CheckoutQuotationTests(TestCase):
 
     def test_integrity_detects_lost_quote_link(self):
         order, _ = self.place(self.issue())
-        Order.objects.filter(pk=order.pk).update(checkout_quote=None)
+        with synthetic_order_drift("order"):
+            Order.objects.filter(pk=order.pk).update(checkout_quote=None)
         out = StringIO()
         with self.assertRaises(CommandError):
             call_command("check_order_integrity", stdout=out)

@@ -35,7 +35,7 @@ def transition(assignment, user, data, files):
                                         kind=kind, reason=reason, notes=notes)
         assignment.status = kind
         assignment.save(update_fields=["status"])
-        set_order_status(order, "DRIVER_PENDING_ASSIGNMENT" if action == "decline" else "DISPUTED")
+        set_order_status(order, "DRIVER_PENDING_ASSIGNMENT" if action == "decline" else "DISPUTED", action="DRIVER_DECLINE" if action == "decline" else "DRIVER_EXCEPTION", actor=user)
     elif action == "pickup":
         if data.get("package_verified") != "yes":
             raise ValueError("Confirm that you collected and verified the sealed order packages.")
@@ -51,7 +51,7 @@ def transition(assignment, user, data, files):
         assignment.picked_up_at = timezone.now()
         assignment.save(update_fields=["picked_up_at"])
     elif action == "out_for_delivery":
-        set_order_status(order, "OUT_FOR_DELIVERY")
+        set_order_status(order, "OUT_FOR_DELIVERY", action="DRIVER_OUT", actor=user)
     elif action == "delivered":
         recipient = data.get("recipient", "")
         if data.get("handoff_confirmed") != "yes" or recipient not in dict(DeliveryAssignment.HANDOFF_CHOICES):
@@ -64,5 +64,5 @@ def transition(assignment, user, data, files):
         assignment.status = "COMPLETED"
         assignment.delivered_at = timezone.now()
         assignment.save(update_fields=["handoff_recipient", "status", "delivered_at"])
-        set_order_status(order, "DELIVERED")
+        set_order_status(order, "DELIVERED", action="DRIVER_DELIVER", actor=user)
     record_audit(user, f"delivery.{action}", assignment)

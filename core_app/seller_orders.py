@@ -133,7 +133,7 @@ def transition_group(order, seller, action, actor):
     group.save(update_fields=fields)
     group.items.filter(seller_id=seller.pk, order_id=order.pk).update(seller_stage=group.stage)
     record_audit(actor, "order.seller." + group.stage.lower(), group)
-    set_order_status(order, aggregate_status(groups))
+    set_order_status(order, aggregate_status(groups), action="SELLER_PREPARE", actor=actor)
     return True
 
 

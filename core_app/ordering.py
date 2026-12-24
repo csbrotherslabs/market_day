@@ -148,10 +148,10 @@ def place_order(user, cart, token, address, landmark, phone, *, cart_context=Non
     if len(markets) != 1:
         raise ValueError("Please check out products from one market at a time.")
     order = Order.objects.create(buyer=user, market_id=markets.pop(), status="CREATED",
-        checkout_key=record.pk, checkout_quote=record, seller_decomposition_version=DECOMPOSITION_VERSION,
+        checkout_key=record.pk, checkout_quote=record, seller_decomposition_version=DECOMPOSITION_VERSION, lifecycle_version=1,
         delivery_address=address, delivery_landmark=landmark,
         delivery_phone=phone, subtotal=subtotal, delivery_fee=fee, total=total)
-    record_order_created(order)
+    record_order_created(order, actor=user)
     groups = create_groups(order, record.snapshot)
     quoted_lines = {row["offer_id"]: row for row in record.snapshot["lines"]}
     for item in items:
@@ -181,7 +181,7 @@ def cancel_locked_order(order, *, actor=None):
     for item in lines:
         release_item(products[item.product_id], item, actor)
     cancel_groups(order, groups, actor)
-    set_order_status(order, "CANCELLED")
+    set_order_status(order, "CANCELLED", action="CANCEL", actor=actor)
     return True
 
 
@@ -217,9 +217,9 @@ def seller_transition(order, seller, action, *, actor=None):
     else:
         raise ValueError("Invalid seller action.")
     if not order.items.exclude(seller_stage="READY").exists():
-        set_order_status(order, "QA_PENDING")
+        set_order_status(order, "QA_PENDING", action="SELLER_PREPARE", actor=actor)
     elif not order.items.filter(seller_stage="PENDING").exists():
-        set_order_status(order, "SELLER_CONFIRMED")
+        set_order_status(order, "SELLER_CONFIRMED", action="SELLER_PREPARE", actor=actor)
     return True
 
 
