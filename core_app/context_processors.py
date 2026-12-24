@@ -53,6 +53,11 @@ def global_ui_context(request):
             workspace_links += (("qa_inspection_ops_queue", "Inspection operations", "clipboard-check"),)
         if "PROCUREMENT_READ" in ops_permissions:
             workspace_links += (("procurement_dispatch", "Procurement command center", "clipboard-list"),)
+    if settings.DJANGO_ENV in ("development","test"):
+        if active_role == "ADMIN_STAFF" and {"ORDER_READ","ORDER_DISPATCH"}.issubset(ops_permissions):
+            workspace_links += (("dispatch_workspace","Dispatch planning","route"),)
+        elif active_role == "DRIVER":
+            workspace_links += (("driver_dispatch_capacity","Delivery capacity","truck-fast"),)
     can_shop = "BUYER" in roles
     workspace_home = workspace_links[0][0] if workspace_links else ("buyer_dashboard" if can_shop else "profile")
     cart_count = 0
