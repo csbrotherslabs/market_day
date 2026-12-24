@@ -28,7 +28,7 @@ from .models import (
     SellerProfile,
     SellerStore,
 )
-from .utils.uploads import reverse_geocode_coordinates
+from .geo_discovery import reverse_geocode_coordinates
 from .account_forms import AccountSettingsForm, RegistrationForm
 from .auth_security import allowed, issue_challenge, public_origin, email_verified
 from .grants import WORKSPACE_SESSION_KEY, workspace_roles, lock_actor
@@ -161,9 +161,11 @@ def market_directory(request):
     if query:
         base = base.filter(Q(name__icontains=query) | Q(city__icontains=query) | Q(region__icontains=query))
     available = eligible_offers().filter(store__market_id=models.OuterRef("pk"))
-    base = base.annotate(has_offers=models.Exists(available)).order_by("name", "pk")
+    base = base.annotate(has_offers=models.Exists(available))
+    from core_app.geo_discovery import rank_markets, request_nearby_ids
+    base = base.order_by("name", "pk") if all_markets else rank_markets(request,base)
     page = paginate(request, base, {"scope": "all" if all_markets else "local", "q": query})
-    return render(request, "core_app/market_directory.html", {**page, "query": query, "all_markets": all_markets, "selected_location": location(request)})
+    return render(request, "core_app/market_directory.html", {**page, "query": query, "all_markets": all_markets, "selected_location": location(request), "nearby_mode": not all_markets and request_nearby_ids(request) is not None})
 
 
 @sensitive_post_parameters("password")
@@ -324,6 +326,13 @@ def location_update(request):
         return JsonResponse({"error": "Location unavailable. Enter your city manually."}, status=503)
     for field in ("city", "region", "country"):
         geo[field] = str(geo[field] or "")[:120]
+    reference = geo.pop("reference_market", None)
+    request.session.pop("md7_shopping_point", None)
+    if reference:
+        from core_app.models import GeoLocation
+        point = GeoLocation.objects.filter(kind="MARKET", market_id=reference, country_id="GH").first()
+        if point:
+            request.session["md7_shopping_point"] = [str(point.latitude), str(point.longitude)]
     _save_location(request, geo)
     response = JsonResponse(geo)
     response["Cache-Control"] = "private, no-store"
@@ -336,6 +345,7 @@ def manual_location_update(request):
     if not geo["city"] or any(len(value) > 120 for value in geo.values()):
         return JsonResponse({"error": "Enter a city and use at most 120 characters per field."}, status=400)
     geo.update(latitude=None, longitude=None)
+    request.session.pop("md7_shopping_point", None)
     _save_location(request, geo)
     response = JsonResponse(geo)
     response["Cache-Control"] = "private, no-store"
