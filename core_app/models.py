@@ -591,14 +591,14 @@ class OperationalCapability(models.Model):
     CODES = [(key, key.replace("_", " ").title()) for key in (
         "ORDER_READ", "ORDER_DISPATCH", "ORDER_CANCEL", "ORDER_DISPUTE",
         "EVIDENCE_READ", "CASE_READ", "CASE_DECIDE", "MARKET_READ",
-        "PEOPLE_READ", "CATALOG_READ", "CATALOG_REVIEW", "AUDIT_READ", "PROCUREMENT_READ", "PROCUREMENT_ASSIGN", "PROCUREMENT_AUTHORIZE", "PROCUREMENT_VERIFY")]
+        "PEOPLE_READ", "CATALOG_READ", "CATALOG_REVIEW", "AUDIT_READ", "PROCUREMENT_READ", "PROCUREMENT_ASSIGN", "PROCUREMENT_AUTHORIZE", "PROCUREMENT_VERIFY", "PROCUREMENT_EXCEPTION")]
     grant = models.ForeignKey(RoleGrant, on_delete=models.PROTECT, related_name="capabilities")
     code = models.CharField(max_length=24, choices=CODES)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["grant", "code"], name="unique_operational_capability"),
-            models.CheckConstraint(condition=models.Q(code__in=("ORDER_READ","ORDER_DISPATCH","ORDER_CANCEL","ORDER_DISPUTE","EVIDENCE_READ","CASE_READ","CASE_DECIDE","MARKET_READ","PEOPLE_READ","CATALOG_READ","CATALOG_REVIEW","AUDIT_READ","PROCUREMENT_READ","PROCUREMENT_ASSIGN","PROCUREMENT_AUTHORIZE","PROCUREMENT_VERIFY")), name="valid_operational_capability"),
+            models.CheckConstraint(condition=models.Q(code__in=("ORDER_READ","ORDER_DISPATCH","ORDER_CANCEL","ORDER_DISPUTE","EVIDENCE_READ","CASE_READ","CASE_DECIDE","MARKET_READ","PEOPLE_READ","CATALOG_READ","CATALOG_REVIEW","AUDIT_READ","PROCUREMENT_READ","PROCUREMENT_ASSIGN","PROCUREMENT_AUTHORIZE","PROCUREMENT_VERIFY","PROCUREMENT_EXCEPTION")), name="valid_operational_capability"),
         ]
 
 
@@ -806,3 +806,78 @@ class ProcurementReceiptReview(models.Model):
             models.Q(decision="VERIFIED", reason="MATCHED") |
             models.Q(decision="REJECTED", reason__in=("UNREADABLE", "MISMATCH", "DUPLICATE", "OTHER"))
         ), name="procurement_receipt_review_decision")]
+
+
+class ProcurementException(models.Model):
+    """Reported discrepancy, not a purchase, adjustment or finding of physical fact."""
+    KINDS = [(x, x.replace("_", " ").title()) for x in (
+        "UNAVAILABLE", "SHORTAGE", "EXCESS", "DAMAGED", "WRONG_UNIT", "WRONG_ITEM",
+        "PRICE_VARIANCE", "OVER_BUDGET", "MISSING_RECEIPT", "REJECTED_RECEIPT")]
+    task = models.ForeignKey(ProcurementTask, on_delete=models.PROTECT, related_name="exceptions")
+    assignment = models.ForeignKey(ProcurementAssignment, on_delete=models.PROTECT, related_name="exceptions")
+    reported_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    kind = models.CharField(max_length=20, choices=KINDS)
+    line = models.ForeignKey(ProcurementLine, null=True, blank=True, on_delete=models.PROTECT)
+    commitment = models.ForeignKey(ProcurementCommitment, null=True, blank=True, on_delete=models.PROTECT)
+    observed_quantity = models.DecimalField(max_digits=13, decimal_places=3, null=True, blank=True)
+    observed_unit = models.CharField(max_length=50, blank=True)
+    observed_amount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    key = models.UUIDField(unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(kind__in=[x for x in (
+                "UNAVAILABLE", "SHORTAGE", "EXCESS", "DAMAGED", "WRONG_UNIT", "WRONG_ITEM",
+                "PRICE_VARIANCE", "OVER_BUDGET", "MISSING_RECEIPT", "REJECTED_RECEIPT")]), name="procurement_exception_kind"),
+            models.CheckConstraint(condition=models.Q(observed_quantity__isnull=True) | models.Q(observed_quantity__gte=0), name="procurement_exception_qty"),
+            models.CheckConstraint(condition=models.Q(observed_amount__isnull=True) | models.Q(observed_amount__gte=0), name="procurement_exception_money"),
+        ]
+
+
+class ProcurementExceptionDecision(models.Model):
+    case = models.OneToOneField(ProcurementException, on_delete=models.PROTECT, related_name="decision")
+    reviewer = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    outcome = models.CharField(max_length=20, choices=[("RESUME_ORIGINAL", "Resume original plan"), ("ESCALATE", "Escalate and retain hold")])
+    key = models.UUIDField(unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(outcome__in=("RESUME_ORIGINAL", "ESCALATE")), name="procurement_exception_outcome")]
+
+
+class ProcurementSubstitutionProposal(models.Model):
+    """Nonbinding alternative terms. Consent never transfers stock or changes the quote."""
+    case = models.OneToOneField(ProcurementException, on_delete=models.PROTECT, related_name="proposal")
+    proposed_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    offer = models.ForeignKey(Product, on_delete=models.PROTECT)
+    catalog = models.ForeignKey(CatalogProduct, on_delete=models.PROTECT)
+    product_name = models.CharField(max_length=255)
+    unit = models.CharField(max_length=50)
+    quantity = models.DecimalField(max_digits=13, decimal_places=3)
+    indicative_unit_price = models.DecimalField(max_digits=10, decimal_places=2)
+    indicative_total = models.DecimalField(max_digits=10, decimal_places=2)
+    expires_at = models.DateTimeField()
+    key = models.UUIDField(unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(quantity__gt=0, indicative_unit_price__gte=0, indicative_total__gte=0), name="procurement_proposal_terms"),
+            models.CheckConstraint(condition=models.Q(expires_at__gt=models.F("created_at")), name="procurement_proposal_expiry"),
+        ]
+
+
+class ProcurementSubstitutionResponse(models.Model):
+    proposal = models.ForeignKey(ProcurementSubstitutionProposal, on_delete=models.PROTECT, related_name="responses")
+    actor = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    party = models.CharField(max_length=6, choices=[("SELLER", "Seller"), ("BUYER", "Buyer")])
+    accepted = models.BooleanField()
+    key = models.UUIDField(unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["proposal", "party"], name="procurement_proposal_party"),
+            models.CheckConstraint(condition=models.Q(party__in=("SELLER", "BUYER")), name="procurement_proposal_response_party"),
+        ]

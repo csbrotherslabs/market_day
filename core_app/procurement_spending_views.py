@@ -63,7 +63,9 @@ def detail(request, task_id, operations=False):
             commitments.append({"row": c, "receipt": receipt, "duplicate_reference": duplicate_reference, "key": uuid4(),
                 "lines": list(receipt.lines.select_related("planned_line__order_item")) if receipt and (can_verify or not operations) else [],
                 "can_review": can_verify and receipt and not hasattr(receipt, "review") and request.user.pk not in (auth.approved_by_id, receipt.submitted_by_id)})
+    from core_app.procurement_exceptions import holding
     return render(request, "core_app/procurement_spending.html", {
+        "exception_hold": holding(task),
         "task": task, "operations": operations, "assignment": assignment, "auth": auth,
         "summary": spending.budget(auth) if auth else None, "commitments": commitments,
         "can_authorize": can_authorize, "can_verify": can_verify,

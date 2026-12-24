@@ -127,6 +127,9 @@ def authorize(actor, task_id, *, ceiling, expires_at, revision, key):
     if (type(revision) is not int or revision != task.revision or expires_at <= timezone.now() or
             not procurement._eligible_worker(User.objects.get(pk=assignment.worker_id), task.seller_order.order.market_id)):
         raise ValidationError("Refresh the task, confirm worker eligibility and choose a future expiration.")
+    from core_app.procurement_exceptions import holding
+    if holding(task):
+        raise ValidationError("Unresolved procurement exception holds spending.")
     if ProcurementAuthorization.objects.filter(assignment=assignment).exists():
         raise ValidationError("An authorization already exists; no top-ups or replacement in this batch.")
     row = _create(ProcurementAuthorization, key=key, **expected)
@@ -165,6 +168,9 @@ def commit(actor, task_id, authorization_id, *, amount, key):
         return prior, False
     if auth.commitments.count() >= 100 or auth.expires_at <= timezone.now() or hasattr(auth, "revocation") or amount > budget(auth)["remaining"]:
         raise ValidationError("Authorization expired, revoked or insufficient.")
+    from core_app.procurement_exceptions import holding
+    if holding(task):
+        raise ValidationError("Unresolved procurement exception holds spending.")
     # Retained rejected evidence requires independent resolution in D, no further purchases.
     if auth.commitments.filter(receipt__review__decision="REJECTED").exists():
         raise ValidationError("Rejected receipt requires reconciliation.")

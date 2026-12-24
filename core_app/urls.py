@@ -1,7 +1,15 @@
 from django.urls import path
-from . import views, api, personnel_views, staff_mfa_views, identity_views, procurement_views, procurement_spending_views
+from . import views, api, personnel_views, staff_mfa_views, identity_views, procurement_views, procurement_spending_views, procurement_exception_views
 
 urlpatterns = [
+    path("errands/<int:task_id>/exceptions/", procurement_exception_views.detail, name="procurement_exceptions_worker"),
+    path("errands/<int:task_id>/exceptions/action/", procurement_exception_views.mutate, name="procurement_exceptions_worker_action"),
+    path("operations/procurement/<int:task_id>/exceptions/", procurement_exception_views.detail, {"operations": True}, name="procurement_exceptions_dispatch"),
+    path("operations/procurement/<int:task_id>/exceptions/action/", procurement_exception_views.mutate, {"operations": True}, name="procurement_exceptions_dispatch_action"),
+    path("account/orders/<int:order_id>/alternatives/", procurement_exception_views.proposals, {"party":"BUYER"}, name="procurement_buyer_proposals"),
+    path("seller/orders/<int:order_id>/alternatives/", procurement_exception_views.proposals, {"party":"SELLER"}, name="procurement_seller_proposals"),
+    path("account/alternatives/<int:proposal_id>/respond/", procurement_exception_views.respond, {"party":"BUYER"}, name="procurement_buyer_response"),
+    path("seller/alternatives/<int:proposal_id>/respond/", procurement_exception_views.respond, {"party":"SELLER"}, name="procurement_seller_response"),
     path("errands/<int:task_id>/spending/", procurement_spending_views.detail, name="procurement_spending_worker"),
     path("errands/<int:task_id>/spending/action/", procurement_spending_views.mutate, name="procurement_spending_worker_action"),
     path("errands/<int:task_id>/receipts/<int:receipt_id>/photo/", procurement_spending_views.photo, name="procurement_receipt_photo_worker"),

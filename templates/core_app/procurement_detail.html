@@ -5,7 +5,9 @@
 <section class="shop-panel qa-section"><h2>Planned collection</h2>
 {% for line in lines %}<article class="qa-queue-row"><div><strong>{{ line.order_item__product_name_snapshot }}</strong><p>{{ line.order_item__store_name_snapshot }}</p></div><div>{{ line.order_item__qty_requested|floatformat:"-3" }} {{ line.order_item__unit_snapshot }}</div></article>{% empty %}<p>No planned lines. Contact operations.</p>{% endfor %}
 <p class="shop-muted">Real purchasing and collection are not enabled.</p>
-{% if can_spend and task.status == "ACCEPTED" %}<a class="shop-secondary" href="{% if operations %}{% url 'procurement_spending_dispatch' task.pk %}{% else %}{% url 'procurement_spending_worker' task.pk %}{% endif %}">Synthetic spending and receipts</a>{% endif %}</section>
+{% if can_spend and task.status == "ACCEPTED" %}<a class="shop-secondary" href="{% if operations %}{% url 'procurement_spending_dispatch' task.pk %}{% else %}{% url 'procurement_spending_worker' task.pk %}{% endif %}">Synthetic spending and receipts</a>{% endif %}
+{% if can_exception and task.status == "ACCEPTED" %}<a class="shop-secondary" href="{% if operations %}{% url 'procurement_exceptions_dispatch' task.pk %}{% else %}{% url 'procurement_exceptions_worker' task.pk %}{% endif %}">Discrepancies and exceptions</a>{% endif %}</section>
+{% if exception_hold %}<p class="shop-panel qa-section" role="status"><strong>Procurement exception hold.</strong> Assignment changes are blocked.</p>{% endif %}
 {% if operations and assignment %}<section class="shop-panel qa-section"><h2>Current assignment</h2><p>Worker account #{{ assignment.worker_id }} · {{ assignment.status|title }}</p></section>{% endif %}
 {% if can_assign or not operations and task.status == "ASSIGNED" %}
 <section class="shop-panel qa-section"><h2>Assignment action</h2>

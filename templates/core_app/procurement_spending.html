@@ -4,10 +4,11 @@
 <header class="shop-heading"><div><h1>Spending · Task #{{ task.pk }}</h1><p>{{ task.seller_order.order.market.name }} · Development evidence only</p></div><a class="shop-secondary" href="{% if operations %}{% url 'procurement_dispatch_task' task.pk %}{% else %}{% url 'procurement_task' task.pk %}{% endif %}">Back to task</a></header>
 {% if operations %}{% url 'procurement_spending_dispatch_action' task.pk as action_url %}{% else %}{% url 'procurement_spending_worker_action' task.pk as action_url %}{% endif %}
 <p class="shop-muted">No money is transferred. Customer prices and stock remain unchanged.</p>
+{% if exception_hold %}<p class="shop-panel qa-section" role="status"><strong>Procurement exception hold.</strong> New spending is blocked. Existing receipt evidence can still be submitted and reviewed.</p>{% endif %}
 {% if not active %}<section class="shop-panel qa-section"><p>Accept an eligible assignment before recording spending evidence.</p></section>
 {% elif not auth %}
 <section class="shop-panel qa-section"><h2>No spending authorization</h2>
-{% if can_authorize %}<form action="{{ action_url }}" method="post" class="qa-section">{% csrf_token %}
+{% if can_authorize and not exception_hold %}<form action="{{ action_url }}" method="post" class="qa-section">{% csrf_token %}
 <input type="hidden" name="action" value="authorize"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="revision" value="{{ task.revision }}">
 <label for="ceiling">Synthetic ceiling (GHS)</label><input id="ceiling" name="ceiling" type="number" min="0.01" max="99999999.99" step="0.01" required>
 <label for="expires">Expiration (server time zone)</label><input id="expires" name="expires_at" type="datetime-local" required>
@@ -17,7 +18,7 @@
 <p>Ceiling: GHS {{ auth.ceiling }} · Expires {{ auth.expires_at|date:"Y-m-d H:i T" }}{% if auth.revocation %} · Revoked{% endif %}</p>
 <dl><dt>Observed receipt cost</dt><dd>GHS {{ summary.observed }}</dd><dt>Outstanding or held headroom</dt><dd>GHS {{ summary.outstanding }}</dd><dt>Remaining budget ceiling</dt><dd>GHS {{ summary.remaining }}</dd></dl>
 {% if can_authorize and not auth.revocation and not commitments %}<form method="post" action="{{ action_url }}">{% csrf_token %}<input type="hidden" name="action" value="revoke"><input type="hidden" name="target" value="{{ auth.pk }}"><input type="hidden" name="key" value="{{ revoke_key }}"><button type="submit" class="shop-secondary">Revoke unused authorization</button></form>{% endif %}
-{% if not operations and not auth.revocation %}<form method="post" action="{{ action_url }}" class="qa-section">{% csrf_token %}<input type="hidden" name="action" value="commit"><input type="hidden" name="target" value="{{ auth.pk }}"><input type="hidden" name="key" value="{{ key }}">
+{% if not operations and not auth.revocation and not exception_hold %}<form method="post" action="{{ action_url }}" class="qa-section">{% csrf_token %}<input type="hidden" name="action" value="commit"><input type="hidden" name="target" value="{{ auth.pk }}"><input type="hidden" name="key" value="{{ key }}">
 <label for="commit-amount">Synthetic commitment (GHS)</label><input id="commit-amount" name="amount" type="number" min="0.01" step="0.01" required><button type="submit" class="shop-primary">Record commitment</button></form>{% endif %}
 </section>
 {% for item in commitments %}

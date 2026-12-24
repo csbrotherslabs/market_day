@@ -68,10 +68,15 @@ def detail(request, task_id, operations=False):
     from core_app import procurement_spending as spending
     can_spend = not operations or any(spending.scoped_markets(request.user, code).filter(
         market_id=task["seller_order__order__market_id"]).exists() for code in (spending.AUTHORIZE, spending.VERIFY))
+    from core_app.procurement_exceptions import EXCEPTION, holding
+    can_exception = not operations or spending.scoped_markets(request.user, EXCEPTION).filter(
+        market_id=task["seller_order__order__market_id"]).exists()
+    exception_hold = task["status"] == "ACCEPTED" and holding(task_id)
     return render(request, "core_app/procurement_detail.html", {
+        "can_exception": can_exception, "exception_hold": exception_hold,
         "can_spend": can_spend,
         "task": task, "lines": lines, "assignment": assignment, "operations": operations,
-        "can_assign": can_assign and task["seller_order__stage"] == "READY",
+        "can_assign": can_assign and task["seller_order__stage"] == "READY" and not exception_hold,
         "key": uuid4(), "reasons": procurement.REASONS})
 
 

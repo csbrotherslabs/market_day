@@ -154,6 +154,9 @@ def command(actor, task_id, action, *, revision, key, worker_id=None, reason="")
         raise PermissionDenied("Task unavailable.")
     if active and action in ("WITHDRAW", "REASSIGN"):
         from core_app.models import ProcurementAuthorization
+        from core_app.procurement_exceptions import holding
+        if holding(task):
+            raise ValidationError("Unresolved procurement exception holds assignment.")
         if ProcurementAuthorization.objects.filter(assignment=active, revocation__isnull=True).exists():
             raise ValidationError("Revoke unused authorization or reconcile retained procurement evidence first.")
     now = timezone.now()

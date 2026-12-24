@@ -6,6 +6,7 @@
 <section class="shop-page buyer-page md-order-page" aria-labelledby="shop-title">
   <a class="shop-secondary md-back" href="{% url 'buyer_orders' %}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> My purchases</a>
   <header class="shop-heading md-order-heading"><div><h1 id="shop-title">Order #{{ order.id }}</h1><p>{{ order.created_at|date:"j F Y, H:i" }}{% if order.market %} · {{ order.market.name }}{% endif %}</p></div><span class="buyer-status md-order-badge" data-status="{{ order.status }}">{{ order.get_status_display }}</span></header>
+  {% if order.procurement_version == 1 %}<a class="shop-secondary" href="{% url 'procurement_buyer_proposals' order.pk %}">Review proposed alternatives</a>{% endif %}
   {% include "buyers_app/includes/order_progress.html" %}
   <div class="shop-layout md-order-layout">
     <div class="shop-stack">
