@@ -63,7 +63,7 @@ def order_detail(request, order_id):
         from core_app.grants import lock_actor
         lock_actor(request.user)
     order = get_object_or_404(ops.scoped(Order.objects.select_for_update() if request.method == "POST" else Order.objects.all(), request.user, "ORDER_READ"), id=order_id)
-    drivers = ops.drivers(available_drivers(), request.user, order).order_by("username") if ops.at_market(request.user, "ORDER_DISPATCH", order.market_id) else User.objects.none()
+    drivers = ops.drivers(available_drivers(), request.user, order).order_by("username") if not order.fulfillment_version and ops.at_market(request.user, "ORDER_DISPATCH", order.market_id) else User.objects.none()
     if request.method == 'POST':
         action = request.POST.get('action')
         permission = {"assign_driver": "ORDER_DISPATCH", "cancel_order": "ORDER_CANCEL", "mark_disputed": "ORDER_DISPUTE", "review_exception": "ORDER_DISPUTE"}.get(action)
@@ -75,6 +75,9 @@ def order_detail(request, order_id):
             messages.error(request,"Order status changed. Reload before taking action.")
             return redirect("admin_order_detail",order_id=order.pk)
         if action == 'assign_driver':
+            if order.fulfillment_version:
+                messages.error(request,"Versioned orders await driver custody integration.")
+                return redirect("admin_order_detail",order_id=order.pk)
             if order.status != 'DRIVER_PENDING_ASSIGNMENT':
                 messages.error(request, 'Only orders released after QA packaging can be assigned.')
                 return redirect('admin_order_detail', order_id=order.id)
@@ -164,7 +167,7 @@ def order_detail(request, order_id):
         can_cancel=can_cancel and cancellation_actor(request.user,order) and no_spend_cancellation(order)
     return render(request, 'adminops_app/order_detail.html', {
         'procurement_tasks':procurement_tasks,
-        'can_dispatch':ops.at_market(request.user,'ORDER_DISPATCH',order.market_id), 'can_cancel':can_cancel, 'can_dispute':ops.at_market(request.user,'ORDER_DISPUTE',order.market_id), 'can_cases':ops.at_market(request.user,'CASE_READ',order.market_id), 'order': order, 'drivers': list(drivers[:50]) if order.status == "DRIVER_PENDING_ASSIGNMENT" else [], 'driver_q':driver_q, 'items': order.items.select_related("product__catalog","seller__user"), 'seller_groups': order.seller_orders.all(),
+        'can_dispatch':not order.fulfillment_version and ops.at_market(request.user,'ORDER_DISPATCH',order.market_id), 'can_cancel':can_cancel, 'can_dispute':ops.at_market(request.user,'ORDER_DISPUTE',order.market_id), 'can_cases':ops.at_market(request.user,'CASE_READ',order.market_id), 'order': order, 'drivers': list(drivers[:50]) if order.status == "DRIVER_PENDING_ASSIGNMENT" and not order.fulfillment_version else [], 'driver_q':driver_q, 'items': order.items.select_related("product__catalog","seller__user"), 'seller_groups': order.seller_orders.all(),
         'lifecycle_exception': order.lifecycle_events.filter(revision=order.lifecycle_revision, to_status__in=EXCEPTION_STATES).select_related('review').first() if order.status in EXCEPTION_STATES and ops.at_market(request.user,'ORDER_DISPUTE',order.market_id) else None,
         'timeline': order.tracking_events.order_by("-created_at","-pk")[:30], 'cases': order.dispute_set.order_by("-created_at","-pk")[:10] if ops.at_market(request.user,'CASE_READ',order.market_id) else [],
         'qa_report': report, 'qa_photo': bool(report and ops.has(request.user, 'EVIDENCE_READ') and (ops.legacy(request.user) or ops.markets(request.user,'EVIDENCE_READ').filter(pk=order.market_id).exists()) and QAInspectionEvidence.objects.filter(report=report).exists()),

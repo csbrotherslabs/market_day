@@ -58,8 +58,12 @@ def record_order_created(order, *, actor=None):
 
 def _evidence(order, status, action, actor):
     if order.fulfillment_version:
-        if action in ("QA_PACK","DISPATCH","DRIVER_OUT","DRIVER_DELIVER"):
-            return False  # MD6.D/E must qualify manifest and custody first.
+        if action in ("DISPATCH","DRIVER_OUT","DRIVER_DELIVER"):
+            return False  # MD6.E must qualify driver custody first.
+        if action=="QA_PACK":
+            from core_app.packaging import released
+            if not released(order,actor):
+                return False
         if action=="QA_INSPECT":
             from core_app.models import InspectionSubmission
             if not InspectionSubmission.objects.filter(plan__order=order,inspector=actor,result=status.removeprefix("QA_")).exists():

@@ -1,0 +1,10 @@
+{% extends "core_app/procurement_base.html" %}
+{% block title %}Packaging workspace{% endblock %}
+{% block procurement_content %}
+<header class="shop-heading"><div><h1>Packaging workspace</h1><p>Approved inspections · original product allocation</p></div></header>
+<a class="shop-secondary" href="{% if operations %}{% url 'qa_inspection_ops_queue' %}{% else %}{% url 'qa_inspection_queue' %}{% endif %}">Back to inspections</a>
+<section class="shop-panel proc-panel">
+{% for plan in page %}<article class="proc-task-row"><div><h2>Order #{{ plan.order_id }}</h2><p>{{ plan.order.market.name }}</p><span>{{ plan.order.get_status_display }}</span></div><a class="shop-secondary" href="{% if operations %}{% url 'qa_package_ops_detail' plan.pk %}{% else %}{% url 'qa_package_detail' plan.pk %}{% endif %}">Open manifest</a></article>{% empty %}<p>No approved inspections in your scope.</p>{% endfor %}
+{% if page.has_other_pages %}<nav class="proc-pagination" aria-label="Pagination">{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">Previous</a>{% endif %}<span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a href="?page={{ page.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
+</section>
+{% endblock %}

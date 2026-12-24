@@ -1,7 +1,14 @@
 from django.urls import path
-from . import views, api, personnel_views, staff_mfa_views, identity_views, procurement_views, procurement_spending_views, procurement_exception_views, procurement_handoff_views, qa_inspection_views, quality_exception_views
+from . import views, api, personnel_views, staff_mfa_views, identity_views, procurement_views, procurement_spending_views, procurement_exception_views, procurement_handoff_views, qa_inspection_views, quality_exception_views, packaging_views
 
 urlpatterns = [
+    path("quality/packaging/", packaging_views.queue, name="qa_package_queue"),
+    path("quality/packaging/<int:plan_id>/", packaging_views.detail, name="qa_package_detail"),
+    path("quality/packaging/<int:plan_id>/label/<int:package_id>/", packaging_views.label, name="qa_package_label"),
+    path("operations/quality/packaging/", packaging_views.queue, {"operations":True}, name="qa_package_ops_queue"),
+    path("operations/quality/packaging/<int:plan_id>/", packaging_views.detail, {"operations":True}, name="qa_package_ops_detail"),
+    path("operations/quality/packaging/<int:plan_id>/label/<int:package_id>/", packaging_views.label, {"operations":True}, name="qa_package_ops_label"),
+
     path("quality/exceptions/", quality_exception_views.queue, name="qa_exception_queue"),
     path("quality/exceptions/<int:case_id>/", quality_exception_views.detail, name="qa_exception_detail"),
     path("quality/exceptions/<int:case_id>/photo/", quality_exception_views.photo, name="qa_exception_photo"),

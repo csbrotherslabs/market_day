@@ -1,0 +1,31 @@
+{% extends "core_app/procurement_base.html" %}
+{% block title %}Package manifest{% endblock %}
+{% block procurement_content %}
+<a class="shop-secondary" href="{% if operations %}{% url 'qa_package_ops_queue' %}{% else %}{% url 'qa_package_queue' %}{% endif %}">Back to packaging</a>
+<header class="shop-heading"><div><h1>Order #{{ plan.order_id }} packaging</h1><p>{{ plan.order.market.name }} · {{ plan.order.get_status_display }}</p></div></header>
+<section class="shop-panel proc-panel"><h2>Approved original lines</h2>{% for line in lines %}<article class="proc-task-row"><div><strong>{{ line.order_item.product_name_snapshot }}</strong><p>Line {{ line.pk }} · Catalog {{ line.catalog_code }} · Seller group {{ line.order_item.seller_order_id }}</p></div><div>{{ line.requested }} {{ line.unit }}</div></article>{% endfor %}</section>
+{% if can_draft %}
+<section class="shop-panel proc-panel"><h2>{% if manifest %}Replace unsealed draft{% else %}Create manifest{% endif %}</h2>
+<form method="get" class="proc-form"><label>Number of packages<input type="number" name="count" min="1" max="10" value="{{ count }}" required></label><button class="shop-secondary">Prepare allocation form</button></form>
+<p>Enter one original line ID and quantity per row, separated by a comma. A line may be split across packages. Use its listed unit; totals must match exactly.</p>
+<form method="post" class="proc-form">{% csrf_token %}<input type="hidden" name="action" value="DRAFT"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="count" value="{{ count }}"><input type="hidden" name="revision" value="{{ manifest.revision|default:0 }}">
+{% for draft in drafts %}<fieldset class="shop-panel proc-panel"><legend>Package {{ draft.position }}</legend>
+<label>Package type<select name="kind_{{ draft.position }}">{% for value,label in kinds %}<option value="{{ value }}" {% if value == draft.kind %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label>Original line and quantity<textarea name="lines_{{ draft.position }}" maxlength="6000" rows="4" required>{{ draft.content }}</textarea></label>
+</fieldset>{% endfor %}<button class="shop-primary">Record complete allocation</button></form>
+<p>Package types are synthetic recording categories, not product-specific food safety recommendations.</p></section>{% endif %}
+{% if manifest %}<section class="shop-panel proc-panel"><h2>Manifest revision {{ manifest.revision }} · {{ packages|length }} packages</h2>
+{% for package in packages %}
+<article class="shop-panel proc-panel"><h3>Package {{ package.position }} · {{ package.get_kind_display }}</h3>
+<p style="overflow-wrap:anywhere">{{ package.identifier }}</p>
+{% for allocation in package.allocations.all %}<div>{{ allocation.observation.line.order_item.product_name_snapshot }} · {{ allocation.quantity }} {{ allocation.unit }}</div>{% endfor %}
+{% if package.seal %}<p>Verified and sealed · {{ package.seal.seal_code }}</p><a class="shop-secondary" href="{% if operations %}{% url 'qa_package_ops_label' plan.pk package.pk %}{% else %}{% url 'qa_package_label' plan.pk package.pk %}{% endif %}">Printable label</a>
+{% elif editable %}<form method="post" class="proc-form">{% csrf_token %}<input type="hidden" name="action" value="SEAL"><input type="hidden" name="key" value="{{ package.request_key }}"><input type="hidden" name="revision" value="{{ manifest.revision }}"><input type="hidden" name="package" value="{{ package.pk }}">
+<label>Seal identifier<input name="seal" maxlength="64" required></label>
+<label><input type="checkbox" name="contents" value="yes" required> Exact contents verified</label><label><input type="checkbox" name="condition" value="yes" required> Package condition acceptable</label><label><input type="checkbox" name="sealed" value="yes" required> Actual seal applied</label>
+<button class="shop-primary">Record package seal</button></form>{% else %}<p>Not sealed</p>{% endif %}
+</article>{% endfor %}
+{% if can_release %}<form method="post" class="proc-form">{% csrf_token %}<input type="hidden" name="action" value="RELEASE"><input type="hidden" name="revision" value="{{ manifest.revision }}"><input type="hidden" name="key" value="{{ release_key }}"><label><input type="checkbox" name="confirmed" value="yes" required> All packages are verified and ready for custody</label><button class="shop-primary">Complete packaging</button></form>{% endif %}
+</section>{% endif %}
+{% if plan.order.status == 'DRIVER_PENDING_ASSIGNMENT' %}<p>Packaging release recorded. Actual driver assignment and custody remain disabled until Batch E.</p>{% elif plan.order.status == 'DISPUTED' %}<p>Order is disputed. Packaging actions are blocked.</p>{% endif %}
+{% endblock %}

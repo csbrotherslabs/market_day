@@ -1031,3 +1031,63 @@ class QualityReinspection(models.Model):
         constraints = [models.CheckConstraint(condition=models.Q(
             observed__gte=0, accepted__gte=0, accepted__lte=models.F("observed"),
             condition__in=("PASS","PARTIAL","MISSING","FAIL")), name="md6_reinspection_values")]
+
+
+class PackageManifest(models.Model):
+    """An immutable, complete allocation draft; new revisions allowed only before sealing."""
+    submission = models.ForeignKey(InspectionSubmission, on_delete=models.PROTECT, related_name="manifests")
+    revision = models.PositiveIntegerField()
+    created_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    policy = models.CharField(max_length=32, default="SYNTHETIC_PACK_V1")
+    key = models.UUIDField(unique=True)
+    payload_hash = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("submission","revision"),name="md6_manifest_revision"),
+                       models.CheckConstraint(condition=models.Q(revision__gte=1,policy="SYNTHETIC_PACK_V1"),name="md6_manifest_policy")]
+
+
+class FulfillmentPackage(models.Model):
+    KINDS = [("BAG","Bag"),("BOX","Box"),("CONTAINER","Container")]
+    manifest = models.ForeignKey(PackageManifest,on_delete=models.PROTECT,related_name="packages")
+    position = models.PositiveSmallIntegerField()
+    identifier = models.UUIDField(default=uuid4,unique=True,editable=False)
+    kind = models.CharField(max_length=12,choices=KINDS)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("manifest","position"),name="md6_package_position"),
+                       models.CheckConstraint(condition=models.Q(position__gte=1,position__lte=10,kind__in=("BAG","BOX","CONTAINER")),name="md6_package_kind")]
+
+
+class PackageAllocation(models.Model):
+    package = models.ForeignKey(FulfillmentPackage,on_delete=models.PROTECT,related_name="allocations")
+    observation = models.ForeignKey(InspectionObservation,on_delete=models.PROTECT,related_name="package_allocations")
+    unit = models.CharField(max_length=50)
+    quantity = models.DecimalField(max_digits=13,decimal_places=3)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("package","observation"),name="md6_package_original_line"),
+                       models.CheckConstraint(condition=models.Q(quantity__gt=0,unit__in=("kg","litre","piece")),name="md6_package_quantity")]
+
+
+class PackageSeal(models.Model):
+    package = models.OneToOneField(FulfillmentPackage,on_delete=models.PROTECT,related_name="seal")
+    actor = models.ForeignKey(User,on_delete=models.PROTECT,related_name="+")
+    seal_code = models.CharField(max_length=64,unique=True)
+    contents_verified = models.BooleanField()
+    condition_verified = models.BooleanField()
+    sealed = models.BooleanField()
+    key = models.UUIDField(unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints=[models.CheckConstraint(condition=models.Q(contents_verified=True,condition_verified=True,sealed=True),name="md6_seal_checks")]
+
+
+class PackageRelease(models.Model):
+    submission = models.OneToOneField(InspectionSubmission,on_delete=models.PROTECT,related_name="package_release")
+    manifest = models.OneToOneField(PackageManifest,on_delete=models.PROTECT,related_name="release")
+    actor = models.ForeignKey(User,on_delete=models.PROTECT,related_name="+")
+    key = models.UUIDField(unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
