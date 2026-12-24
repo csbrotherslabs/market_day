@@ -55,7 +55,7 @@ def global_ui_context(request):
             workspace_links += (("procurement_dispatch", "Procurement command center", "clipboard-list"),)
     if settings.DJANGO_ENV in ("development","test"):
         if active_role == "ADMIN_STAFF" and {"ORDER_READ","ORDER_DISPATCH"}.issubset(ops_permissions):
-            workspace_links += (("dispatch_workspace","Dispatch planning","route"),)
+            workspace_links += (("dispatch_workspace","Dispatch planning","route"),("logistics_command","Logistics command center","truck-fast"),)
         elif active_role == "DRIVER":
             workspace_links += (("driver_dispatch_capacity","Delivery capacity","truck-fast"),)
     can_shop = "BUYER" in roles
