@@ -19,7 +19,7 @@ QUOTE_VERSION = 2
 CURRENCY = "GHS"
 
 
-def quote_snapshot(items, subtotal, fee, total):
+def quote_snapshot(items, subtotal, fee, total, *, destination=None):
     """Use observed identities, regular/effective prices and rounded amounts, not today's data later."""
     lines = []
     for item in items:
@@ -34,8 +34,11 @@ def quote_snapshot(items, subtotal, fee, total):
             "quantity": decimal_text(item["qty"]), "regular_price": decimal_text(money(product.price)),
             "unit_price": decimal_text(item["unit_price"]), "line_total": decimal_text(item["line_total"]),
         })
-    return {"version": QUOTE_VERSION, "currency": CURRENCY, "lines": lines,
+    result = {"version": QUOTE_VERSION, "currency": CURRENCY, "lines": lines,
             "subtotal": decimal_text(subtotal), "delivery_fee": decimal_text(fee), "total": decimal_text(total)}
+    if destination is not None:
+        result["destination"] = destination
+    return result
 
 
 def fingerprint(snapshot, cart_context):
@@ -106,6 +109,10 @@ def snapshot_valid(record):
                     or Decimal(row["line_total"]) != amount):
                 return False
             amounts.append(amount)
+        if "destination" in snapshot:
+            from core_app.delivery_zones import valid_destination
+            if len(markets) != 1 or not valid_destination(snapshot["destination"], next(iter(markets))):
+                return False
         subtotal = money(sum(amounts, Decimal(0)))
         fee = money(snapshot["delivery_fee"])
         return (len(markets) == 1 and Decimal(snapshot["subtotal"]) == subtotal and
@@ -119,9 +126,14 @@ def quote_matches_order(record, order):
     try:
         snapshot = record.snapshot
         if (order.checkout_key != record.pk or order.buyer_id != record.buyer_id or
+                order.destination_snapshot != snapshot.get("destination") or
                 (order.subtotal, order.delivery_fee, order.total) != tuple(
                     Decimal(snapshot[field]) for field in ("subtotal", "delivery_fee", "total"))):
             return False
+        if order.destination_snapshot is not None:
+            from core_app.delivery_zones import legacy_address
+            if (order.delivery_address, order.delivery_landmark) != legacy_address(order.destination_snapshot):
+                return False
         expected = sorted((row["offer_id"], row["seller_id"], row["unit"], Decimal(row["quantity"]),
                            Decimal(row["unit_price"]), Decimal(row["line_total"])) for row in snapshot["lines"])
         actual = sorted((row.product_id, row.seller_id, row.unit_snapshot, row.qty_requested,
