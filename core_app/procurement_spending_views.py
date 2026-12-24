@@ -6,6 +6,8 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import HttpResponse
+from django.core.paginator import Paginator
+from django.utils import timezone
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
@@ -51,27 +53,48 @@ def detail(request, task_id, operations=False):
     task, can_authorize, can_verify = access(request, task_id, operations)
     assignment = task.assignments.filter(closed_at__isnull=True, status="ACCEPTED").first()
     auth = ProcurementAuthorization.objects.filter(assignment=assignment).select_related("revocation").first() if assignment else None
-    commitments = []
-    if auth:
-        for c in auth.commitments.select_related("receipt__review").defer("receipt__image_webp").order_by("pk"):
-            receipt = getattr(c, "receipt", None)
-            # Same seller reference under another task is a review signal, not automatic rejection.
-            duplicate_reference = bool(receipt and ProcurementReceipt.objects.filter(
-                task__seller_order__seller_id=task.seller_order.seller_id,
-                task__seller_order__order__market_id=task.seller_order.order.market_id,
-                reference=receipt.reference).exclude(task=task).exists()) if can_verify else False
-            commitments.append({"row": c, "receipt": receipt, "duplicate_reference": duplicate_reference, "key": uuid4(),
-                "lines": list(receipt.lines.select_related("planned_line__order_item")) if receipt and (can_verify or not operations) else [],
-                "can_review": can_verify and receipt and not hasattr(receipt, "review") and request.user.pk not in (auth.approved_by_id, receipt.submitted_by_id)})
     from core_app.procurement_exceptions import holding
-    return render(request, "core_app/procurement_spending.html", {
-        "exception_hold": holding(task),
-        "task": task, "operations": operations, "assignment": assignment, "auth": auth,
-        "summary": spending.budget(auth) if auth else None, "commitments": commitments,
-        "can_authorize": can_authorize, "can_verify": can_verify,
-        "lines": task.lines.select_related("order_item").order_by("pk"), "key": uuid4(),
-        "revoke_key": uuid4(), "active": task.status == "ACCEPTED" and assignment is not None,
+    from core_app.procurement_handoff import PRE, submitted
+    hold=holding(task)
+    frozen=submitted(task)
+    order=task.seller_order.order
+    active=task.status=="ACCEPTED" and assignment is not None and task.seller_order.stage=="READY"
+    evidence_open=active and order.status in (*PRE,"DISPUTED") and not frozen
+    new_open=active and order.status in PRE and not frozen and not hold
+    independent=bool(assignment and request.user.pk!=assignment.worker_id)
+    summary=spending.budget(auth) if auth else None
+    auth_expired=bool(auth and auth.expires_at<=timezone.now())
+    revoked=bool(auth and hasattr(auth,"revocation"))
+    commitments=[]
+    page=None
+    total=0
+    rejected=False
+    if auth:
+        rows=auth.commitments.select_related("receipt__review").defer("receipt__image_webp").order_by("-pk")
+        page=Paginator(rows,8).get_page(request.GET.get("page"))
+        total=page.paginator.count
+        rejected=auth.commitments.filter(receipt__review__decision="REJECTED").exists()
+        for c in page:
+            receipt=getattr(c,"receipt",None)
+            duplicate_reference=bool(receipt and can_verify and ProcurementReceipt.objects.filter(
+                task__seller_order__seller_id=task.seller_order.seller_id,
+                task__seller_order__order__market_id=order.market_id,reference=receipt.reference).exclude(task=task).exists())
+            commitments.append({"row":c,"receipt":receipt,"duplicate_reference":duplicate_reference,"key":uuid4(),
+                "lines":list(receipt.lines.select_related("planned_line__order_item")) if receipt and (can_verify or not operations) else [],
+                "can_review":evidence_open and independent and can_verify and receipt and not hasattr(receipt,"review")
+                    and request.user.pk not in (auth.approved_by_id,receipt.submitted_by_id),
+                "can_record":evidence_open and not operations and c.worker_id==request.user.pk and not receipt})
+    return render(request,"core_app/procurement_spending.html",{
+        "exception_hold":hold,"frozen":frozen,"task":task,"operations":operations,"assignment":assignment,
+        "auth":auth,"summary":summary,"commitments":commitments,"commitment_page":page,"commitment_count":total,
+        "can_authorize":new_open and independent and can_authorize and not auth,"can_verify":can_verify,
+        "can_revoke":evidence_open and independent and can_authorize and auth and not revoked and not total,
+        "can_commit":new_open and not operations and auth and not revoked and not auth_expired and not rejected
+            and total<100 and summary["remaining"]>0,
+        "auth_expired":auth_expired,"revoked":revoked,"rejected":rejected,
+        "lines":task.lines.select_related("order_item").order_by("pk"),"key":uuid4(),"revoke_key":uuid4(),"active":active,
     })
+
 
 
 @login_required

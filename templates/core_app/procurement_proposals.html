@@ -1,14 +1,14 @@
-{% extends "qa_app/workspace_base.html" %}
+{% extends "core_app/procurement_base.html" %}
 {% block title %}Proposed alternatives{% endblock %}
-{% block qa_content %}
+{% block procurement_content %}
 <header class="shop-heading"><div><h1>Proposed alternatives</h1><p>Order #{{ order.pk }} · Development evidence only</p></div><a class="shop-secondary" href="{% if party == 'BUYER' %}{% url 'buyer_order_detail' order.pk %}{% else %}{% url 'seller_order_detail' order.pk %}{% endif %}">Back to order</a></header>
 <p class="shop-muted">Your response records willingness to accept these specific terms. No substitution is executed, no stock is reserved, and the original order and amount remain unchanged.</p>
-{% for entry in entries %}{% with proposal=entry.proposal %}<section class="shop-panel qa-section"><h2>{{ proposal.product_name }}</h2>
-<p>Original: {{ proposal.case.line.order_item.product_name_snapshot }} · {{ proposal.case.line.order_item.qty_requested|floatformat:"-3" }} {{ proposal.case.line.order_item.unit_snapshot }} · GHS {{ proposal.case.line.order_item.line_total }}</p>
-<p>Proposed: {{ proposal.quantity|floatformat:"-3" }} {{ proposal.unit }} · GHS {{ proposal.indicative_unit_price }} per {{ proposal.unit }} · Indicative total GHS {{ proposal.indicative_total }}</p>
+{% for entry in entries %}{% with proposal=entry.proposal %}<section class="shop-panel proc-panel"><h2>{{ proposal.product_name }}</h2>
+<div class="proc-budget"><div><small>Original item</small><strong> {{ proposal.case.line.order_item.product_name_snapshot }}</strong><span> {{ proposal.case.line.order_item.qty_requested|floatformat:"-3" }} {{ proposal.case.line.order_item.unit_snapshot }} · GHS {{ proposal.case.line.order_item.line_total }}</span></div>
+<div><small>Proposed terms</small><strong>{{ proposal.product_name }}</strong><span> {{ proposal.quantity|floatformat:"-3" }} {{ proposal.unit }} · GHS {{ proposal.indicative_unit_price }} per {{ proposal.unit }} · Indicative total GHS {{ proposal.indicative_total }}</span></div></div>
 <p>Expires {{ proposal.expires_at|date:"j M Y H:i T" }}</p>
 {% if entry.response %}<p role="status"><strong>{% if entry.response.accepted %}Terms accepted{% else %}Declined{% endif %}</strong> · Recorded {{ entry.response.created_at|date:"j M Y H:i" }}</p>
-{% elif entry.can_respond %}<form method="post" action="{% if party == 'BUYER' %}{% url 'procurement_buyer_response' proposal.pk %}{% else %}{% url 'procurement_seller_response' proposal.pk %}{% endif %}">{% csrf_token %}<input type="hidden" name="key" value="{{ entry.key }}"><button name="response" value="accept" class="shop-primary" type="submit">Accept proposed terms</button> <button name="response" value="decline" class="shop-secondary" type="submit">Decline</button></form>
-{% else %}<p>This proposal is closed or expired.</p>{% endif %}</section>{% endwith %}{% empty %}<section class="shop-panel qa-section"><p>No alternative proposals available.</p></section>{% endfor %}
+{% elif entry.can_respond %}<form class="proc-form" method="post" action="{% if party == 'BUYER' %}{% url 'procurement_buyer_response' proposal.pk %}{% else %}{% url 'procurement_seller_response' proposal.pk %}{% endif %}">{% csrf_token %}<input type="hidden" name="key" value="{{ entry.key }}"><button name="response" value="accept" class="shop-primary" type="submit">Accept proposed terms</button> <button name="response" value="decline" class="shop-secondary" type="submit">Decline</button></form>
+{% else %}<p>This proposal is closed or expired.</p>{% endif %}</section>{% endwith %}{% empty %}<section class="shop-panel proc-panel"><p>No alternative proposals available.</p></section>{% endfor %}
 {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">Previous</a>{% endif %} {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">Next</a>{% endif %}
 {% endblock %}

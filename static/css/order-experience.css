@@ -141,3 +141,13 @@
 .md-order-page .shop-thumb:has(>i)>i,.md-seller-order-card .shop-thumb:has(>i)>i{display:none}
 .md-order-page .shop-thumb:has(>i)::before,.md-seller-order-card .shop-thumb:has(>i)::before{content:"";position:absolute;width:17px;height:12px;border:1.5px solid currentColor;border-radius:3px;top:calc(50% - 3px);left:calc(50% - 9px);opacity:.75}
 .md-order-page .shop-thumb:has(>i)::after,.md-seller-order-card .shop-thumb:has(>i)::after{content:"";position:absolute;width:8px;height:6px;border:1.5px solid currentColor;border-bottom:0;border-radius:5px 5px 0 0;top:calc(50% - 9px);left:calc(50% - 4px);opacity:.75}
+
+/* MD5.F customer-safe procurement projection; no operational prices or actor identities. */
+.md-procurement-progress{display:grid;gap:12px;margin:12px 0;min-width:0}
+.md-proc-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.md-proc-head h2{font-size:18px}
+.md-procurement-progress progress{width:100%;height:9px;accent-color:var(--primary)}
+.md-proc-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px}
+.md-proc-groups>div{display:grid;gap:5px;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--secondary-soft);min-width:0;overflow-wrap:anywhere;font-size:13px}
+.md-proc-groups span{color:var(--muted);font-size:12px}
+.md-procurement-progress>.shop-secondary{justify-self:start;min-height:44px}

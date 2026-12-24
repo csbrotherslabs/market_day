@@ -217,6 +217,10 @@ def order_detail(request, order_id):
         "market", "deliveryassignment__driver", "qareport", "checkout_quote").prefetch_related(
         "items__product__catalog", "seller_orders"), pk=order_id)
     context = detail_context(order, request.user)
+    from core_app.procurement_workspace import party_progress
+    context["procurement_progress"] = party_progress(order)
+    if context["procurement_progress"] and order.status == "SELLER_CONFIRMED":
+        context["status_description"] = "Preparing and coordinating collection before quality inspection."
     context.update({"assignment": getattr(order, "deliveryassignment", None),
                     "qa_report": getattr(order, "qareport", None)})
     return render(request, "buyers_app/order_detail.html", context)

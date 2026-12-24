@@ -16,7 +16,7 @@ def _session_location(request):
 WORKSPACE_LINKS = {
     "SELLER": (("seller_dashboard", "Seller overview", "chart-line"), ("seller_products", "Products & inventory", "boxes-stacked"), ("seller_orders", "Seller orders", "receipt"), ("seller_stores", "My stores", "store")),
     "QA": (("qa_dashboard", "Inspection queue", "clipboard-check"),),
-    "ERRAND": (("procurement_my_tasks", "Collection assignments", "clipboard-list"),),
+    "ERRAND": (("procurement_my_tasks", "My collections", "clipboard-list"),),
     "DRIVER": (("driver_dashboard", "Delivery assignments", "truck-fast"), ("driver_profile_setup", "Driver profile", "id-card")),
     "ADMIN_STAFF": (("admin_dashboard", "Command center", "gauge-high"), ("admin_order_list", "All orders", "list-check"), ("admin_disputes", "Support & disputes", "triangle-exclamation"), ("admin_marketplace", "Marketplace", "store"), ("admin_audit", "Audit history", "clipboard-list"), ("admin_user_list", "Users", "users")),
 }
@@ -47,7 +47,7 @@ def global_ui_context(request):
         workspace_links = tuple(link for link in workspace_links if link[0] == "admin_dashboard" or
             route_codes.get(link[0]) in ops_permissions or (link[0]=="admin_marketplace" and "CATALOG_READ" in ops_permissions))
         if "PROCUREMENT_READ" in ops_permissions:
-            workspace_links += (("procurement_dispatch", "Procurement assignments", "clipboard-list"),)
+            workspace_links += (("procurement_dispatch", "Procurement command center", "clipboard-list"),)
     can_shop = "BUYER" in roles
     workspace_home = workspace_links[0][0] if workspace_links else ("buyer_dashboard" if can_shop else "profile")
     cart_count = 0

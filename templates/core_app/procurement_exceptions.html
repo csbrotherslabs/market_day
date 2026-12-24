@@ -1,36 +1,36 @@
-{% extends "qa_app/workspace_base.html" %}
+{% extends "core_app/procurement_base.html" %}
 {% block title %}Procurement exceptions{% endblock %}
-{% block qa_content %}
+{% block procurement_content %}
 <header class="shop-heading"><div><h1>Discrepancies · Task #{{ task.pk }}</h1><p>Development evidence only</p></div><a class="shop-secondary" href="{% if operations %}{% url 'procurement_dispatch_task' task.pk %}{% else %}{% url 'procurement_task' task.pk %}{% endif %}">Back to task</a></header>
 {% if operations %}{% url 'procurement_exceptions_dispatch_action' task.pk as action_url %}{% else %}{% url 'procurement_exceptions_worker_action' task.pk as action_url %}{% endif %}
-{% if holding %}<p class="shop-panel qa-section" role="status"><strong>On hold — independent reconciliation required.</strong> New spending and reassignment are blocked.</p>{% endif %}
-<section class="shop-panel qa-section"><h2>Quantity reconciliation</h2>
-{% for row in summary %}<article class="qa-queue-row"><div><strong>{{ row.line.order_item.product_name_snapshot }}</strong><p>Planned {{ row.planned|floatformat:"-3" }} {{ row.line.order_item.unit_snapshot }} · Observed {{ row.observed|floatformat:"-3" }} · Verified {{ row.verified|floatformat:"-3" }}</p>{% if row.price_variance %}<p>Observed receipt price differs from original quote. Review if needed.</p>{% endif %}</div><div>Unverified gap {{ row.unverified_gap|floatformat:"-3" }}</div></article>{% endfor %}
+{% if holding %}<p class="shop-panel proc-panel" role="status"><strong>On hold — independent reconciliation required.</strong> New spending and reassignment are blocked.</p>{% endif %}
+<section class="shop-panel proc-panel"><h2>Quantity reconciliation</h2>
+{% for row in summary %}<article class="proc-line"><div><h3>{{ row.line.order_item.product_name_snapshot }}</h3><p>Planned {{ row.planned|floatformat:"-3" }} {{ row.line.order_item.unit_snapshot }}</p>{% if row.price_variance %}<p>Observed receipt price differs from original quote. Review if needed.</p>{% endif %}</div><div class="proc-quantity"><small>Observed</small><strong>{{ row.observed|floatformat:"-3" }} {{ row.line.order_item.unit_snapshot }}</strong></div><div class="proc-quantity"><small>Verified</small><strong>{{ row.verified|floatformat:"-3" }} {{ row.line.order_item.unit_snapshot }}</strong><small>Unverified gap {{ row.unverified_gap|floatformat:"-3" }}</small></div></article>{% endfor %}
 <p class="shop-muted">A gap is not automatically a shortage; partial receipts may still be pending. Verification is not custody.</p></section>
-{% if assignment %}<section class="shop-panel qa-section"><h2>Report discrepancy</h2>
-<form method="post" action="{{ action_url }}" class="qa-section">{% csrf_token %}<input type="hidden" name="action" value="report"><input type="hidden" name="key" value="{{ key }}">
+{% if can_report %}<section class="shop-panel proc-panel"><h2>Report discrepancy</h2>
+<details class="proc-disclosure"><summary>Open discrepancy form</summary><form method="post" action="{{ action_url }}" class="proc-form">{% csrf_token %}<input type="hidden" name="action" value="report"><input type="hidden" name="key" value="{{ key }}">
 <label for="kind">Type</label><select id="kind" name="kind" required>{% for value,label in kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
 <label for="line">Original line (item discrepancies only)</label><select id="line" name="line"><option value="">Not applicable</option>{% for row in summary %}<option value="{{ row.line.pk }}">{{ row.line.order_item.product_name_snapshot }}</option>{% endfor %}</select>
 <label for="commitment">Commitment (receipt discrepancies only)</label><select id="commitment" name="commitment"><option value="">Not applicable</option>{% for commitment in commitments %}<option value="{{ commitment.pk }}">#{{ commitment.pk }}{% if not commitment.receipt %} · receipt not recorded{% elif commitment.receipt.review.decision == "REJECTED" %} · rejected receipt{% endif %}</option>{% endfor %}</select>
 <label for="qty">Observed quantity (quantity discrepancies only)</label><input id="qty" name="observed_quantity" type="number" min="0" step="0.001">
 <label for="unit">Observed unit</label><select id="unit" name="observed_unit"><option value="">Not applicable</option><option value="kg">kg</option><option value="litre">litre</option><option value="piece">piece</option></select>
 <label for="amount">Observed unit price or attempted budget amount (GHS)</label><input id="amount" name="observed_amount" type="number" min="0" step="0.01">
-<button class="shop-primary" type="submit">Record discrepancy</button></form></section>{% endif %}
-<section class="shop-panel qa-section"><h2>Exception history</h2>
-{% for entry in entries %}{% with case=entry.case %}<article class="qa-section">
+<button class="shop-primary" type="submit">Record discrepancy</button></form></details></section>{% endif %}
+<section class="shop-panel proc-panel"><h2>Exception history</h2>
+{% for entry in entries %}{% with case=entry.case %}<article class="proc-case">
 <h3>#{{ case.pk }} · {{ case.get_kind_display }}</h3><p>{{ case.line.order_item.product_name_snapshot|default:"Task-level issue" }} · {{ case.created_at|date:"j M Y H:i" }}</p>
 {% if case.observed_quantity is not None %}<p>Observed {{ case.observed_quantity|floatformat:"-3" }} {{ case.observed_unit }}</p>{% endif %}{% if case.observed_amount is not None %}<p>Reported amount GHS {{ case.observed_amount }}</p>{% endif %}
 <p><strong>{{ case.decision.get_outcome_display|default:"Awaiting independent review" }}</strong></p>
 {% if case.proposal %}<p>Proposed alternative: {{ case.proposal.product_name }} · {{ case.proposal.quantity|floatformat:"-3" }} {{ case.proposal.unit }} · indicative GHS {{ case.proposal.indicative_total }}</p>
 {% for response in case.proposal.responses.all %}<p>{{ response.get_party_display }}: {% if response.accepted %}Accepted terms{% else %}Declined{% endif %}</p>{% empty %}<p>Awaiting seller response.</p>{% endfor %}
 <p class="shop-muted">Consent is nonbinding and does not change order or stock.</p>{% endif %}
-{% if entry.can_review %}<form method="post" action="{{ action_url }}" class="qa-section">{% csrf_token %}<input type="hidden" name="action" value="decide"><input type="hidden" name="case" value="{{ case.pk }}"><input type="hidden" name="key" value="{{ entry.key }}">
-<label for="decision-{{ case.pk }}">Independent decision</label><select id="decision-{{ case.pk }}" name="outcome"><option value="ESCALATE">Escalate and retain hold</option><option value="RESUME_ORIGINAL">Resume original (eligible pre-commitment only)</option></select><button class="shop-primary" type="submit">Record decision</button></form>
-{% if entry.offers %}<form method="post" action="{{ action_url }}" class="qa-section">{% csrf_token %}<input type="hidden" name="action" value="propose"><input type="hidden" name="case" value="{{ case.pk }}"><input type="hidden" name="key" value="{{ entry.proposal_key }}">
+{% if entry.can_review %}<form method="post" action="{{ action_url }}" class="proc-form">{% csrf_token %}<input type="hidden" name="action" value="decide"><input type="hidden" name="case" value="{{ case.pk }}"><input type="hidden" name="key" value="{{ entry.key }}">
+<label for="decision-{{ case.pk }}">Independent decision</label><select id="decision-{{ case.pk }}" name="outcome"><option value="ESCALATE">Escalate and retain hold</option>{% if entry.can_resume %}<option value="RESUME_ORIGINAL">Resume original plan</option>{% endif %}</select><button class="shop-primary" type="submit">Record decision</button></form>
+{% if entry.offers %}<form method="post" action="{{ action_url }}" class="proc-form">{% csrf_token %}<input type="hidden" name="action" value="propose"><input type="hidden" name="case" value="{{ case.pk }}"><input type="hidden" name="key" value="{{ entry.proposal_key }}">
 <label for="offer-{{ case.pk }}">Alternative from original seller and store</label><select id="offer-{{ case.pk }}" name="offer" required>{% for offer in entry.offers %}<option value="{{ offer.pk }}">{{ offer.catalog.name }} · GHS {{ offer.display_price }} / {{ offer.unit }}</option>{% endfor %}</select>
 <label for="quantity-{{ case.pk }}">Proposed quantity</label><input id="quantity-{{ case.pk }}" name="requested_quantity" type="number" step="0.001" min="0.001" required>
 <label for="expiry-{{ case.pk }}">Consent expires (server time zone)</label><input id="expiry-{{ case.pk }}" name="expires_at" type="datetime-local" required>
 <button type="submit" class="shop-secondary">Propose alternative only</button></form>{% endif %}{% endif %}
 </article>{% endwith %}{% empty %}<p>No discrepancies recorded.</p>{% endfor %}
-{% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">Previous</a>{% endif %} {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">Next</a>{% endif %}</section>
+{% if page_obj.has_other_pages %}<nav class="proc-pagination" aria-label="Exception pages">{% if page_obj.has_previous %}<a class="shop-secondary" href="?page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}<span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>{% if page_obj.has_next %}<a class="shop-secondary" href="?page={{ page_obj.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}</section>
 {% endblock %}

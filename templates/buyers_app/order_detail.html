@@ -6,7 +6,7 @@
 <section class="shop-page buyer-page md-order-page" aria-labelledby="shop-title">
   <a class="shop-secondary md-back" href="{% url 'buyer_orders' %}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> My purchases</a>
   <header class="shop-heading md-order-heading"><div><h1 id="shop-title">Order #{{ order.id }}</h1><p>{{ order.created_at|date:"j F Y, H:i" }}{% if order.market %} · {{ order.market.name }}{% endif %}</p></div><span class="buyer-status md-order-badge" data-status="{{ order.status }}">{{ order.get_status_display }}</span></header>
-  {% if order.procurement_version == 1 %}<a class="shop-secondary" href="{% url 'procurement_buyer_proposals' order.pk %}">Review proposed alternatives</a>{% endif %}
+  {% if procurement_progress %}{% include "core_app/includes/procurement_party_progress.html" with progress=procurement_progress party="BUYER" %}{% endif %}
   {% include "buyers_app/includes/order_progress.html" %}
   <div class="shop-layout md-order-layout">
     <div class="shop-stack">
@@ -16,7 +16,7 @@
         <div class="shop-stack" aria-label="Seller order progress">
           {% for entry in seller_groups %}
           <section class="md-seller-group">
-            <header class="md-group-header"><span class="shop-store-icon"><i class="fa-solid fa-store" aria-hidden="true"></i></span><div><h3>Seller order #{{ entry.group.pk }}</h3><p>{{ entry.stores|join:", "|default:"Store not recorded" }}</p></div><span class="md-order-badge" data-stage="{{ entry.group.stage }}">{{ entry.group.get_stage_display }}</span></header>
+            <header class="md-group-header"><span class="shop-store-icon"><i class="fa-solid fa-store" aria-hidden="true"></i></span><div><h3>Seller order #{{ entry.group.pk }}</h3><p>{{ entry.stores|join:", "|default:"Store not recorded" }}</p></div><span class="md-order-badge" data-stage="{{ entry.group.stage }}">{% if order.procurement_version == 1 and entry.group.stage == "READY" %}Ready for collection{% else %}{{ entry.group.get_stage_display }}{% endif %}</span></header>
             {% for item in entry.items %}{% include "buyers_app/includes/order_product_line.html" %}{% endfor %}
             <footer class="md-group-footer"><span>Quoted merchandise</span><strong>GH₵{{ entry.group.subtotal|floatformat:2 }}</strong></footer>
           </section>

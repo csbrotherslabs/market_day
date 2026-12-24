@@ -1,19 +1,14 @@
-{% extends "qa_app/workspace_base.html" %}
-{% load l10n %}
+{% extends "core_app/procurement_base.html" %}{% load l10n %}
 {% block title %}Procurement handoff{% endblock %}
-{% block qa_content %}
-<header class="shop-heading"><div><h1>Procurement handoff</h1><p>Task #{{ task.pk }} · {{ task.seller_order.order.market.name }}</p></div>
-<a class="shop-secondary" href="{% if operations %}{% url 'procurement_dispatch_task' task.pk %}{% else %}{% url 'procurement_task' task.pk %}{% endif %}">Back to task</a></header>
-<section class="shop-panel qa-section"><h2>{% if accepted %}Custody accepted{% elif offer %}Awaiting independent receipt{% else %}Verification pending{% endif %}</h2>
-<p>Synthetic workflow only. QA admission requires every seller's exact original quantities, verified receipts and independent custody confirmation.</p>
-{% if can_act %}
-<form method="post" action="{% if operations %}{% url 'procurement_handoff_dispatch_action' task.pk %}{% else %}{% url 'procurement_handoff_worker_action' task.pk %}{% endif %}">
-{% csrf_token %}<input type="hidden" name="key" value="{{ key }}">
-{% endif %}
-{% for line in lines %}
-<article class="qa-queue-row"><div><strong>{{ line.order_item.product_name_snapshot }}</strong><p>Original: {{ line.order_item.qty_requested|floatformat:"-3" }} {{ line.order_item.unit_snapshot }}</p></div>
-{% if can_act %}<div><label for="quantity-{{ line.pk }}">{% if operations %}Received{% else %}Offered{% endif %} quantity ({{ line.order_item.unit_snapshot }})</label><input id="quantity-{{ line.pk }}" name="quantity_{{ line.pk }}" type="number" step="{% if line.order_item.unit_snapshot == 'piece' %}1{% else %}0.001{% endif %}" min="0" max="{{ line.order_item.qty_requested|unlocalize }}" required></div>{% endif %}
-</article>{% endfor %}
+{% block procurement_content %}
+<header class="shop-heading proc-heading"><div><h1>Verification & custody</h1><p>Task #{{ task.pk }} · {{ task.seller_order.order.market.name }}</p></div><a class="shop-secondary" href="{% if operations %}{% url 'procurement_dispatch_task' task.pk %}{% else %}{% url 'procurement_task' task.pk %}{% endif %}">Back to task</a></header>
+<section class="shop-panel proc-panel"><div class="proc-section-head"><div><h2>{% if accepted %}Custody accepted{% elif offer %}Awaiting independent receipt{% else %}Verification pending{% endif %}</h2><p>Synthetic workflow only. QA admission requires every seller's exact original quantities, verified receipts and independent custody confirmation.</p></div><span class="proc-pill" data-tone="{% if hold %}hold{% elif accepted %}received{% elif offer %}receiving{% else %}neutral{% endif %}">{% if hold %}Exception hold{% elif admitted %}QA admission recorded{% elif accepted %}Receipt recorded{% elif offer %}Offer recorded{% else %}Awaiting evidence{% endif %}</span></div>
+<dl class="proc-facts"><div><dt>Custody offer</dt><dd>{% if offer %}{{ offer.created_at|date:"j M Y, H:i" }}{% else %}Not recorded{% endif %}</dd></div><div><dt>Independent receipt</dt><dd>{% if accepted %}{{ offer.acceptance.created_at|date:"j M Y, H:i" }}{% else %}Not recorded{% endif %}</dd></div><div><dt>Master order</dt><dd>{{ task.seller_order.order.get_status_display }}</dd></div></dl>
+{% if hold %}<p role="status"><strong>Admission blocked by an unresolved discrepancy.</strong></p>{% elif accepted and not admitted %}<p>Awaiting custody confirmation of all seller groups before QA admission.</p>{% endif %}</section>
+<section class="shop-panel proc-panel"><h2>Original quantity checklist</h2>
+{% if can_act %}<form class="proc-form" method="post" action="{% if operations %}{% url 'procurement_handoff_dispatch_action' task.pk %}{% else %}{% url 'procurement_handoff_worker_action' task.pk %}{% endif %}">{% csrf_token %}<input type="hidden" name="key" value="{{ key }}"><p>Enter each quantity explicitly. Only an exact match to the original plan can be recorded.</p>{% endif %}
+{% for line in lines %}<article class="qa-queue-row"><div><strong>{{ line.order_item.product_name_snapshot }}</strong><p>Original: {{ line.order_item.qty_requested|floatformat:"-3" }} {{ line.order_item.unit_snapshot }}</p></div>
+{% if can_act %}<div><label for="quantity-{{ line.pk }}">{% if operations %}Received{% else %}Offered{% endif %} quantity ({{ line.order_item.unit_snapshot }})</label><input id="quantity-{{ line.pk }}" name="quantity_{{ line.pk }}" type="number" step="{% if line.order_item.unit_snapshot == 'piece' %}1{% else %}0.001{% endif %}" min="{% if line.order_item.unit_snapshot == 'piece' %}1{% else %}0.001{% endif %}" max="{{ line.order_item.qty_requested|unlocalize }}" required></div>{% endif %}</article>{% endfor %}
 {% if can_act %}<button class="shop-primary" type="submit">{% if operations %}Confirm independent receipt{% else %}Submit exact custody offer{% endif %}</button></form>{% elif not accepted %}<p class="shop-muted">No action available until verification and authorization requirements are met.</p>{% endif %}
 </section>
 {% endblock %}

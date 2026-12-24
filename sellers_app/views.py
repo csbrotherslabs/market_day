@@ -631,12 +631,15 @@ def order_detail(request, order_id):
     can_act = open_order and group_consistent
     own_stage = group.stage if group else ("PENDING" if pending else
         "CONFIRMED" if any(item.seller_stage == "CONFIRMED" for item in items) else "READY")
+    from core_app.procurement_workspace import party_progress
+    procurement_progress=party_progress(order,seller_id=seller_profile.pk)
     return render(request, "sellers_app/order_detail.html", {
+        "procurement_progress":procurement_progress,
         "order": order, "seller_items": items, "seller_group": group,
         "own_value": group.subtotal if group else sum((item.line_total for item in items), Decimal("0")),
         "can_confirm": can_act and (group.stage == "PENDING" if group else pending),
         "can_handoff": can_act and (group.stage == "CONFIRMED" if group else ((not pending or order.status == "SELLER_CONFIRMED") and any(item.seller_stage != "READY" for item in items))),
-        "can_cancel": can_act and not order.items.exclude(seller=seller_profile).exists(),
+        "can_cancel": can_act and not order.procurement_version and not order.items.exclude(seller=seller_profile).exists(),
         "own_stage": own_stage, "group_consistent": group_consistent, "is_exception": order.status in EXCEPTIONS,
         "can_contact_operations": order.status in EXCEPTIONS or not group_consistent,
     })

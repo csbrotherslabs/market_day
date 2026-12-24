@@ -151,8 +151,20 @@ def order_detail(request, order_id):
         drivers=drivers.filter(Q(username__icontains=driver_q)|Q(first_name__icontains=driver_q)|Q(last_name__icontains=driver_q)|Q(driverprofile__region__icontains=driver_q))
     report = QAReport.objects.filter(order=order).first()
     delivery = DeliveryAssignment.objects.filter(order=order).select_related("driver").first()
+    from core_app import procurement, procurement_workspace
+    from core_app.procurement_handoff import cancellation_actor, no_spend_cancellation
+    procurement_tasks=[]
+    can_cancel=ops.at_market(request.user,'ORDER_CANCEL',order.market_id)
+    if order.procurement_version:
+        if procurement.dispatcher_markets(request.user).filter(market_id=order.market_id).exists():
+            procurement_tasks=list(procurement_workspace.project(procurement.visible_tasks(request.user,operations=True)
+                .filter(seller_order__order=order)).order_by("pk").values("pk","seller_order_id","work_stage"))
+            for task in procurement_tasks:
+                task["stage_label"]=procurement_workspace.STAGES[task["work_stage"]][0]
+        can_cancel=can_cancel and cancellation_actor(request.user,order) and no_spend_cancellation(order)
     return render(request, 'adminops_app/order_detail.html', {
-        'can_dispatch':ops.at_market(request.user,'ORDER_DISPATCH',order.market_id), 'can_cancel':ops.at_market(request.user,'ORDER_CANCEL',order.market_id), 'can_dispute':ops.at_market(request.user,'ORDER_DISPUTE',order.market_id), 'can_cases':ops.at_market(request.user,'CASE_READ',order.market_id), 'order': order, 'drivers': list(drivers[:50]) if order.status == "DRIVER_PENDING_ASSIGNMENT" else [], 'driver_q':driver_q, 'items': order.items.select_related("product__catalog","seller__user"), 'seller_groups': order.seller_orders.all(),
+        'procurement_tasks':procurement_tasks,
+        'can_dispatch':ops.at_market(request.user,'ORDER_DISPATCH',order.market_id), 'can_cancel':can_cancel, 'can_dispute':ops.at_market(request.user,'ORDER_DISPUTE',order.market_id), 'can_cases':ops.at_market(request.user,'CASE_READ',order.market_id), 'order': order, 'drivers': list(drivers[:50]) if order.status == "DRIVER_PENDING_ASSIGNMENT" else [], 'driver_q':driver_q, 'items': order.items.select_related("product__catalog","seller__user"), 'seller_groups': order.seller_orders.all(),
         'lifecycle_exception': order.lifecycle_events.filter(revision=order.lifecycle_revision, to_status__in=EXCEPTION_STATES).select_related('review').first() if order.status in EXCEPTION_STATES and ops.at_market(request.user,'ORDER_DISPUTE',order.market_id) else None,
         'timeline': order.tracking_events.order_by("-created_at","-pk")[:30], 'cases': order.dispute_set.order_by("-created_at","-pk")[:10] if ops.at_market(request.user,'CASE_READ',order.market_id) else [],
         'qa_report': report, 'qa_photo': bool(report and ops.has(request.user, 'EVIDENCE_READ') and (ops.legacy(request.user) or ops.markets(request.user,'EVIDENCE_READ').filter(pk=order.market_id).exists()) and QAInspectionEvidence.objects.filter(report=report).exists()),

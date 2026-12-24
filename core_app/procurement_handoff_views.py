@@ -35,9 +35,12 @@ def detail(request, task_id, operations=False):
         and handoff.purchase_ready(task,assignment) and
         ((operations and offer and handoff.independent_receiver(request.user,assignment)
           and request.user.pk!=assignment.worker_id) or (not operations and not offer)))
+    from core_app.procurement_exceptions import holding
+    hold=holding(task)
     lines = task.lines.select_related("order_item").order_by("pk")
     return render(request,"core_app/procurement_handoff.html",dict(task=task,offer=offer,
-        accepted=accepted,can_act=can_act,lines=lines,operations=operations,key=uuid4()))
+        accepted=accepted,can_act=can_act,lines=lines,operations=operations,key=uuid4(),hold=hold,
+        admitted=handoff.admitted(task.seller_order.order)))
 
 
 @login_required
