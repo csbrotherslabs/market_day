@@ -1,16 +1,35 @@
 {% extends "base.html" %}{% load static %}
 {% block title %}Track order #{{ order.pk }}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/shopping.css' %}"><link rel="stylesheet" href="{% static 'css/buyer-account.css' %}">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/shopping.css' %}"><link rel="stylesheet" href="{% static 'css/buyer-account.css' %}"><link rel="stylesheet" href="{% static 'css/md7-logistics.css' %}">{% endblock %}
 {% block content %}
-<section class="shop-page buyer-page">
+<section class="shop-page buyer-page md7-logistics">
 <a class="shop-secondary" href="{% url 'buyer_order_detail' order.pk %}">← Order details</a>
-<header class="shop-heading"><div><h1>Track order #{{ order.pk }}</h1><p>{{ order.get_status_display }}</p></div></header>
-<section class="shop-panel shop-section" id="buyer-live-tracking" data-status="{% url 'buyer_tracking_status' order.pk %}" data-socket="/ws/delivery-tracking/{{ order.pk|stringformat:'s' }}/">
-<h2>Delivery progress</h2>
-<p id="buyer-tracking-status" role="status" aria-live="polite">{% if tracking_enabled %}Connecting to delivery updates…{% else %}Live tracking is not configured.{% endif %}</p>
-<p id="buyer-tracking-estimate"></p>
-<p class="shop-muted">Only updates for your own selected delivery stop are shared. Location and timing are approximate; delivery confirmation comes from the recorded handoff.</p>
-</section>
-</section>
+<header class="shop-heading"><div><h1>Track order #{{ order.pk }}</h1><p>{{ order.market.name|default:"Your market" }} · {{ order.get_status_display }}</p></div></header>
+<div class="md7-layout">
+ <div class="shop-stack">
+  <section class="shop-panel shop-section" id="buyer-live-tracking" data-status="{% url 'buyer_tracking_status' order.pk %}" data-socket="/ws/delivery-tracking/{{ order.pk|stringformat:'s' }}/">
+  <div class="md7-section-title"><h2>Delivery location</h2><span class="md7-tag">Approximate</span></div>
+  {% if map_destination %}{{ map_destination|json_script:"md7-destination" }}
+  <div class="md7-map" id="md7-buyer-map" role="img" aria-label="Delivery location grid. Driver area appears only when fresh and authorized."></div>
+  <div class="md7-map-toolbar"><button type="button" class="shop-secondary" data-map-action="out" aria-label="Zoom out">−</button><button type="button" class="shop-secondary" data-map-action="in" aria-label="Zoom in">+</button><button type="button" class="shop-secondary" data-map-action="reset">Fit view</button><span class="shop-muted" data-map-scale></span></div>
+  <div class="md7-legend"><span><i class="md7-dot"></i> Your destination</span><span><i class="md7-area"></i> Approximate driver area</span></div>
+  <p class="shop-muted">Coordinate grid preview; street map unavailable. No route or exact driver position is shown.</p>
+  {% else %}<p class="shop-muted">No confirmed geographic destination recorded for this order.</p>{% endif %}
+  <div class="md7-live"><p id="buyer-tracking-status" role="status" aria-live="polite">{% if tracking_enabled %}Connecting to delivery updates…{% else %}Live tracking not available for this order.{% endif %}</p><p id="buyer-tracking-estimate"></p></div>
+  <p class="shop-muted">Location and timing are approximate. Delivery confirmation comes from the recorded handoff.</p>
+  </section>
+  {% include "core_app/includes/delivery_communication.html" %}
+ </div>
+ <aside class="shop-stack">
+  <section class="shop-panel shop-section"><h2>Order journey</h2>
+   {% if procurement %}<div class="md7-progress"><strong>Procurement custody</strong><p>{{ procurement.accepted }} of {{ procurement.total }} seller groups received</p></div>{% endif %}
+   {% if fulfillment %}<div class="md7-progress"><strong>{{ fulfillment.label }}</strong><p>{{ fulfillment.detail }}</p></div>{% endif %}
+   <ol class="md7-timeline">{% for event in events %}<li><strong>{{ event.get_status_display }}</strong><time datetime="{{ event.created_at|date:'c' }}">{{ event.created_at|date:"j M, H:i" }}</time></li>{% empty %}<li>No recorded status events.</li>{% endfor %}</ol>
+   <p class="shop-muted">Up to 30 recorded updates, newest first.</p>
+  </section>
+  <section class="shop-panel shop-section"><h2>Need help?</h2><a class="shop-secondary" href="{% url 'buyer_order_detail' order.pk %}">Order details and support</a></section>
+ </aside>
+</div></section>
+<script src="{% static 'js/md7-map.js' %}" defer></script>
 {% if tracking_enabled %}<script src="{% static 'js/md7-buyer-tracking.js' %}" defer></script>{% endif %}
 {% endblock %}
