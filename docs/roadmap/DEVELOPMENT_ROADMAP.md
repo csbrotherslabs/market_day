@@ -57,7 +57,7 @@ Founder approved 2026-12-24, seven batches with ten subtasks each on `feature/md
 | MD8.F | Premium identity/communication experience, support and Lumi foundation |
 | MD8.G | Integrated identity/communication integrity and release readiness |
 
-Mock-only, disabled by default, preserve all MD2–MD7 contracts. No paid API, new deployment, production activation or dev merge. Full acceptance deferred to G; Ghana SMS selection, Meta onboarding, privacy/retention and cost policy require qualification.
+Mock-only, disabled by default, preserve all MD2–MD7 contracts. No paid API, new deployment, production activation or dev merge. Batch G integrates structural readiness and the full inherited regression contract; production/live acceptance remains conditional on the separate Ghana SMS selection, Meta onboarding, privacy/retention, cost policy, dependency and infrastructure gates in the architecture/runbook.
 
 ## MD5 — Intelligent Errand Procurement, Quality Assurance & Fulfillment Operations
 

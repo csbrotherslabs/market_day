@@ -189,3 +189,45 @@ Verified E parent `55f6f3b61eb407435ab219ed7691a58e06ae3dce`. Additive migration
 - Independent canonical 32-byte URL-safe Fernet `MD8_SUPPORT_KEY` distinct from all four preceding keys; requires enabled synthetic gateway. Missing key hides/support disables only support functionality, not the existing inbox or OTP. Support message content encrypted with case/revision binding and no public disclosure; private no-store pages and sensitive POST/variable filtering. Retention and key escrow/rotation, subject access/deletion, production security review, support staffing, actual multilingual translations, accessibility/device qualification and live provider commercial qualification remain open.
 - Additive 0044 retains support cases/events and read/intent metadata with six PG guards including deferred projection consistency. Source-evidence notification functions preserve E and add exact support source/outbox checks. Downgrade refuses retained F records. DB evidence guards do not substitute for request-layer current MFA and scoped authorization. SQLite allows service testing; PostgreSQL required for full evidence guarantees. Existing untracked or historical orders/notifications are not fabricated.
 - No real WhatsApp/SMS credentials, provider requests, customer messages, autonomous AI, automatic scheduled delivery, new package dependency, owner database migration, deployment or CI. Actual bot, voice notes and local-language conversational workflows require future separate qualification and stronger action approval. Full integrity, full regression, dependency audit and MD7/MD8 live readiness remain G or later separately authorized gates; Pillow CVE-2026-137940 remains unresolved from prior milestone.
+
+## Batch G — integrated identity, communications, security and release qualification (2026-12-24)
+
+Verified F parent `c75291cd7cafec1067493942d28a70ef359dfb03`. G adds independent read-only reconciliation and a final release test contract; no schema change, provider activation, automatic schedule or expansion of commercial authority.
+
+| Workstream | G acceptance contract |
+|---|---|
+| G.1 phone identity | Reconcile original request proof and encrypted/indexed claims, contiguous user claim revision and explicit predecessor/revocation evidence; legacy contacts remain review-only. No auto-link or merge. |
+| G.2 authentication | Check OTP challenge sequence, shared failure bounds, request/login-claim binding, expiry/cooldown and fallback history; inherited identity, recovery and staff MFA tests; live and production mock settings fail closed. |
+| G.3 provider contracts | Reuse exact mock-only immutable template, consent, callback, adapter and scope tests. Real Meta/SMS protocol version, credentials, sender registration and template approval remain unqualified. |
+| G.4 delivery reconciliation | Independently reconstruct retained attempt sequence, retries and applied/non-applied receipt projection; check exact 18 PostgreSQL table/trigger/function/event/deferred contracts across 0040–0044. Accepted does not mean delivered. No mutation or blind retry by readiness reports. |
+| G.5 privacy/consent | Reconcile consent revision/time, encrypted support conversation chain (requires retained evidence key when cases exist), Lumi digest/claim metadata and owner/source evidence. Redacted counts only. Historically granted authority and real consent/retention compliance are not certified by current records. |
+| G.6 Ghana/provider qualification | Document the separately approved, bounded live qualification matrix below. No actual recipient, paid provider request, local-language translation certification or commercial carrier selection in this candidate. |
+| G.7 load/cost & infrastructure | Shared synthetic UTC-day budget vs retained attempts, conservative extra holds, cap/alert, eight concurrent reservation contenders, single winning support assignment; explicit isolated Redis/Celery worker queue, repeated UUID-only projection and delivery, completion marker and no duplicate attempts. Not a live throughput, invoice or SLA certification. |
+| G.8 cross-role UX | Inherited browser suite plus MD8 phone identity, buyer/seller inbox, support and staff command center desktop/mobile light/dark. Browser mocks are not actual Ghanaian phone, physical iOS/Android, low-data carrier or accessibility certification. |
+| G.9 full regression/migrations | Full inherited functional suite, G supplemental retained/tampered evidence, concurrency, empty upgrade/retained downgrade refusal, browser suite, mocked Mapbox JavaScript contract, fresh PostgreSQL migration, complete local 69-image library and marketplace performance budget. No destructive owner-data migrations. |
+| G.10 release readiness | `check_communication_integrity` (MD8-only) and `check_communication_readiness` (MD1–MD8) collect independent checks, require migrated schema, propagate failures; optional strict PostgreSQL, PostGIS, complete images and full synthetic configuration flags. Updated final CI workflow and runbook. Dependency vulnerability, physical infrastructure and provider gates remain fail-closed/not approved; no dev merge. |
+
+### Ghana live qualification — separately authorized pilot only
+
+Before any live use, obtain founder approval for provider accounts, spending ceiling, security/retention and test-contact consent. Do not use genuine buyers' phone numbers or send live communications during automated tests. Establish approved test accounts, managed keys, exact provider versions, registered sender/number, approved templates and verified official callbacks on an isolated environment. Measure and record, without raw contacts/messages in logs:
+
+- Greater Accra test areas: Adenta, Madina, East Legon, Makola, Tema, Ashaiman, Kasoa, Kaneshie, Nima and Amasaman; evaluate representative Ghana mobile carriers and low-bandwidth/intermittent connections. Test +233 normalization/portability, WhatsApp availability, controlled explicit SMS fallback only after definitive rejection, rejection/timeout/rate-limit/delivery latency, OTP expiry and replay, consent revocation, accessibility on representative Android/iOS devices.
+- Compare Meta official Cloud API and Ghana SMS candidates (Hubtel/Arkesel and alternatives) for approved sender/template support, delivery and reconciliation, reliability, local support, actual provider billing by template/category/SMS segment and throughput. Obtain current terms/prices and data processing/retention obligations before selection. No automatic provider substitution, unapproved credentials or hidden spend.
+- Review Twi, Ewe, Ga and Dagbani translations with qualified native speakers and provider approval; verify explicit fallback and purpose-specific subscriptions. No translation or AI-generated responses without approval. Lumi stays metadata-only/PWA-required.
+- Before pilot, qualify encrypted backups/key recovery, recycled/shared/lost-phone independent review, retention/erasure policy, incident response and support staffing, signed provider-specific callback replay protection, distributed cap enforcement/circuit breaker and real worker recovery/load. Preserve MD2 privileged MFA and MD4–MD7 authority.
+- Document actual delivery/duplicate/failed/unknown rates, response time distributions, real spend against founder-approved budget, device/accessibility limitations and rollback; founder explicitly approves live activation. Stop at budget, security, consent, ambiguity or unexpected provider exposure. No live activation based on mock tests or structural readiness output.
+
+### G operator handover
+
+Run on a quiescent migrated authorized local database (not a production deployment):
+```
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py migrate --check
+python manage.py check_communication_readiness --require-postgresql --require-complete-images
+python manage.py marketplace_acceptance --enforce-demo-budget
+python manage.py test core_app.tests --noinput
+python -m pip check
+python -m pip_audit --progress-spinner off
+```
+Add `--require-postgis` only for the strict spatial qualification; missing extension/index blocks the strict gate. `--require-mock-config` explicitly requires complete valid synthetic keys, budget and DEBUG false, not production. Default-disabled empty reports are structural checks only. No keys should be generated/replaced for retained data merely to pass a check. Review any stale/pending state or historical findings separately. `import_catalog_images --check-only` validates the user's local catalog files; they are not versioned on this branch, so remote CI does not claim complete local images. For the optional dedicated broker test, set `MD8_WORKER_ACCEPTANCE=1` in an explicitly isolated test environment with loopback Redis and run `python manage.py test core_app.md8_worker_acceptance --noinput`; it creates a unique queue and disposable test DB and sends mock UUIDs only. The updated CI job runs that test with a Redis service, inherited browser modules and MD8 browser acceptance; no live credentials.

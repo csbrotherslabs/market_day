@@ -16,7 +16,7 @@ jobs:
   qualification:
     name: PostgreSQL, browser and dependency qualification
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     services:
       postgres:
         image: postgres:16
@@ -105,7 +105,7 @@ jobs:
           python manage.py seed_marketplace_demo --confirm-demo-database
           python manage.py seed_product_catalog
           python manage.py marketplace_acceptance --enforce-demo-budget
-          python manage.py check_logistics_readiness --require-postgresql
+          python manage.py check_communication_readiness --require-postgresql
       - name: PostgreSQL, Redis and Celery smoke
         env:
           DJANGO_ENV: development
@@ -123,6 +123,10 @@ jobs:
           done
           test "$ready" = 1
           python manage.py infrastructure_smoke
+      - name: Mock communication broker and worker acceptance
+        env:
+          MD8_WORKER_ACCEPTANCE: "1"
+        run: python manage.py test core_app.md8_worker_acceptance --noinput
       - name: Install Chromium
         run: python -m playwright install --with-deps chromium
       - name: Integrated responsive browser acceptance
@@ -142,6 +146,7 @@ jobs:
           core_app.fulfillment_browser_acceptance
           core_app.location_browser_acceptance
           core_app.logistics_browser_acceptance
+          core_app.md8_communication_browser_acceptance
           --noinput
       - name: Mocked Mapbox overlay contract
         run: node --test core_app/tests/js/test_md7_mapbox_overlay.cjs
