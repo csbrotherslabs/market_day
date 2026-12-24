@@ -1,0 +1,13 @@
+const assert=require("node:assert/strict");
+const {adapter,collection}=require("../../../static/js/md7-mapbox-overlay.js");
+let data=null,source=null,layers=0;
+const mock={getSource(){return source;},addSource(id,config){source={setData(x){data=x;}};assert.equal(config.type,"geojson");},addLayer(){layers++;}};
+const render=adapter(mock);
+render.update([{point:[5.7,-.1],label:"Destination"}],[{point:[5.71,-.11],label:"Driver area"}]);
+assert.equal(layers,2);
+assert.deepEqual(data.features[0].geometry.coordinates,[-.1,5.7]);
+assert.equal(data.features[1].geometry.type,"Polygon");
+assert.equal(collection([{point:[999,0],label:"Invalid"}],[]).features.length,0);
+render.clear();
+assert.equal(data.features.length,0);
+console.log("Mapbox overlay mocked contract passed");
