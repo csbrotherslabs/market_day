@@ -2,7 +2,7 @@
 {% block title %}Explore markets · Market Day{% endblock %}
 {% block content %}
 <section class="md-discovery-shell">
-  <header class="md-discovery-heading"><a href="{% url 'home' %}" class="text-link">Marketplace</a><h1>Explore markets</h1><p>{% if all_markets %}All active Ghana markets{% elif selected_location.city or selected_location.region %}Markets matching {{ selected_location.city }} {{ selected_location.region }}{% else %}Browse Ghana's markets{% endif %}. Choose a market to explore its available offers.</p></header>
+  <header class="md-discovery-heading"><a href="{% url 'home' %}" class="text-link">Marketplace</a><h1>Explore markets</h1><p>{% if all_markets %}All active Ghana markets{% elif nearby_mode %}Markets within 15 km of your approximate shopping reference{% elif selected_location.city or selected_location.region %}Markets matching {{ selected_location.city }} {{ selected_location.region }}{% else %}Browse Ghana's markets{% endif %}. Choose a market to explore its available offers.</p></header>
   <form method="get" class="md-discovery-filters" aria-label="Find markets">
     <div class="md-discovery-fields"><label>Search markets<input name="q" type="search" maxlength="120" value="{{ query }}" placeholder="Market, city or region"></label><label>Location<select name="scope"><option value="local"{% if not all_markets %} selected{% endif %}>Current shopping location</option><option value="all"{% if all_markets %} selected{% endif %}>All Ghana markets</option></select></label></div>
     <div class="md-discovery-actions"><span>{{ result_count }} market{{ result_count|pluralize }}</span><button class="btn btn-primary" type="submit">Find markets</button></div>
