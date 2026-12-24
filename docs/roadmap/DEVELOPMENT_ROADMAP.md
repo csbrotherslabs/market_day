@@ -37,3 +37,19 @@ Founder-approved expansion (2026-12-22). Preserve the original delivery assignme
 | MD7.G | Connectivity, security, privacy, accessibility, scalability and end-to-end acceptance |
 
 No provider purchase, location-retention policy, background tracking commitment or production release is authorized by this roadmap revision.
+
+## MD5 — Intelligent Errand Procurement, Quality Assurance & Fulfillment Operations
+
+Design baseline after founder acceptance of MD4 application candidate. See [MD5 procurement contract](../architecture/MD5_PROCUREMENT_FOUNDATION.md). Extend the existing MD4 seller-ready-to-QA path with governed procurement and handoff, without changing customer quote amounts or inferring prior collection. Full packaging/custody remains MD6; logistics MD7; provider payments, settlement and ledger MD8.
+
+| Batch | Scope |
+|---|---|
+| MD5.A | Procurement architecture and operational discovery |
+| MD5.B | Errand personnel, task assignment and scoped workflow foundation |
+| MD5.C | Spending authorization, purchase execution and private receipts |
+| MD5.D | Quantity discrepancies, substitutions and exception control |
+| MD5.E | Procurement verification, QA handoff and packaging integration |
+| MD5.F | Premium errand and operations workspaces and downstream status experience |
+| MD5.G | Integrated procurement integrity, concurrency and release acceptance |
+
+No live purchase, funding model, commercial limits, substitutions, provider or production activation authorized by this design.
