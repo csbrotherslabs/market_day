@@ -17,13 +17,29 @@ from core_app.tests.test_procurement_handoff import verified, values, qa as insp
 from core_app.tests.test_procurement_workspace import login
 
 
-def fixture():
+def fixture(*,geographic=False):
     buyer, product, _, _ = multi_fixture()
     cat=Category.objects.create(name="Inspection category")
     catalog=CatalogProduct.objects.create(code="inspection-tomato",name="Inspection tomato",category=cat,unit="kg",active=True)
     product.catalog=catalog;product.category=cat;product.save(update_fields=["catalog","category"])
-    cart,token=quote_order(buyer,[product])
-    order,_=place_order(buyer,cart,token,"Secret address","", "123",procurement_version=1,fulfillment_version=1)
+    if geographic:
+        from core_app.models import DeliveryZone
+        from core_app.location_service import confirm_location
+        from core_app.geo import Coordinate
+        from core_app.ordering import cart_lines,prepare_quote
+        from core_app.quotations import quote_token
+        market=product.store.market
+        DeliveryZone.objects.create(market=market,label="Synthetic coverage",latitude="5.7",longitude="-0.1",
+            radius_m=5000,max_accuracy_m=100,updated_by=buyer)
+        address=confirm_location(buyer,coordinate=Coordinate("5.7","-0.1"),country_code="GH",label="Synthetic home",
+            source="PIN",confirmed=True,address="Secret address")
+        cart={str(product.pk):"0.75"}
+        items,_,_,total=cart_lines(cart)
+        token=quote_token(prepare_quote(buyer,items,total,destination_id=address.pk))
+        order,_=place_order(buyer,cart,token,"Secret address","", "123",procurement_version=1,fulfillment_version=1,destination_id=address.pk)
+    else:
+        cart,token=quote_order(buyer,[product])
+        order,_=place_order(buyer,cart,token,"Secret address","", "123",procurement_version=1,fulfillment_version=1)
     market=order.market
     collector=worker("md6-collector",market)
     dispatch=dispatcher("md6-proc-dispatch",market)
