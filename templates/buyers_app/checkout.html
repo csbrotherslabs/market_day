@@ -13,12 +13,20 @@
       <section class="shop-panel shop-section">
         <h2>Delivery details</h2>
         <div class="shop-market-note"><i class="fa-solid fa-location-dot" aria-hidden="true"></i><div><strong>Shopping from {{ market.name }}</strong><p>{{ market.city }}{% if market.region %}, {{ market.region }}{% endif %} · Delivery coverage is confirmed separately.</p></div></div>
+        {% if geo_checkout %}<div class="shop-field shop-field-wide">
+          <label for="destination_id">Saved delivery address{% if destination_required %} (required){% endif %}</label>
+          <select id="destination_id" name="destination_id"><option value="">Choose an address{% if not destination_required %} or enter manually{% endif %}</option>{% for address in saved_addresses %}<option value="{{ address.pk }}" {% if selected_destination == address.pk %}selected{% endif %}>{{ address.label }}{% if address.is_default %} · Default{% endif %}</option>{% endfor %}</select>
+          <button type="submit" name="action" value="preview" formnovalidate class="shop-secondary">Check coverage</button> <a href="{% url 'geo_locations' %}">Manage addresses</a>
+          {% if destination_terms %}<p role="status">Covered by configured zone · {{ destination_terms.distance_m }} m from zone center (straight-line, not road distance).</p><p>Confirmed destination: {{ destination_terms.address|default:destination_terms.digital_address }} · {{ destination_terms.city }}</p>
+          <label><input type="checkbox" name="route_consent"> Allow sending the selected destination and market point to Mapbox for a road estimate.</label><button type="submit" name="action" value="estimate" formnovalidate class="shop-secondary">Request road estimate</button>
+          {% if road_estimate %}<p>Estimated road distance: {{ road_estimate.distance_m }} m · {{ road_estimate.duration_s }} seconds (not guaranteed).</p>{% endif %}{% endif %}
+        </div>{% endif %}
         {% if delivery_form.errors %}<p class="shop-notice" role="alert">Review the marked delivery fields.</p>{% endif %}
         <div class="shop-fields">
           {% for field in delivery_form %}
           <div class="shop-field {% if field.name == 'delivery_address' or field.name == 'delivery_landmark' %}shop-field-wide{% endif %}">
             <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span aria-hidden="true">*</span>{% endif %}</label>{{ field }}
-            {% if field.name == 'delivery_area' and current_city %}<button type="button" data-use-area data-area="{{ current_city }}{% if current_region %}, {{ current_region }}{% endif %}" class="shop-secondary" hidden>Use shopping location</button>{% endif %}
+            {% if field.name == 'delivery_area' and current_city and not selected_destination %}<button type="button" data-use-area data-area="{{ current_city }}{% if current_region %}, {{ current_region }}{% endif %}" class="shop-secondary" hidden>Use shopping location</button>{% endif %}
             {% if field.errors %}<div id="{{ field.auto_id }}_error">{% for error in field.errors %}<p class="shop-field-error">{{ error }}</p>{% endfor %}</div>{% endif %}
           </div>
           {% endfor %}
@@ -33,7 +41,7 @@
         {% endfor %}
       </section>
     </div>
-    <aside class="shop-panel shop-summary"><h2>Order summary</h2>{% include 'buyers_app/includes/summary_amounts.html' %}<p class="shop-muted">Quote valid until <time datetime="{{ quote_expires_at|date:'c' }}">{{ quote_expires_at|date:"H:i:s" }}</time> Ghana time. Prices and stock are checked again before placement.</p><p class="shop-muted">Placing an order reserves the available products. No online payment is collected here.</p><div class="shop-checkout-action"><span><small>Order total</small><strong>GH₵{{ total|floatformat:2 }}</strong></span><button type="submit" class="shop-primary" data-place-order>Place order <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button></div></aside>
+    <aside class="shop-panel shop-summary"><h2>Order summary</h2>{% include 'buyers_app/includes/summary_amounts.html' %}{% if quote %}<p class="shop-muted">Quote valid until <time datetime="{{ quote_expires_at|date:'c' }}">{{ quote_expires_at|date:"H:i:s" }}</time> Ghana time. Prices and stock are checked again before placement.</p>{% else %}<p class="shop-muted">Confirm a covered destination before placing an order.</p>{% endif %}<p class="shop-muted">Placing an order reserves the available products. No online payment is collected here.</p><div class="shop-checkout-action"><span><small>Order total</small><strong>GH₵{{ total|floatformat:2 }}</strong></span><button type="submit" class="shop-primary" data-place-order {% if not quote %}disabled data-coverage-blocked{% endif %}>Place order <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button></div></aside>
   </form>
 </section>
 {% endblock %}
