@@ -1,3 +1,6 @@
 # Market Day engineering instructions
 Read docs/roadmap/CURRENT_PROGRESS.md first, then DEVELOPMENT_ROADMAP.md and docs/engineering/AUTONOMOUS_PROTOCOL.md. Consult BASELINE_ASSESSMENT.md and relevant architecture contracts before changing code. Roadmap V2 is the product baseline.
 Use controlled high autonomy: implement approved scope, test, self-review, fix and commit on isolated feature branches. Never merge dev/main, deploy, buy services, alter commercial policy or materially change architecture without founder approval. Do not expose secrets or customer data in this public repository. Preserve seller price autonomy, scoped authorization, financial integrity and mobile-first accessibility. Do not claim tests passed without evidence. Record checkpoints and blockers. No unattended execution is configured. Follow current milestone and CI policy; no discretionary CI before milestone acceptance.
+
+
+For MD7 and later geospatial work, read docs/architecture/decisions/ADR-007-MAPBOX-GEOSPATIAL.md and docs/architecture/MD7_INTELLIGENT_LOGISTICS.md. Mapbox primary, PostgreSQL/PostGIS approved, provider-independent interfaces mandatory. Mock external APIs by default, no paid tests or token exposure; retain consent, explicit scopes, cost/retention gates, and immutable order destinations. Hetzner candidate only; no deployment or paid service without approval.
