@@ -1242,3 +1242,62 @@ class MapUsageDay(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["day", "endpoint"], name="md7_usage_day_endpoint")]
+
+
+class DriverDispatchCapacity(models.Model):
+    """Driver-declared operating limits, not physical vehicle certification."""
+    driver = models.OneToOneField(User, on_delete=models.PROTECT)
+    max_orders = models.PositiveSmallIntegerField()
+    max_packages = models.PositiveSmallIntegerField()
+    revision = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(max_orders__gte=1, max_orders__lte=8,
+            max_packages__gte=1, max_packages__lte=80, revision__gte=1), name="md7_driver_capacity_bounds")]
+
+
+class DispatchRun(models.Model):
+    """Immutable common-pickup dispatch batch; custody stays per order."""
+    market = models.ForeignKey(Market, on_delete=models.PROTECT)
+    driver = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    dispatcher = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    pickup = models.ForeignKey(GeoLocation, on_delete=models.PROTECT)
+    pickup_revision = models.PositiveIntegerField()
+    pickup_latitude = models.DecimalField(max_digits=9, decimal_places=6)
+    pickup_longitude = models.DecimalField(max_digits=9, decimal_places=6)
+    key = models.UUIDField(unique=True)
+    request_digest = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(pickup_revision__gte=1,
+            pickup_latitude__gte=-90, pickup_latitude__lte=90, pickup_longitude__gte=-180,
+            pickup_longitude__lte=180), name="md7_run_pickup_bounds")]
+
+
+class DispatchJob(models.Model):
+    """Exact immutable assignment-version membership, not a second assignment lifecycle."""
+    run = models.ForeignKey(DispatchRun, on_delete=models.PROTECT, related_name="jobs")
+    dispatch = models.OneToOneField(CustodyDispatch, on_delete=models.PROTECT, related_name="route_job")
+    package_count = models.PositiveSmallIntegerField()
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(package_count__gte=1, package_count__lte=80),
+            name="md7_job_package_bounds")]
+
+
+class DispatchRouteRevision(models.Model):
+    run = models.ForeignKey(DispatchRun, on_delete=models.PROTECT, related_name="routes")
+    revision = models.PositiveIntegerField()
+    actor = models.ForeignKey(User, on_delete=models.PROTECT)
+    key = models.UUIDField(unique=True)
+    # Job IDs only; destination points remain in immutable order snapshots.
+    job_sequence = models.JSONField()
+    distance_m = models.PositiveBigIntegerField()
+    reason = models.CharField(max_length=16, choices=[("INITIAL","Initial"),("RECALCULATE","Recalculate"),("RECOVERY","Recovery")])
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["run","revision"], name="md7_route_revision_unique"),
+            models.CheckConstraint(condition=models.Q(revision__gte=1, reason__in=("INITIAL","RECALCULATE","RECOVERY")),
+                name="md7_route_revision_bounds")]
