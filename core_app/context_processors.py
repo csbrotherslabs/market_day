@@ -1,3 +1,4 @@
+from django.conf import settings
 from .models import Market, Profile
 from .grants import workspace_roles, select_role
 
@@ -57,6 +58,6 @@ def global_ui_context(request):
         from core_app.cart import read_cart
         cart_count = len(read_cart(request).items)
     return {'global_markets': markets, 'cart_count': cart_count, 'workspace_links': workspace_links, 'workspace_home': workspace_home, 'active_role': active_role,
-            'ops_permissions': ops_permissions, 'active_role_label': labels.get(active_role, 'No active workspace'), 'can_shop': can_shop,
+            'md7_locations_enabled': settings.DJANGO_ENV in ('development', 'test'), 'ops_permissions': ops_permissions, 'active_role_label': labels.get(active_role, 'No active workspace'), 'can_shop': can_shop,
             'workspace_options': [(key, label) for key, label in Profile.ROLE_CHOICES if key in roles], **location}
 
