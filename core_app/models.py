@@ -1533,3 +1533,58 @@ class CommunicationEvent(models.Model):
             models.CheckConstraint(condition=models.Q(provider__in=("mock_meta", "mock_sms"),
                 state__in=("accepted", "delivered", "read", "failed")), name="md8_event_valid"),
         ]
+
+
+class MarketBriefingPreference(models.Model):
+    """One explicitly selected Ghana market. Null is an opt-out, never inferred from GPS."""
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="briefing_preference")
+    market = models.ForeignKey(Market, null=True, on_delete=models.PROTECT)
+    updated_at = models.DateTimeField(default=timezone.now)
+
+
+class MarketPriceBriefing(models.Model):
+    """Immutable sampled range of actually observed, currently eligible seller offers."""
+    market = models.ForeignKey(Market, on_delete=models.PROTECT)
+    day = models.DateField()
+    observed_from = models.DateTimeField()
+    observed_until = models.DateTimeField()
+    rows = models.JSONField()
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["market", "day"], name="md8_market_briefing_day"),
+            models.CheckConstraint(condition=models.Q(observed_from__lt=models.F("observed_until"),
+                observed_until__lte=models.F("created_at")), name="md8_briefing_window"),
+        ]
+
+
+class BusinessNotification(models.Model):
+    """Opaque scoped notification intent created with original domain evidence."""
+    KINDS = ("buyer_order", "buyer_delivery", "seller_order", "errand_assignment",
+        "qa_assignment", "package_release", "driver_dispatch", "buyer_coordination",
+        "driver_coordination", "seller_price", "market_briefing")
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    recipient = models.ForeignKey(User, on_delete=models.PROTECT, related_name="business_notifications")
+    kind = models.CharField(max_length=24, choices=[(v, v) for v in KINDS])
+    source_id = models.PositiveBigIntegerField()
+    observed_at = models.DateTimeField()
+    expires_at = models.DateTimeField()
+    created_at = models.DateTimeField(default=timezone.now)
+    processed_at = models.DateTimeField(null=True)
+    outcome = models.CharField(max_length=12, default="pending")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["recipient", "kind", "source_id"], name="md8_business_notice_unique"),
+            models.CheckConstraint(condition=models.Q(kind__in=("buyer_order", "buyer_delivery",
+                "seller_order", "errand_assignment", "qa_assignment", "package_release",
+                "driver_dispatch", "buyer_coordination", "driver_coordination", "seller_price",
+                "market_briefing"), source_id__gt=0, expires_at__gt=models.F("observed_at"),
+                created_at__gte=models.F("observed_at")) & (
+                models.Q(outcome="pending", processed_at__isnull=True) |
+                models.Q(outcome__in=("in_app", "queued", "suppressed"), processed_at__isnull=False, processed_at__gte=models.F("created_at"))),
+                name="md8_business_notice_state"),
+        ]
+        indexes = [models.Index(fields=["outcome", "created_at"], name="md8_business_notice_due"),
+            models.Index(fields=["recipient", "-created_at"], name="md8_business_notice_inbox")]

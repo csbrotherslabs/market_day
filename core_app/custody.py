@@ -128,6 +128,8 @@ def dispatch(actor,order_id,*,driver_id,revision,key,route_run_id=None):
     from core_app.order_tracking import set_order_status
     set_order_status(order,"DRIVER_ASSIGNED",action="DISPATCH",actor=actor)
     record_audit(actor,"custody.dispatch",result,correlation_id=key)
+    from core_app.communications.notifications import capture_dispatch
+    capture_dispatch(result)
     return result,True
 
 

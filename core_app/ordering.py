@@ -189,6 +189,8 @@ def place_order(user, cart, token, address, landmark, phone, *, cart_context=Non
     if fulfillment_version:
         from core_app.qa_inspection import materialize
         materialize(order)
+    from core_app.communications.notifications import capture_created_sellers
+    capture_created_sellers(order)
     return order, True
 
 

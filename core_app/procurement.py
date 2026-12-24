@@ -189,4 +189,6 @@ def command(actor, task_id, action, *, revision, key, worker_id=None, reason="")
     task.status, task.revision = next_status, revision+1
     task.save(update_fields=["status", "revision"])
     record_audit(fresh, "procurement." + action.lower(), task, reason=reason or action, correlation_id=key)
+    from core_app.communications.notifications import capture_procurement
+    capture_procurement(event)
     return event, True

@@ -205,4 +205,6 @@ def release(actor,plan_id,*,revision,confirmed,key):
     from core_app.order_tracking import set_order_status
     set_order_status(order,"DRIVER_PENDING_ASSIGNMENT",action="QA_PACK",actor=fresh)
     record_audit(fresh,"qa.package.released",manifest,correlation_id=key)
+    from core_app.communications.notifications import capture_package
+    capture_package(result)
     return result,True

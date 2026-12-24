@@ -42,7 +42,7 @@ def record_audit(actor, action, target, *, reason="", correlation_id=None):
 
 
 def _record_price_event(actor, product, before_price, before_discount, correlation_id):
-    return OfferPriceEvent.objects.create(
+    event = OfferPriceEvent.objects.create(
         product=product, revision=product.price_revision, actor_id_snapshot=actor.pk,
         seller_id_snapshot=product.seller_id, store_id_snapshot=product.store_id,
         market_id_snapshot=product.store.market_id if product.store_id else None,
@@ -51,6 +51,9 @@ def _record_price_event(actor, product, before_price, before_discount, correlati
         after_price=product.price, after_discount=product.discount_price,
         correlation_id=correlation_id,
     )
+    from core_app.communications.notifications import capture_price
+    capture_price(event)
+    return event
 
 
 @transaction.atomic

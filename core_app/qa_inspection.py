@@ -161,6 +161,8 @@ def command(actor,plan_id,action,*,revision,key,worker_id=None):
         worker_id=last.worker_id
     event=InspectionAssignmentEvent.objects.create(plan=plan,actor=fresh,worker_id=worker_id,revision=revision+1,action=action,key=key)
     record_audit(fresh,"qa.inspection."+action.lower(),plan,correlation_id=key)
+    from core_app.communications.notifications import capture_inspection
+    capture_inspection(event)
     return event,True
 
 

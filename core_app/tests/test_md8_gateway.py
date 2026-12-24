@@ -320,6 +320,9 @@ class GatewayMigration(TransactionTestCase):
         try:
             claim=make_claim()
             MigrationExecutor(connection).migrate([after])
+            # Current gateway also consults E source evidence; migrate the additive
+            # empty successor before exercising current runtime code.
+            ex=MigrationExecutor(connection); ex.migrate(ex.loader.graph.leaf_nodes())
             t,_=prepared(claim); m=enqueue(claim,t); g.process(m.pk)
             self.assertEqual(PhoneIdentity.objects.get(pk=claim.pk).user_id,claim.user_id)
             with self.assertRaisesMessage(RuntimeError,"Refuse downgrade with retained communication evidence"):

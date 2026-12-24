@@ -42,3 +42,17 @@ def process_communication_outbox(message_id):
         process(message_id)
     except CommunicationDenied:
         return
+
+
+@shared_task(ignore_result=True, acks_late=True, reject_on_worker_lost=True)
+def project_mock_business_notice(notice_id):
+    """Scheduler-ready opaque UUID task, intentionally unscheduled and mock-only."""
+    from uuid import UUID
+    from .communications.notifications import enabled, project
+    if not enabled():
+        return
+    try:
+        identifier = UUID(notice_id)
+    except (ValueError, TypeError, AttributeError):
+        return
+    project(identifier)

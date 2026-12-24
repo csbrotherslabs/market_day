@@ -151,7 +151,9 @@ def enqueue(*, event_key, claim_id, template_id, expires_at):
         return existing
     now = timezone.now()
     consent = _latest(claim.pk, template.channel, template.purpose)
-    if not now < expires_at <= now+timedelta(hours=24) or not _policy(user, claim, template, consent):
+    from .notifications import external_allowed
+    if (not now < expires_at <= now+timedelta(hours=24) or not _policy(user, claim, template, consent)
+            or not external_allowed(event_key, user, template, consent)):
         raise CommunicationDenied("Notification unavailable")
     return CommunicationOutbox.objects.create(event_key=event_key, claim=claim, template=template,
         consent=consent, channel=template.channel, purpose=template.purpose, expires_at=expires_at,
@@ -193,7 +195,9 @@ def reserve(message_id):
     if message.expires_at <= now:
         _state(message, "expired", now, "expiry")
         return None
-    if not _policy(user, claim, template, message.consent):
+    from .notifications import external_allowed
+    if (not _policy(user, claim, template, message.consent)
+            or not external_allowed(message.event_key, user, template, message.consent)):
         _state(message, "cancelled", now, "policy")
         return None
     if message.attempts >= MAX_ATTEMPTS:
@@ -240,7 +244,9 @@ def submit_reserved(attempt_id):
         _finish(attempt, "unknown", now)
         _state(message, "unknown", now, "ambiguous")
         return
-    if message.expires_at <= now or not _policy(user, claim, template, message.consent):
+    from .notifications import external_allowed
+    if (message.expires_at <= now or not _policy(user, claim, template, message.consent)
+            or not external_allowed(message.event_key, user, template, message.consent)):
         _finish(attempt, "cancelled", now)
         _state(message, "expired" if message.expires_at <= now else "cancelled", now,
                "expiry" if message.expires_at <= now else "policy")

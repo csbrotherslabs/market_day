@@ -6,6 +6,7 @@
     {% if not settings_view %}<a class="btn btn-secondary" href="{% url 'profile' %}?view=settings">Edit account information</a>{% endif %}
   </header>
   {% include 'core_app/identity_nav.html' %}
+  {% if notification_preview %}<p><a class="identity-link" href="{% url 'communication_preferences' %}">Notifications &amp; preferences (preview)</a></p>{% endif %}
   {% if phone_preview %}<p><a class="identity-link" href="{% url 'phone_account' %}">Manage verified phone (preview)</a></p>{% endif %}
   {% if settings_view %}
   <form method="post" enctype="multipart/form-data" class="identity-form" id="account-settings">{% csrf_token %}

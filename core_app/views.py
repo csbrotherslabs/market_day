@@ -286,9 +286,11 @@ def profile_view(request):
     from core_app.grants import grants_for
     eligible = staff_mfa_eligible(request.user)
     from core_app.communications.phone_identity import enabled as phone_enabled, eligible as phone_eligible
+    from core_app.communications.notifications import enabled as notifications_enabled
     return render(request, 'core_app/profile.html', {
         'profile': profile,
         'phone_preview': phone_enabled() and phone_eligible(request.user),
+        'notification_preview': notifications_enabled(),
         'settings_view': request.GET.get('view') == 'settings',
         'email_verified': email_verified(request.user, profile),
         'staff_mfa_eligible': eligible,

@@ -51,8 +51,10 @@ def permitted(before, after, action, *, legacy=False):
 
 def record_order_created(order, *, actor=None):
     if order.lifecycle_version == 1:
-        OrderLifecycleEvent.objects.create(order=order, revision=0, from_status="", to_status="CREATED",
+        event = OrderLifecycleEvent.objects.create(order=order, revision=0, from_status="", to_status="CREATED",
                                            action="CREATE", actor_id_snapshot=getattr(actor, "pk", None))
+        from core_app.communications.notifications import capture_order
+        capture_order(event)
     OrderTrackingEvent.objects.create(order=order, status=order.status)
 
 
@@ -152,11 +154,13 @@ def set_order_status(order, status, *, action, actor=None):
     if not _evidence(order, status, action, actor):
         raise LifecycleError("Required order lifecycle evidence is missing or inconsistent.")
     revision = order.lifecycle_revision + 1
-    OrderLifecycleEvent.objects.create(order=order, revision=revision, from_status=order.status, to_status=status,
+    event = OrderLifecycleEvent.objects.create(order=order, revision=revision, from_status=order.status, to_status=status,
                                        action=action, actor_id_snapshot=getattr(actor, "pk", None))
     order.status, order.lifecycle_revision = status, revision
     order.save(update_fields=["status", "lifecycle_revision", "updated_at"])
     OrderTrackingEvent.objects.create(order=order, status=status)
+    from core_app.communications.notifications import capture_order
+    capture_order(event)
     return True
 
 

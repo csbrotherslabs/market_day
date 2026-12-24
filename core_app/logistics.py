@@ -80,6 +80,8 @@ def send_message(actor, order_id, *, role, code, key, version, dispatch_id):
         raise ValidationError("Message limit reached. Wait or use existing support.")
     msg = DeliveryCommunication.objects.create(dispatch=d, sender=fresh, role=role, code=code, key=key)
     record_audit(fresh, "delivery.communication", msg, correlation_id=key)
+    from core_app.communications.notifications import capture_coordination
+    capture_coordination(msg)
     return msg, True
 
 
