@@ -105,7 +105,7 @@ jobs:
           python manage.py seed_marketplace_demo --confirm-demo-database
           python manage.py seed_product_catalog
           python manage.py marketplace_acceptance --enforce-demo-budget
-          python manage.py check_order_readiness --require-postgresql
+          python manage.py check_procurement_readiness --require-postgresql
       - name: PostgreSQL, Redis and Celery smoke
         env:
           DJANGO_ENV: development
@@ -138,6 +138,7 @@ jobs:
           core_app.commercial_browser_acceptance
           core_app.seller_order_browser_acceptance
           core_app.order_experience_browser_acceptance
+          core_app.procurement_browser_acceptance
           --noinput
       - name: Dependency vulnerability audit
         if: ${{ !cancelled() }}
