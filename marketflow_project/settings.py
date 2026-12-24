@@ -179,3 +179,10 @@ CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 # Separate encryption key for authenticator credentials. Production MFA fails closed
 # without an explicitly configured Fernet key; development/test derive an isolated key.
 STAFF_MFA_KEY = os.environ.get("STAFF_MFA_KEY", "")
+
+# MD7 development-only, locally hosted licensed raster tiles. No remote provider
+# URL or token. Explicit attribution is mandatory; never enable with real data.
+MD7_LOCAL_MAP_ATTRIBUTION = os.environ.get("MD7_LOCAL_MAP_ATTRIBUTION", "").strip()[:255]
+MD7_LOCAL_MAP_TILES = (DJANGO_ENV == "development" and
+                      os.environ.get("MD7_LOCAL_MAP_TILES", "") == "1" and
+                      bool(MD7_LOCAL_MAP_ATTRIBUTION))
