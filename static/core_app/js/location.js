@@ -34,7 +34,7 @@
     return response.json();
   }
   // Retain the existing opt-in browser permission flow; denial never blocks shopping.
-  if (!location.dataset.currentCity && navigator.geolocation && navigator.onLine) {
+  if (!document.querySelector(".geo-workspace") && !window.location.pathname.startsWith("/account/locations/") && !location.dataset.currentCity && navigator.geolocation && navigator.onLine) {
     navigator.geolocation.getCurrentPosition(async position => {
       if (location.dataset.currentCity || busy || !modal.classList.contains('hidden')) return;
       try {
