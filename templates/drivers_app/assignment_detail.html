@@ -4,6 +4,7 @@
 <a class="shop-back" href="{% url 'driver_dashboard' %}">← Driver dashboard</a>
 <header class="shop-heading"><div><h1>Order #{{ assignment.order_id }}</h1><p>{{ assignment.order.market.name|default:"Market not recorded" }} · {{ assignment.order.get_status_display }}</p></div><span class="driver-state">{{ assignment.get_status_display }}</span></header>
 {% if assignment.order.fulfillment_version %}<p><a class="shop-primary" href="{% url 'custody_driver' assignment.order_id %}">Verify package custody</a></p>{% endif %}
+{% if assignment.order.fulfillment_version and assignment.order.status == 'OUT_FOR_DELIVERY' and assignment.order.destination_snapshot %}<p><a class="shop-primary" href="{% url 'driver_navigation' assignment.order_id %}">Navigate and share GPS</a></p>{% endif %}
 <div class="driver-steps" aria-label="Delivery progress"><div {% if 'accept' in actions %}aria-current="step"{% endif %}><i class="fa-solid fa-check" aria-hidden="true"></i> Accept</div><div {% if 'pickup' in actions %}aria-current="step"{% endif %}><i class="fa-solid fa-box" aria-hidden="true"></i> Pickup</div><div {% if 'out_for_delivery' in actions %}aria-current="step"{% endif %}><i class="fa-solid fa-truck" aria-hidden="true"></i> Dispatch</div><div {% if 'delivered' in actions %}aria-current="step"{% endif %}><i class="fa-solid fa-handshake" aria-hidden="true"></i> Handoff</div></div>
 <div class="shop-layout driver-detail">
 <div class="driver-stack">
