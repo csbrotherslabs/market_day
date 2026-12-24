@@ -1,16 +1,20 @@
 """Seller-only read models. Values are quoted merchandise, not settlements."""
 from datetime import timedelta
 from decimal import Decimal
-from django.db.models import Case, Count, DecimalField, Exists, F, OuterRef, Q, Subquery, Sum, Value, When
+from django.db.models import Case, Count, DecimalField, Exists, F, OuterRef, Prefetch, Q, Subquery, Sum, Value, When
 from django.db.models.functions import Coalesce
 from django.core.paginator import Paginator
 from django.utils import timezone
-from core_app.models import Product, Order, SellerStore, SellerOrder
+from core_app.models import Product, Order, OrderItem, SellerStore, SellerOrder
 from core_app.measurements import RULES, measurement
 from core_app.inventory import pending_reservations
 from core_app.discovery import effective_price_expression
 
 OPEN = ("CREATED", "SELLER_CONFIRMED")
+EXCEPTIONS = ("QA_PARTIAL", "QA_REJECTED", "DISPUTED")
+SELLER_ORDER_FILTERS = {"all": "All orders", "incoming": "New", "preparing": "Preparing",
+                        "handed-off": "Ready / handed off", "issues": "Needs review",
+                        "delivered": "Delivered", "cancelled": "Cancelled"}
 MONEY = DecimalField(max_digits=20, decimal_places=2)
 QUANTITY = DecimalField(max_digits=13, decimal_places=3)
 
@@ -57,11 +61,59 @@ def orders_for(seller):
     ).order_by("-created_at", "-pk")
 
 
+def seller_order_filters(orders, status):
+    # Use modern group status, falling back to line stage only for genuinely historical orders.
+    legacy = Q(seller_decomposition_version=0)
+    modern = Q(seller_decomposition_version=1)
+    if status == "incoming":
+        return orders.filter(status__in=OPEN).filter(
+            Q(modern, seller_group_stage="PENDING") | Q(legacy, pending__gt=0))
+    if status == "preparing":
+        return orders.filter(status__in=OPEN).filter(
+            Q(modern, seller_group_stage="CONFIRMED") | Q(legacy, pending=0, confirmed__gt=0))
+    if status == "handed-off":
+        return orders.exclude(status__in=(*EXCEPTIONS, "CANCELLED", "DELIVERED")).filter(
+            Q(modern, seller_group_stage="READY") | Q(legacy, pending=0, confirmed=0))
+    if status == "issues":
+        return orders.filter(Q(status__in=EXCEPTIONS) | Q(modern, seller_group_id__isnull=True))
+    if status == "delivered":
+        return orders.filter(status="DELIVERED")
+    if status == "cancelled":
+        return orders.filter(status="CANCELLED")
+    return orders
+
+
+def search_seller_orders(orders, seller, search):
+    if not search:
+        return orders
+    # Never match a rival's item, shop, group identifier, or buyer contact details.
+    matching = OrderItem.objects.filter(order_id=OuterRef("pk"), seller=seller).filter(
+        Q(product_name_snapshot__icontains=search) | Q(store_name_snapshot__icontains=search) |
+        Q(product_name_snapshot="", product__name__icontains=search))
+    predicate = Q(Exists(matching))
+    number = search.removeprefix("#").strip()
+    if number.isascii() and number.isdigit() and len(number) <= 18:
+        predicate |= Q(pk=int(number)) | Q(seller_group_id=int(number))
+    return orders.filter(predicate)
+
+
+def seller_order_previews(orders, seller):
+    preview = OrderItem.objects.filter(seller=seller).select_related("product__catalog").order_by("pk")[:2]
+    return orders.prefetch_related(Prefetch("items", queryset=preview, to_attr="own_preview_items"))
+
+
+def order_queue_metrics(orders):
+    return {
+        "incoming": seller_order_filters(orders, "incoming").count(),
+        "preparing": seller_order_filters(orders, "preparing").count(),
+        "ready": seller_order_filters(orders, "handed-off").count(),
+        "issues": seller_order_filters(orders, "issues").count(),
+    }
+
+
 def order_metrics(orders):
     delivered = orders.filter(status="DELIVERED", created_at__gte=timezone.now()-timedelta(days=30))
-    return {
-        "incoming": orders.filter(status__in=OPEN, pending__gt=0).count(),
-        "preparing": orders.filter(status__in=OPEN, pending=0, confirmed__gt=0).count(),
+    return {**order_queue_metrics(orders),
         "delivered": delivered.aggregate(count=Count("pk"), value=Coalesce(Sum("own_value"), Value(Decimal("0")), output_field=MONEY)),
     }
 

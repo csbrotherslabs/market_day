@@ -214,8 +214,8 @@ def order_history(request):
 @never_cache
 def order_detail(request, order_id):
     order = get_object_or_404(own_orders(request.user).select_related(
-        "market", "deliveryassignment__driver", "qareport").prefetch_related(
-        "items__product__catalog", "items__seller", "seller_orders"), pk=order_id)
+        "market", "deliveryassignment__driver", "qareport", "checkout_quote").prefetch_related(
+        "items__product__catalog", "seller_orders"), pk=order_id)
     context = detail_context(order, request.user)
     context.update({"assignment": getattr(order, "deliveryassignment", None),
                     "qa_report": getattr(order, "qareport", None)})
@@ -243,8 +243,16 @@ def _support_request(request, order_id, *, cancellation=False):
                 record_audit(request.user, "order.cancellation.requested" if cancellation else "order.support.requested", case)
                 messages.success(request, "Request submitted for operations review.")
                 return redirect("buyer_order_detail", order_id=order.pk)
+    unavailable = ""
+    if request.method == "GET":
+        active = Dispute.objects.filter(order=order, opened_by=request.user, status__in=OPEN_CASE)
+        existing = active.filter(category=CANCELLATION) if cancellation else active.exclude(category=CANCELLATION)
+        if existing.exists():
+            unavailable = "A request is already being reviewed. View your order for its current status."
+        elif cancellation and order.status not in ("CREATED", "SELLER_CONFIRMED"):
+            unavailable = "Cancellation is no longer available before fulfillment. Contact support for review."
     return render(request, "buyers_app/create_dispute.html", {"order": order, "form": form,
-        "cancellation": cancellation})
+        "cancellation": cancellation, "unavailable": unavailable})
 
 
 @login_required

@@ -1,12 +1,12 @@
 {% extends 'base.html' %}
 {% load static %}
 {% block title %}My purchases · Market Day{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/shopping.css' %}"><link rel="stylesheet" href="{% static 'css/buyer-account.css' %}">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/shopping.css' %}"><link rel="stylesheet" href="{% static 'css/buyer-account.css' %}"><link rel="stylesheet" href="{% static 'css/order-experience.css' %}">{% endblock %}
 {% block content %}
-<section class="shop-page buyer-page">
+<section class="shop-page buyer-page md-order-page">
   <header class="shop-heading"><div><h1>My purchases</h1><p>Find, review and track your orders.</p></div><a class="shop-back" href="{% url 'buyer_dashboard' %}">Buyer account</a></header>
   <nav class="buyer-account-nav" aria-label="Buyer account"><a href="{% url 'buyer_dashboard' %}">Overview</a><a href="{% url 'buyer_orders' %}" aria-current="page">My purchases</a><a href="{% url 'profile' %}">Account settings</a></nav>
-  <form method="get" class="buyer-search"><label for="order-search">Search orders</label><div><input id="order-search" name="q" type="search" maxlength="100" placeholder="Order number, product or market" value="{{ search }}"><input type="hidden" name="status" value="{{ selected }}"><button class="shop-primary" type="submit">Search</button></div></form>
+  <form method="get" class="buyer-search"><label for="order-search">Search orders</label><div><input id="order-search" name="q" type="search" maxlength="100" placeholder="Order number, product, store or market" value="{{ search }}"><input type="hidden" name="status" value="{{ selected }}"><button class="shop-primary" type="submit">Search</button></div></form>
   <nav class="buyer-filters" aria-label="Filter orders">{% for key, label in filters.items %}<a href="?status={{ key }}&amp;q={{ search|urlencode }}" {% if key == selected %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
   <p class="shop-muted buyer-result">{{ page_obj.paginator.count }} order{{ page_obj.paginator.count|pluralize }}</p>
   <div class="buyer-history">{% include 'buyers_app/includes/order_cards.html' %}</div>

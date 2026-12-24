@@ -1,8 +1,8 @@
 {% extends 'base.html' %}
 {% load static %}
 {% block title %}Rate your order · Market Day{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/shopping.css' %}"><link rel="stylesheet" href="{% static 'css/buyer-account.css' %}">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/shopping.css' %}"><link rel="stylesheet" href="{% static 'css/buyer-account.css' %}"><link rel="stylesheet" href="{% static 'css/order-experience.css' %}">{% endblock %}
 {% block content %}
-<section class="shop-page buyer-page buyer-form-page"><header class="shop-heading"><div><h1>Rate your order</h1><p>Order #{{ order.id }}</p></div><a class="shop-back" href="{% url 'buyer_order_detail' order.id %}">← Back to order</a></header>
+<section class="shop-page buyer-page buyer-form-page md-order-page"><header class="shop-heading"><div><h1>Rate your order</h1><p>Order #{{ order.id }}</p></div><a class="shop-back" href="{% url 'buyer_order_detail' order.id %}">← Back to order</a></header>
 <section class="shop-panel shop-section"><form method="post" class="buyer-form">{% csrf_token %}{{ form.as_p }}<button class="shop-primary" type="submit">Submit rating</button></form></section></section>
 {% endblock %}

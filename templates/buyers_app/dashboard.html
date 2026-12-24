@@ -1,12 +1,18 @@
 {% extends 'base.html' %}
 {% load static %}
 {% block title %}Buyer account · Market Day{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/shopping.css' %}"><link rel="stylesheet" href="{% static 'css/buyer-account.css' %}">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/shopping.css' %}"><link rel="stylesheet" href="{% static 'css/buyer-account.css' %}"><link rel="stylesheet" href="{% static 'css/order-experience.css' %}">{% endblock %}
 {% block content %}
-<section class="shop-page buyer-page">
+<section class="shop-page buyer-page md-order-page">
   <header class="shop-heading"><div><h1>Buyer account</h1><p>Welcome, {{ user.first_name|default:user.username }}.</p></div><a class="shop-primary" href="{% url 'product_collection' 'all' %}">Shop markets</a></header>
   <nav class="buyer-account-nav" aria-label="Buyer account"><a href="{% url 'buyer_dashboard' %}" aria-current="page">Overview</a><a href="{% url 'buyer_orders' %}">My purchases</a><a href="{% url 'profile' %}">Account settings</a></nav>
-  <div class="buyer-metrics"><a class="shop-panel" href="{% url 'buyer_orders' %}"><span>All orders</span><strong>{{ counts.total }}</strong></a><a class="shop-panel" href="{% url 'buyer_orders' %}?status=active"><span>In progress</span><strong>{{ counts.active }}</strong></a><a class="shop-panel" href="{% url 'buyer_orders' %}?status=delivered"><span>Delivered</span><strong>{{ counts.delivered }}</strong></a></div>
+  <div class="buyer-metrics md-buyer-metrics">
+    <a class="shop-panel md-metric" href="{% url 'buyer_orders' %}"><span><i class="fa-solid fa-receipt" aria-hidden="true"></i> All orders</span><strong>{{ counts.total }}</strong></a>
+    <a class="shop-panel md-metric" href="{% url 'buyer_orders' %}?status=active"><span><i class="fa-solid fa-box" aria-hidden="true"></i> In progress</span><strong>{{ counts.active }}</strong></a>
+    <a class="shop-panel md-metric" href="{% url 'buyer_orders' %}?status=delivered"><span><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Delivered</span><strong>{{ counts.delivered }}</strong></a>
+    <a class="shop-panel md-metric" href="{% url 'buyer_orders' %}?status=issues"><span><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i> Needs attention</span><strong>{{ counts.issues }}</strong></a>
+  </div>
+  {% if active_order %}<section class="shop-panel md-active-order"><span class="shop-confirm-icon"><i class="fa-solid fa-box" aria-hidden="true"></i></span><div><p class="md-meta">Latest active order</p><h2>Order #{{ active_order.pk }} · {{ active_order.get_status_display }}</h2><p class="shop-muted">{{ active_order.market.name|default:"Market not recorded" }} · GH₵{{ active_order.total|floatformat:2 }}</p></div><a class="shop-primary" href="{% url 'buyer_order_detail' active_order.pk %}">Track order <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></section>{% endif %}
   <div class="shop-layout">
     <section class="shop-stack"><div class="shop-section-head"><h2>Recent purchases</h2><a class="shop-back" href="{% url 'buyer_orders' %}">View all</a></div>{% include 'buyers_app/includes/order_cards.html' %}</section>
     <aside class="shop-stack">

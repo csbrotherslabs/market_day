@@ -14,7 +14,7 @@ from core_app.inventory import require_stock_revision, set_seller_stock, pending
 from core_app.services import (validate_offer_prices, set_seller_offer_prices, record_audit,
                                create_seller_offer, require_price_revision)
 from django.views.decorators.cache import never_cache
-from .workspace import inventory, stock_metrics, orders_for, order_metrics, stores_for, page_context, OPEN, commercial_inventory, history_context
+from .workspace import inventory, stock_metrics, orders_for, order_metrics, stores_for, page_context, OPEN, commercial_inventory, history_context, order_queue_metrics, seller_order_filters, search_seller_orders, seller_order_previews, SELLER_ORDER_FILTERS, EXCEPTIONS
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from core_app.discovery import bounded_id, normalize_query, search_offers
@@ -128,7 +128,10 @@ def dashboard(request):
     return render(request, "sellers_app/dashboard.html", {
         "stock": stock_metrics(products), "metrics": order_metrics(orders),
         "alerts": commercial_inventory(products.filter(stock_state__in=("Low stock", "Out of stock"))).select_related("catalog", "store").order_by("stock_state", "name", "pk")[:6],
-        "orders": orders.filter(status__in=OPEN).filter(Q(pending__gt=0) | Q(confirmed__gt=0))[:6],
+        "orders": seller_order_previews(orders.filter(status__in=OPEN).filter(
+            Q(seller_group_stage__in=("PENDING", "CONFIRMED")) |
+            Q(seller_decomposition_version=0, pending__gt=0) |
+            Q(seller_decomposition_version=0, confirmed__gt=0)), seller)[:6],
         "stores": stores[:4], "store_count": stores.count(),
     })
 
@@ -557,17 +560,19 @@ def edit_product(request, product_id):
 @never_cache
 def order_list(request):
     seller = _get_seller_profile(request.user)
+    if not seller.active:
+        raise PermissionDenied
     orders = orders_for(seller)
     status = request.GET.get("status", "all")
-    if status == "incoming":
-        orders = orders.filter(status__in=OPEN, pending__gt=0)
-    elif status == "preparing":
-        orders = orders.filter(status__in=OPEN, pending=0, confirmed__gt=0)
-    elif status == "handed-off":
-        orders = orders.filter(pending=0, confirmed=0).exclude(status__in=("CANCELLED", "DELIVERED"))
-    elif status == "delivered":
-        orders = orders.filter(status="DELIVERED")
-    return render(request, "sellers_app/orders.html", {**page_context(request, orders), "status": status})
+    if status not in SELLER_ORDER_FILTERS:
+        status = "all"
+    search = request.GET.get("q", "").strip()[:100]
+    selected = search_seller_orders(seller_order_filters(orders, status), seller, search)
+    return render(request, "sellers_app/orders.html", {
+        **page_context(request, seller_order_previews(selected, seller)),
+        "status": status, "search": search, "filters": SELLER_ORDER_FILTERS,
+        "metrics": order_queue_metrics(orders),
+    })
 
 
 @login_required
@@ -587,6 +592,18 @@ def order_detail(request, order_id):
         orders = orders.select_for_update()
     order = get_object_or_404(orders, pk=order_id)
     if request.method == "POST":
+        # New forms carry the master revision and the seller's own stage. The
+        # existing command remains authoritative and old clients remain compatible.
+        expected_revision = request.POST.get("expected_revision")
+        expected_stage = request.POST.get("expected_stage")
+        if expected_revision is not None and expected_revision != str(order.lifecycle_revision):
+            messages.error(request, "Order changed. Reload and review before taking action.")
+            return redirect("seller_order_detail", order_id=order.pk)
+        if expected_stage is not None:
+            actual_stage = order.seller_orders.filter(seller=seller_profile).values_list("stage", flat=True).first()
+            if actual_stage != expected_stage:
+                messages.error(request, "Your preparation stage changed. Review the current order.")
+                return redirect("seller_order_detail", order_id=order.pk)
         try:
             with transaction.atomic():
                 changed = seller_transition(order, seller_profile, request.POST.get("action"), actor=request.user)
@@ -600,16 +617,27 @@ def order_detail(request, order_id):
     group = None
     own_items = order.items.filter(seller=seller_profile)
     if order.seller_decomposition_version:
-        group = get_object_or_404(order.seller_orders, seller=seller_profile)
-        own_items = own_items.filter(seller_order=group)
-    items = list(own_items.select_related("product", "product__catalog"))
+        group = order.seller_orders.filter(seller=seller_profile).first()
+    # Every displayed line is scoped to this seller even if a recorded group
+    # is incomplete. An inconsistent group disables actions, never widens scope.
+    items = list(own_items.select_related("product", "product__catalog").order_by("pk"))
     open_order = order.status in OPEN
     pending = any(item.seller_stage == "PENDING" for item in items)
+    group_consistent = (not order.seller_decomposition_version or (
+        group is not None and bool(items) and group.subtotal == sum(
+            (item.line_total for item in items), Decimal("0")) and
+        all(item.seller_order_id == group.pk for item in items) and
+        (group.stage == "CANCELLED" or all(item.seller_stage == group.stage for item in items))))
+    can_act = open_order and group_consistent
+    own_stage = group.stage if group else ("PENDING" if pending else
+        "CONFIRMED" if any(item.seller_stage == "CONFIRMED" for item in items) else "READY")
     return render(request, "sellers_app/order_detail.html", {
         "order": order, "seller_items": items, "seller_group": group,
         "own_value": group.subtotal if group else sum((item.line_total for item in items), Decimal("0")),
-        "can_confirm": open_order and (group.stage == "PENDING" if group else pending),
-        "can_handoff": open_order and (group.stage == "CONFIRMED" if group else ((not pending or order.status == "SELLER_CONFIRMED") and any(item.seller_stage != "READY" for item in items))),
-        "can_cancel": open_order and not order.items.exclude(seller=seller_profile).exists(),
+        "can_confirm": can_act and (group.stage == "PENDING" if group else pending),
+        "can_handoff": can_act and (group.stage == "CONFIRMED" if group else ((not pending or order.status == "SELLER_CONFIRMED") and any(item.seller_stage != "READY" for item in items))),
+        "can_cancel": can_act and not order.items.exclude(seller=seller_profile).exists(),
+        "own_stage": own_stage, "group_consistent": group_consistent, "is_exception": order.status in EXCEPTIONS,
+        "can_contact_operations": order.status in EXCEPTIONS or not group_consistent,
     })
 
