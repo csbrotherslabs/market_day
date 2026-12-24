@@ -23,7 +23,7 @@
           <h1>Market Day</h1>
         </div>
       </div>
-      <div class='location-chip location-chip-sidebar' id='locationDisplay' data-current-city='{{ current_city|default:"" }}' data-is-authenticated='{% if user.is_authenticated %}true{% else %}false{% endif %}' data-user-role='{% if user.is_authenticated %}{{ active_role|default:"" }}{% endif %}'>📍 <span id='locationLabel'>{{ current_city|default:'Set location' }}</span> <button type='button' id='openLocationModal' class='btn btn-pill btn-secondary btn-sm'>Change</button></div>
+      <div class='location-chip location-chip-sidebar' id='locationDisplay' data-current-city='{{ current_city|default:"" }}' data-is-authenticated='{% if user.is_authenticated %}true{% else %}false{% endif %}' data-user-role='{% if user.is_authenticated %}{{ active_role|default:"" }}{% endif %}'>📍 <span id='locationLabel' aria-label="Shopping location">{{ current_city|default:'Set location' }}</span> <button type='button' id='openLocationModal' class='btn btn-pill btn-secondary btn-sm'>Change</button></div>
       <div class="menu-title">Marketplace</div>
       <nav class="nav" aria-label="Shopping">
         <a aria-label="Marketplace Home" href="{% url 'home' %}" class="{% if request.path == '/' %}active{% endif %}"><span class="nav-icon"><i class="fa-solid fa-house fa-fw" aria-hidden="true"></i></span><span class="nav-label">Marketplace Home</span></a>
@@ -112,7 +112,7 @@
   <div id='locationModal' class='location-modal hidden' role="dialog" aria-modal="true" aria-labelledby="locationTitle">
     <div class='location-card'>
       <button id='closeLocationModal' class='btn btn-pill btn-secondary btn-sm'>Close</button>
-      <h3 id="locationTitle">Change Location</h3>
+      <h3 id="locationTitle">Shopping location</h3><p class="muted">Choose an area to browse markets. Delivery addresses are confirmed separately.</p><button type="button" id="useShoppingGPS" class="btn btn-secondary">Use current location</button>
       <form id='manualLocationForm' method='post' action='{% url "manual_location_update" %}'>
         {% csrf_token %}
         <input name='city' maxlength='120' aria-label='City' placeholder='City' required>
