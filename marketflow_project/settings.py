@@ -215,3 +215,12 @@ try:
     validate_md8_phone_keys(MD8_PHONE_INDEX_KEY, MD8_PHONE_ENCRYPTION_KEY)
 except ValueError as exc:
     raise ImproperlyConfigured(str(exc)) from None
+
+# MD8.C: optional independent keyed OTP digest; no live credentials.
+from core_app.communications.phone_crypto import validate_otp_key as validate_md8_otp_key
+MD8_OTP_KEY = os.environ.get("MD8_OTP_KEY", "")
+try:
+    validate_md8_otp_key(MD8_OTP_KEY, MD8_PHONE_INDEX_KEY, MD8_PHONE_ENCRYPTION_KEY)
+except ValueError as exc:
+    raise ImproperlyConfigured(str(exc)) from None
+AUTHENTICATION_BACKENDS += ["core_app.communications.otp.PhoneOTPBackend"]

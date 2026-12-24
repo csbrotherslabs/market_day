@@ -31,7 +31,7 @@ class Command(BaseCommand):
         for claim in PhoneIdentity.objects.select_related("request").iterator():
             total += 1
             request = claim.request
-            if (request.state != "COMPLETED" or request.phone_key != claim.phone_key or request.purpose == "RECOVER"
+            if (request.state != "COMPLETED" or request.phone_key != claim.phone_key or request.purpose in ("RECOVER", "LOGIN")
                     or (request.user_id is not None and request.user_id != claim.user_id)
                     or request.closed_at != claim.verified_at):
                 errors += 1
@@ -42,7 +42,7 @@ class Command(BaseCommand):
                         errors += 1
                 except ValueError:
                     errors += 1
-        orphaned = PhoneIdentityRequest.objects.filter(state="COMPLETED", claim__isnull=True).count()
+        orphaned = PhoneIdentityRequest.objects.filter(state="COMPLETED", claim__isnull=True).exclude(purpose="LOGIN").count()
         expired = PhoneIdentityRequest.objects.filter(state="PENDING", expires_at__lte=timezone.now()).count()
         self.stdout.write(f"Retained claims: {total}; inconsistent evidence: {errors}; completed requests without claims: {orphaned}; expired pending requests: {expired}.")
         if errors or orphaned or (total and not keys):

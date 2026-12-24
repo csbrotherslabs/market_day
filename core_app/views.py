@@ -182,7 +182,8 @@ def login_view(request):
             messages.success(request, f'Welcome back, {user.first_name or user.username}.')
             return _redirect_authenticated_user(user)
         messages.error(request, 'Invalid username/email or password.')
-    return render(request, 'core_app/login.html')
+    from core_app.communications.otp import otp_enabled
+    return render(request, 'core_app/login.html', {'phone_otp': otp_enabled()})
 
 
 @sensitive_post_parameters("password", "confirm_password")
@@ -211,7 +212,7 @@ def register_view(request):
             # Validation is advisory; the database is the final concurrent arbiter.
             form.add_error(None, "Account could not be created. Check your identifiers and try again.")
         else:
-            login(request, user)
+            login(request, user, backend="core_app.auth_backends.UsernameOrEmailBackend")
             messages.success(request, "Account created. Check your email to verify your address.")
             return _redirect_authenticated_user(user)
     from core_app.communications.phone_identity import enabled as phone_enabled

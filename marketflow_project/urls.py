@@ -15,6 +15,7 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('', core_views.home, name='home'),
     path('accounts/login/', core_views.login_view, name='login'),
+    path('accounts/phone/login/', phone_views.phone_login, name='phone_login'),
     path('accounts/phone/register/', phone_views.phone_register, name='phone_register'),
     path('accounts/phone/recovery/', phone_views.phone_recover, name='phone_recover'),
     path('accounts/phone/', phone_views.phone_account, name='phone_account'),

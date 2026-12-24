@@ -3,12 +3,22 @@
 {% block content %}
 <div class="identity-workspace narrow">
   <section class="identity-panel">
-    <h1>{% if purpose == "REGISTER" %}Create a phone-first account{% elif purpose == "RECOVER" %}Phone account recovery{% else %}Manage account phone{% endif %}</h1>
-    <p class="identity-subtitle">Development preview only. No verification code will be sent and no account or phone identity will be activated.</p>
+    <h1>{% if purpose == "REGISTER" %}Create a phone-first account{% elif purpose == "LOGIN" %}Sign in with your phone{% elif purpose == "RECOVER" %}Phone account recovery{% else %}Manage account phone{% endif %}</h1>
+    <p class="identity-subtitle">{% if otp_enabled %}Mock verification only. No real WhatsApp or SMS will be sent. Use synthetic contacts only.{% else %}Development preview only. No verification code will be sent and no account or phone identity will be activated.{% endif %}</p>
     {% if masked_phone %}<p>Current test claim: {{ masked_phone }}</p>{% endif %}
     {% if error %}<div class="identity-notice error" role="alert">Unable to prepare this request. Check your details or try again later.</div>{% endif %}
     {% if pending %}
-      <div class="identity-notice" role="status">{% if purpose == "RECOVER" %}Recovery request prepared. Independent account recovery review is required; this does not grant account access.{% else %}Request prepared. Verification will be available in a later batch.{% endif %}</div>
+      <div class="identity-notice" role="status">{% if purpose == "RECOVER" %}Recovery request prepared. Independent account recovery review is required; this does not grant account access.{% elif otp_enabled %}Request prepared. Request a mock code; SMS is available only after a definite WhatsApp rejection.{% else %}Request prepared. Verification will be available in a later batch.{% endif %}</div>
+      {% if otp_enabled and purpose != "RECOVER" %}
+      <form method="post" class="identity-form">{% csrf_token %}
+        <button class="btn btn-primary" type="submit" name="action" value="whatsapp">Request WhatsApp code</button>
+        <button class="btn" type="submit" name="action" value="sms">Request SMS fallback</button>
+      </form>
+      <form method="post" class="identity-form">{% csrf_token %}
+        <label>Verification code<input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required></label>
+        <button class="btn btn-primary" type="submit" name="action" value="verify">Verify code</button>
+      </form>
+      {% endif %}
       <form method="post">{% csrf_token %}<button class="btn" type="submit" name="action" value="cancel">Cancel request</button></form>
     {% else %}
       <form method="post" class="identity-form">{% csrf_token %}

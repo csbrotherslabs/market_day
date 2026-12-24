@@ -1,8 +1,9 @@
-"""Private staged phone enrollment; no endpoint consumes verification or signs in."""
+"""Private staged and mock OTP flows, default disabled; no live delivery."""
 from django import forms
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth import login, logout
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.utils import timezone
@@ -13,6 +14,7 @@ from django.views.decorators.http import require_http_methods
 from core_app.auth_security import allowed, _consume
 from core_app.models import PhoneIdentity, PhoneIdentityRequest
 from .phone_crypto import normalize_phone
+from .otp import BACKEND, issue, otp_enabled, verify
 from .phone_identity import SESSION_REQUEST, _session, cancel, eligible, enabled, masked, stage
 
 
@@ -36,11 +38,14 @@ class ChangePhoneForm(PhoneForm):
     password = forms.CharField(max_length=4096, strip=False, widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}))
 
 
-@sensitive_variables("form", "request")
+@sensitive_variables()
 def _page(request, purpose):
     if not enabled():
         raise Http404
     actor = request.user if request.user.is_authenticated else None
+    otp = otp_enabled()
+    if purpose == "LOGIN" and not otp:
+        raise Http404
     if purpose in ("LINK", "CHANGE"):
         if not actor or not eligible(actor):
             raise PermissionDenied("Phone enrollment is unavailable.")
@@ -57,19 +62,43 @@ def _page(request, purpose):
             if previous and request.session.session_key:
                 cancel(request_id=previous, session_id=request.session.session_key, user_id=actor.pk if actor else None)
             return redirect(request.path)
-        form = form_type(request.POST)
-        if (form.is_valid() and allowed(request, "phone-stage", actor.pk if actor else form.cleaned_data["phone"])
-                and _consume("phone-stage", "global", "all", 3600, 500)):
-            if not request.session.session_key:
-                request.session.create()
-            try:
-                identifier = stage(session_id=request.session.session_key, purpose=purpose,
-                                   user_id=actor.pk if actor else None, **form.cleaned_data)
-                request.session[SESSION_REQUEST] = str(identifier)
-                return redirect(request.path)
-            except (PermissionDenied, ValidationError, IntegrityError):
-                pass
-        error = True
+        action = request.POST.get("action", "")
+        if action in ("whatsapp", "sms", "verify"):
+            bound = PhoneIdentityRequest.objects.filter(
+                pk=request.session.get(SESSION_REQUEST), session_key=_session(request.session.session_key),
+                purpose=purpose, user=actor, state="PENDING").first() if otp and request.session.session_key else None
+            if bound:
+                args = dict(request_id=bound.pk, session_id=request.session.session_key,
+                            user_id=actor.pk if actor else None, ip=request.META.get("REMOTE_ADDR", "unknown"))
+                if action == "verify":
+                    # Keep proof consumption and session establishment under the same
+                    # outer transaction/account locks. Django rotates the session key.
+                    with transaction.atomic():
+                        result = verify(**args, code=request.POST.get("code", ""))
+                        if result:
+                            request.session.pop(SESSION_REQUEST, None)
+                            if result.purpose in ("LOGIN", "REGISTER"):
+                                login(request, result.user, backend=BACKEND)
+                                return redirect("home")
+                            logout(request)
+                            return redirect("login")
+                elif issue(**args, sms=action == "sms"):
+                    return redirect(request.path)
+            error = True
+        else:
+            form = form_type(request.POST)
+            if (form.is_valid() and allowed(request, "phone-stage", actor.pk if actor else form.cleaned_data["phone"])
+                    and _consume("phone-stage", "global", "all", 3600, 500)):
+                if not request.session.session_key:
+                    request.session.create()
+                try:
+                    identifier = stage(session_id=request.session.session_key, purpose=purpose,
+                                       user_id=actor.pk if actor else None, **form.cleaned_data)
+                    request.session[SESSION_REQUEST] = str(identifier)
+                    return redirect(request.path)
+                except (PermissionDenied, ValidationError, IntegrityError):
+                    pass
+            error = True
     pending = None
     if request.session.session_key and request.session.get(SESSION_REQUEST):
         pending = PhoneIdentityRequest.objects.filter(
@@ -81,7 +110,7 @@ def _page(request, purpose):
         raise PermissionDenied("Phone identity unavailable.") from None
     return render(request, "core_app/phone_identity.html", {
         "purpose": purpose, "form": form_type(), "error": error, "pending": bool(pending),
-        "masked_phone": display_phone,
+        "masked_phone": display_phone, "otp_enabled": otp,
     })
 
 
@@ -105,3 +134,10 @@ def phone_recover(request):
 @sensitive_post_parameters()
 def phone_account(request):
     return _page(request, "LINK")
+
+
+@never_cache
+@require_http_methods(["GET", "POST"])
+@sensitive_post_parameters()
+def phone_login(request):
+    return _page(request, "LOGIN")

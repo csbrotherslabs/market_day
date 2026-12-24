@@ -14,6 +14,7 @@
       <div class="identity-form-meta"><a class="identity-link" href="{% url 'password_reset' %}">Forgot password?</a></div>
       <button class="btn btn-primary identity-submit" type="submit">Sign in</button>
     </form>
+    {% if phone_otp %}<p><a class="identity-link" href="{% url 'phone_login' %}">Sign in with phone (mock preview)</a></p>{% endif %}
     <p class="identity-footnote">New to Market Day? <a class="identity-link" href="{% url 'register' %}">Create an account</a></p>
   </section>
 </div>

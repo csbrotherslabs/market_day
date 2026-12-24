@@ -1,5 +1,6 @@
 from django.contrib.auth.models import User
 from django.db import models
+from django.utils import timezone
 from django.core.validators import MinValueValidator, MaxValueValidator
 from decimal import Decimal
 from uuid import uuid4
@@ -1325,7 +1326,7 @@ class DeliveryCommunication(models.Model):
 
 class PhoneIdentityRequest(models.Model):
     """Staged, session-bound request; never itself evidence of phone ownership."""
-    PURPOSES = [(v, v.title()) for v in ("REGISTER", "LINK", "CHANGE", "RECOVER")]
+    PURPOSES = [(v, v.title()) for v in ("REGISTER", "LINK", "CHANGE", "RECOVER", "LOGIN")]
     STATES = [(v, v.title()) for v in ("PENDING", "COMPLETED", "CANCELLED")]
     id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
     user = models.ForeignKey(User, null=True, on_delete=models.PROTECT, related_name="+")
@@ -1343,7 +1344,7 @@ class PhoneIdentityRequest(models.Model):
     class Meta:
         constraints = [
             models.CheckConstraint(condition=(
-                models.Q(purpose__in=("REGISTER", "RECOVER"), user__isnull=True, generation__isnull=True, expected_claim__isnull=True) |
+                models.Q(purpose__in=("REGISTER", "RECOVER", "LOGIN"), user__isnull=True, generation__isnull=True, expected_claim__isnull=True) |
                 models.Q(purpose="LINK", user__isnull=False, generation__isnull=False, expected_claim__isnull=True) |
                 models.Q(purpose="CHANGE", user__isnull=False, generation__isnull=False, expected_claim__isnull=False)
             ), name="md8_phone_request_scope"),
@@ -1365,7 +1366,7 @@ class PhoneIdentity(models.Model):
     phone_key = models.CharField(max_length=64, unique=True, editable=False)
     encrypted_phone = models.TextField(editable=False)
     request = models.OneToOneField(PhoneIdentityRequest, on_delete=models.PROTECT, related_name="claim")
-    method = models.CharField(max_length=12, choices=[("SYNTHETIC", "Synthetic test")])
+    method = models.CharField(max_length=12, choices=[("SYNTHETIC", "Synthetic test"), ("MOCK_OTP", "Mock OTP")])
     revision = models.PositiveIntegerField()
     verified_at = models.DateTimeField()
     revoked_at = models.DateTimeField(null=True)
@@ -1374,6 +1375,43 @@ class PhoneIdentity(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["user"], condition=models.Q(revoked_at__isnull=True), name="md8_phone_one_current"),
             models.UniqueConstraint(fields=["user", "revision"], name="md8_phone_revision_unique"),
-            models.CheckConstraint(condition=models.Q(revision__gte=1, method="SYNTHETIC") & ~models.Q(encrypted_phone=""), name="md8_phone_claim_valid"),
+            models.CheckConstraint(condition=models.Q(revision__gte=1, method__in=("SYNTHETIC", "MOCK_OTP")) & ~models.Q(encrypted_phone=""), name="md8_phone_claim_valid"),
             models.CheckConstraint(condition=models.Q(revoked_at__isnull=True) | models.Q(revoked_at__gte=models.F("verified_at")), name="md8_phone_revoke_time"),
+        ]
+
+
+class PhoneOTPChallenge(models.Model):
+    """Bounded mock proof, never a message body or plaintext credential."""
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    request = models.ForeignKey(PhoneIdentityRequest, on_delete=models.PROTECT, related_name="otp_challenges")
+    sequence = models.PositiveSmallIntegerField()
+    channel = models.CharField(max_length=8, choices=[("whatsapp", "WhatsApp"), ("sms", "SMS")])
+    outcome = models.CharField(max_length=24, choices=[(v, v) for v in (
+        "accepted", "retryable_rejection", "permanent_rejection", "unknown")])
+    state = models.CharField(max_length=12, choices=[(v, v) for v in (
+        "OPEN", "FAILED", "UNKNOWN", "CONSUMED", "SUPERSEDED", "LOCKED", "EXPIRED")])
+    digest = models.CharField(max_length=64, editable=False)
+    code_tag = models.CharField(max_length=64, editable=False)
+    login_claim = models.ForeignKey(PhoneIdentity, null=True, on_delete=models.PROTECT, related_name="+")
+    login_generation = models.PositiveBigIntegerField(null=True)
+    failures = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(default=timezone.now)
+    expires_at = models.DateTimeField(db_index=True)
+    closed_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["request", "sequence"], name="md8_otp_sequence"),
+            models.UniqueConstraint(fields=["request", "code_tag"], name="md8_otp_no_reissue"),
+            models.UniqueConstraint(fields=["request"], condition=models.Q(state="OPEN"), name="md8_otp_one_open"),
+            models.CheckConstraint(condition=models.Q(sequence__gte=1, sequence__lte=3, failures__lte=5, channel__in=("whatsapp", "sms")), name="md8_otp_bounds"),
+            models.CheckConstraint(condition=models.Q(expires_at__gt=models.F("created_at")), name="md8_otp_expiry"),
+            models.CheckConstraint(condition=(models.Q(login_claim__isnull=True, login_generation__isnull=True) |
+                models.Q(login_claim__isnull=False, login_generation__isnull=False)), name="md8_otp_login_binding"),
+            models.CheckConstraint(condition=(
+                (models.Q(outcome="accepted", state="OPEN", closed_at__isnull=True, failures__lt=5) & ~models.Q(digest="")) |
+                models.Q(outcome="accepted", state__in=("CONSUMED", "SUPERSEDED", "LOCKED", "EXPIRED"), closed_at__isnull=False, digest="") |
+                models.Q(outcome__in=("retryable_rejection", "permanent_rejection"), state="FAILED", closed_at__isnull=False, digest="") |
+                models.Q(outcome="unknown", state="UNKNOWN", closed_at__isnull=False, digest="")
+            ), name="md8_otp_state"),
         ]

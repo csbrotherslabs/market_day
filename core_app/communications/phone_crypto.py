@@ -51,3 +51,14 @@ def open_seal(value, key):
         return Fernet(key.encode()).decrypt(value.encode()).decode()
     except (InvalidToken, ValueError, UnicodeError):
         raise ValueError("Phone evidence unavailable") from None
+
+
+def validate_otp_key(key, index, encryption):
+    if not key:
+        return False
+    if not validate_keys(index, encryption):
+        raise ValueError("MD8 OTP requires both phone keys")
+    if key in (index, encryption):
+        raise ValueError("MD8 OTP key must be distinct")
+    validate_keys(key, encryption)
+    return True
