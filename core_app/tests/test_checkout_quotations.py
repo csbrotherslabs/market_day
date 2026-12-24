@@ -186,10 +186,13 @@ class QuoteMigrationTests(TransactionTestCase):
             subtotal=D("7.52"), delivery_fee=D("15.00"), total=D("22.52"), delivery_address="Legacy")
         try:
             MigrationExecutor(connection).migrate([after])
-            preserved = Order.objects.get(pk=order.pk)
+            migrated = MigrationExecutor(connection).loader.project_state([after]).apps
+            preserved = migrated.get_model("core_app", "Order").objects.get(pk=order.pk)
             self.assertEqual((preserved.checkout_key, preserved.checkout_quote_id, preserved.total),
                              (key, None, D("22.52")))
             self.assertFalse(CheckoutQuote.objects.exists())
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())
             # Actual new quote evidence makes rollback unsafe, even without consumption.
             new_buyer, product = fixtures()
             items, _, _, total = cart_lines({str(product.pk): "0.75"})

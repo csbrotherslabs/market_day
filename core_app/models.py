@@ -207,6 +207,7 @@ class CheckoutQuote(models.Model):
 
 
 class Order(models.Model):
+    seller_decomposition_version = models.PositiveSmallIntegerField(default=0, editable=False)
     checkout_quote = models.OneToOneField(CheckoutQuote, null=True, blank=True, on_delete=models.RESTRICT, related_name="placed_order", editable=False)
     checkout_key = models.UUIDField(null=True, blank=True, unique=True, editable=False)
     STATUS_CHOICES=[('CREATED','Created'),('SELLER_CONFIRMED','Seller Confirmed'),('QA_PENDING','QA Pending'),('QA_APPROVED','QA Approved'),('QA_PARTIAL','QA Partial'),('QA_REJECTED','QA Rejected'),('DRIVER_PENDING_ASSIGNMENT','Driver Pending Assignment'),('DRIVER_ASSIGNED','Driver Assigned'),('OUT_FOR_DELIVERY','Out For Delivery'),('DELIVERED','Delivered'),('CANCELLED','Cancelled'),('DISPUTED','Disputed')]
@@ -215,7 +216,8 @@ class Order(models.Model):
     class Meta:
         constraints = [models.CheckConstraint(condition=models.Q(checkout_quote__isnull=True) | (
             models.Q(checkout_key__isnull=False) & models.Q(checkout_key=models.F("checkout_quote_id"))),
-            name="order_checkout_quote_key_match")]
+            name="order_checkout_quote_key_match"),
+            models.CheckConstraint(condition=models.Q(seller_decomposition_version__in=(0, 1)), name="order_seller_decomposition_version")]
 
 
 class OrderTrackingEvent(models.Model):
@@ -229,7 +231,39 @@ class OrderTrackingEvent(models.Model):
         indexes = [models.Index(fields=["order", "-created_at", "-id"], name="order_tracking_recent_idx")]
 
 
+class SellerOrder(models.Model):
+    """One seller's observed merchandise within a master checkout; not a settlement."""
+    STAGES = [("PENDING", "Awaiting confirmation"), ("CONFIRMED", "Preparing"),
+              ("READY", "Ready for QA"), ("CANCELLED", "Cancelled")]
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="seller_orders")
+    seller = models.ForeignKey(SellerProfile, on_delete=models.PROTECT, related_name="seller_orders")
+    subtotal = models.DecimalField(max_digits=10, decimal_places=2)
+    stage = models.CharField(max_length=16, choices=STAGES, default="PENDING")
+    created_at = models.DateTimeField(auto_now_add=True)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    ready_at = models.DateTimeField(null=True, blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["seller_id", "pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["order", "seller"], name="seller_order_unique_owner"),
+            models.CheckConstraint(condition=models.Q(subtotal__gte=0), name="seller_order_nonnegative_total"),
+            models.CheckConstraint(condition=(
+                models.Q(stage="PENDING", confirmed_at__isnull=True, ready_at__isnull=True, cancelled_at__isnull=True) |
+                models.Q(stage="CONFIRMED", confirmed_at__isnull=False, ready_at__isnull=True, cancelled_at__isnull=True) |
+                models.Q(stage="READY", confirmed_at__isnull=False, ready_at__isnull=False, cancelled_at__isnull=True) |
+                models.Q(stage="CANCELLED", cancelled_at__isnull=False)
+            ), name="seller_order_stage_evidence"),
+        ]
+
+
 class OrderItem(models.Model):
+    seller_order = models.ForeignKey(SellerOrder, null=True, blank=True, on_delete=models.RESTRICT, related_name="items", editable=False)
+    store_id_snapshot = models.PositiveBigIntegerField(null=True, blank=True, editable=False)
+    store_name_snapshot = models.CharField(max_length=255, blank=True, default="", editable=False)
+    product_name_snapshot = models.CharField(max_length=255, blank=True, default="", editable=False)
+
     QA_CONDITIONS = [("PASS", "Acceptable"), ("PARTIAL", "Partly acceptable"), ("FAIL", "Unacceptable"), ("MISSING", "Unavailable")]
     qa_condition = models.CharField(max_length=12, choices=QA_CONDITIONS, blank=True, default="")
     unit_snapshot = models.CharField(max_length=50, blank=True, default="")

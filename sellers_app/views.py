@@ -589,21 +589,27 @@ def order_detail(request, order_id):
     if request.method == "POST":
         try:
             with transaction.atomic():
-                seller_transition(order, seller_profile, request.POST.get("action"), actor=request.user)
-                record_audit(request.user, "order.seller.transition", order)
+                changed = seller_transition(order, seller_profile, request.POST.get("action"), actor=request.user)
+                if changed:
+                    record_audit(request.user, "order.seller.transition", order)
         except ValueError as exc:
             messages.error(request, str(exc))
         else:
             messages.success(request, "Order updated.")
         return redirect("seller_order_detail", order_id=order.pk)
-    items = list(order.items.filter(seller=seller_profile).select_related("product", "product__catalog"))
+    group = None
+    own_items = order.items.filter(seller=seller_profile)
+    if order.seller_decomposition_version:
+        group = get_object_or_404(order.seller_orders, seller=seller_profile)
+        own_items = own_items.filter(seller_order=group)
+    items = list(own_items.select_related("product", "product__catalog"))
     open_order = order.status in OPEN
     pending = any(item.seller_stage == "PENDING" for item in items)
     return render(request, "sellers_app/order_detail.html", {
-        "order": order, "seller_items": items,
-        "own_value": sum((item.line_total for item in items), Decimal("0")),
-        "can_confirm": open_order and pending,
-        "can_handoff": open_order and (not pending or order.status == "SELLER_CONFIRMED") and any(item.seller_stage != "READY" for item in items),
+        "order": order, "seller_items": items, "seller_group": group,
+        "own_value": group.subtotal if group else sum((item.line_total for item in items), Decimal("0")),
+        "can_confirm": open_order and (group.stage == "PENDING" if group else pending),
+        "can_handoff": open_order and (group.stage == "CONFIRMED" if group else ((not pending or order.status == "SELLER_CONFIRMED") and any(item.seller_stage != "READY" for item in items))),
         "can_cancel": open_order and not order.items.exclude(seller=seller_profile).exists(),
     })
 

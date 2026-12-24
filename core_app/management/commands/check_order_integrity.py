@@ -2,10 +2,11 @@
 from django.core.management import BaseCommand, CommandError
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.db.models import Count, Exists, F, OuterRef, Subquery
+from django.db.models import Count, Exists, F, OuterRef, Subquery, Q
 
 from core_app.models import CheckoutQuote, Order, OrderItem, OrderTrackingEvent
 from core_app.quotations import quote_matches_order, snapshot_valid
+from core_app.seller_orders import groups_consistent
 
 
 class Command(BaseCommand):
@@ -60,6 +61,18 @@ class Command(BaseCommand):
             has_durable_quote=Exists(CheckoutQuote.objects.filter(pk=OuterRef("checkout_key"))))
         errors["keyed orders missing existing durable quote link"] = unlinked.filter(has_durable_quote=True).count()
         reviews["pre-durable keyed orders without quote evidence"] = unlinked.filter(has_durable_quote=False).count()
+        decomposed = invalid_groups = 0
+        for order in Order.objects.filter(seller_decomposition_version=1).select_related("checkout_quote").prefetch_related(
+                "seller_orders", "items").iterator(chunk_size=250):
+            decomposed += 1
+            if not groups_consistent(order, list(order.seller_orders.all()), list(order.items.all()), quote=order.checkout_quote):
+                invalid_groups += 1
+        errors["inconsistent decomposed seller orders"] = invalid_groups
+        errors["historical orders with unobserved seller groups"] = Order.objects.filter(
+            seller_decomposition_version=0).filter(
+                Q(seller_orders__isnull=False) | Q(items__seller_order__isnull=False)).distinct().count()
+        reviews["orders predating seller decomposition"] = Order.objects.filter(seller_decomposition_version=0).count()
+        self.stdout.write(f"Decomposed master orders checked: {decomposed}")
         if connection.vendor == "postgresql":
             with connection.cursor() as cursor:
                 cursor.execute("""
@@ -68,6 +81,14 @@ class Command(BaseCommand):
                     AND tgrelid='core_app_checkoutquote'::regclass AND tgname='md4_checkout_quote_immutable'
                 """)
                 errors["missing durable quote immutability trigger"] = 1 - cursor.fetchone()[0]
+                cursor.execute("""
+                    SELECT COUNT(*) FROM pg_trigger
+                    WHERE NOT tgisinternal AND tgenabled IN ('O','A')
+                    AND ((tgtype=23 AND tgrelid='core_app_sellerorder'::regclass AND tgname='md4_seller_group_identity')
+                      OR (tgtype=23 AND tgrelid='core_app_orderitem'::regclass AND tgname='md4_seller_line_membership')
+                      OR (tgtype=19 AND tgrelid='core_app_order'::regclass AND tgname='md4_seller_order_version'))
+                """)
+                errors["missing seller decomposition guards"] = 3 - cursor.fetchone()[0]
         else:
             self.stdout.write("PostgreSQL quote immutability not certified on this backend.")
         self.stdout.write(f"Durable quotes checked: {observed}")

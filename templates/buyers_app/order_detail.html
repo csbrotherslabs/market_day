@@ -10,9 +10,18 @@
     <div class="shop-stack">
       <section class="shop-panel shop-section"><h2>Tracking history</h2>{% if timeline %}<ol class="buyer-timeline">{% for event in timeline %}<li><div><strong>{{ event.title }}</strong><time datetime="{{ event.time|date:'c' }}">{{ event.time|date:"j M Y, H:i" }}</time></div></li>{% endfor %}</ol><p class="shop-muted">Showing up to 30 recorded status updates, most recent first.</p>{% else %}<p class="shop-muted">Detailed tracking history is not recorded for this order yet. The current status is shown above.</p>{% endif %}</section>
       <section class="shop-panel shop-section"><div class="shop-section-head"><h2>Products</h2><span class="buyer-status" data-status="{{ order.status }}">{{ order.get_status_display }}</span></div>
-      {% for item in order.items.all %}
-      <div class="shop-review-line">{% include 'buyers_app/includes/product_thumbnail.html' with product=item.product %}<div><strong>{{ item.product.name }}</strong><p>Requested: {{ item.qty_requested|floatformat:"-3" }} {{ item.unit_snapshot|default:"(historical unit unknown)" }}</p><p>GH₵{{ item.unit_price|floatformat:2 }}{% if item.unit_snapshot %} / {{ item.unit_snapshot }}{% endif %}</p>{% if item.qty_approved != None %}<p>Approved: {{ item.qty_approved|floatformat:"-3" }} {{ item.unit_snapshot }}</p>{% endif %}</div><strong>GH₵{{ item.line_total|floatformat:2 }}</strong></div>
-      {% empty %}<p class="shop-muted">No recorded order items.</p>{% endfor %}
+      {% if seller_groups %}
+        <div class="shop-stack" aria-label="Seller order progress">
+          {% for entry in seller_groups %}
+          <section class="shop-review-group"><div class="shop-notice"><strong>Seller order #{{ entry.group.pk }}</strong><p>{{ entry.stores|join:", " }} · {{ entry.group.get_stage_display }} · {{ entry.items|length }} product{{ entry.items|length|pluralize }}</p><p>Merchandise: GH₵{{ entry.group.subtotal|floatformat:2 }}</p></div>
+            {% for item in entry.items %}{% include "buyers_app/includes/order_product_line.html" %}{% endfor %}
+          </section>
+          {% endfor %}
+        </div>
+      {% else %}
+        {% if order.seller_decomposition_version %}<p class="shop-notice">Seller order breakdown is unavailable. All recorded products are shown below.</p>{% endif %}
+        {% for item in order.items.all %}{% include "buyers_app/includes/order_product_line.html" %}{% empty %}<p class="shop-muted">No recorded order items.</p>{% endfor %}
+      {% endif %}
       {% if qa_report %}<p class="shop-notice">QA result: {{ qa_report.get_result_display }}</p>{% endif %}
       </section>
       <section class="shop-panel shop-section"><h2>Delivery details</h2><dl class="shop-delivery"><div><dt>Address</dt><dd>{{ order.delivery_address }}</dd></div>{% if order.delivery_landmark %}<div><dt>Landmark</dt><dd>{{ order.delivery_landmark }}</dd></div>{% endif %}<div><dt>Phone</dt><dd>{{ order.delivery_phone }}</dd></div></dl>{% if assignment and assignment.status != 'DECLINED' and order.status != 'CANCELLED' %}<p class="shop-notice">Driver: {{ assignment.driver.get_full_name|default:assignment.driver.username }} · {{ assignment.get_status_display }}{% if assignment.delivered_at %} · {{ assignment.delivered_at|date:"j M Y, H:i" }}{% endif %}</p>{% else %}<p class="shop-muted">No active driver assignment recorded.</p>{% endif %}</section>

@@ -74,7 +74,19 @@ def detail_context(order, user):
     events = order.tracking_events.all()[:30]
     timeline = [{"title": LABELS.get(event.status, (event.get_status_display(), ""))[0],
                  "time": event.created_at} for event in events]
-    return {"order": order, "status_title": title, "status_description": description,
+    seller_groups = []
+    if order.seller_decomposition_version:
+        items = list(order.items.all())
+        groups = list(order.seller_orders.all())
+        for group in groups:
+            members = [item for item in items if item.seller_order_id == group.pk]
+            seller_groups.append({"group": group, "items": members,
+                "stores": sorted({item.store_name_snapshot for item in members if item.store_name_snapshot})})
+        if (not seller_groups or sum(len(entry["items"]) for entry in seller_groups) != len(items) or
+                any(not entry["items"] or any(item.seller_id != entry["group"].seller_id for item in entry["items"])
+                    for entry in seller_groups)):
+            seller_groups = []
+    return {"order": order, "seller_groups": seller_groups, "status_title": title, "status_description": description,
             "timeline": timeline, "cases": cases, "rating": rating,
             "cancellation_pending": cancellation_pending,
             "can_cancel_request": order.status in ("CREATED", "SELLER_CONFIRMED") and not cancellation_pending,

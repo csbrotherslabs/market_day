@@ -11,6 +11,7 @@ from core_app.decorators import role_required
 from core_app.models import QAProfile, QAReport, QAInspectionEvidence, OrderItem
 from core_app.services import record_audit
 from core_app.order_tracking import set_order_status
+from core_app.seller_orders import groups_consistent
 from core_app.policies import qa_orders
 from .workspace import queue, metrics, visible_orders
 from .inspection import validate_review, sanitize_evidence
@@ -46,10 +47,11 @@ def order_review(request, order_id):
     order = get_object_or_404(orders.select_related("market"), pk=order_id)
     items = list(order.items.select_related("product__catalog", "product__store", "seller").order_by("seller_id", "pk"))
     report = QAReport.objects.filter(order=order).first()
-    can_inspect = report is None and qa_orders(request.user).filter(pk=order.pk).exists()
+    group_ready = not order.seller_decomposition_version or groups_consistent(order, list(order.seller_orders.all()), items)
+    can_inspect = group_ready and report is None and qa_orders(request.user).filter(pk=order.pk).exists()
     # Full approved measurements and explicit product identity/condition checks
     # required before releasing an order; do not fabricate historical packing.
-    can_pack = bool(report and report.result == "APPROVED" and report.packed_at is None
+    can_pack = bool(group_ready and report and report.result == "APPROVED" and report.packed_at is None
                     and order.status == "QA_APPROVED" and items and
                     all(i.qty_approved == i.qty_requested and i.qty_requested > 0 and i.qa_condition == "PASS" for i in items))
     posted = request.POST if request.method == "POST" else {}

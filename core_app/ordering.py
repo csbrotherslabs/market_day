@@ -13,6 +13,7 @@ from core_app.grants import lock_actor, shopper_grants
 from core_app.policies import scoped_grants
 from django.core.exceptions import PermissionDenied
 from core_app.order_tracking import record_order_created, set_order_status
+from core_app.seller_orders import DECOMPOSITION_VERSION, create_groups, locked_groups, transition_group, cancel_groups
 from core_app.measurements import (
     decimal_text, effective_price, line_total, money,
     offer_measurement, quantity, MAX_QUANTITY,
@@ -147,12 +148,18 @@ def place_order(user, cart, token, address, landmark, phone, *, cart_context=Non
     if len(markets) != 1:
         raise ValueError("Please check out products from one market at a time.")
     order = Order.objects.create(buyer=user, market_id=markets.pop(), status="CREATED",
-        checkout_key=record.pk, checkout_quote=record, delivery_address=address, delivery_landmark=landmark,
+        checkout_key=record.pk, checkout_quote=record, seller_decomposition_version=DECOMPOSITION_VERSION,
+        delivery_address=address, delivery_landmark=landmark,
         delivery_phone=phone, subtotal=subtotal, delivery_fee=fee, total=total)
     record_order_created(order)
+    groups = create_groups(order, record.snapshot)
+    quoted_lines = {row["offer_id"]: row for row in record.snapshot["lines"]}
     for item in items:
         product, qty = item["product"], item["qty"]
+        row = quoted_lines[product.pk]
         line = OrderItem.objects.create(order=order, product=product, seller=product.seller,
+            seller_order=groups[product.seller_id], store_id_snapshot=row["store_id"],
+            store_name_snapshot=row["store_name"], product_name_snapshot=row["product_name"],
             qty_requested=qty, unit_snapshot=product.unit, reserved_qty=qty,
             unit_price=item["unit_price"], line_total=item["line_total"])
         reserve_item(product, line, user)
@@ -165,28 +172,37 @@ def cancel_locked_order(order, *, actor=None):
     Order.objects.select_for_update().get(pk=order.pk)
     order.refresh_from_db()
     if order.status == "CANCELLED":
-        return
+        return False
     if order.status not in ("CREATED", "SELLER_CONFIRMED"):
         raise ValueError("After QA handoff, cancellation requires exception handling.")
+    groups = locked_groups(order) if order.seller_decomposition_version else []
     lines = list(order.items.filter(reserved_qty__gt=0).order_by("product_id", "pk").select_for_update(of=("self",)))
     products = {p.pk: p for p in Product.objects.filter(pk__in=[i.product_id for i in lines]).order_by("pk").select_for_update(of=("self",))}
     for item in lines:
         release_item(products[item.product_id], item, actor)
+    cancel_groups(order, groups, actor)
     set_order_status(order, "CANCELLED")
+    return True
 
 
+@transaction.atomic
 def seller_transition(order, seller, action, *, actor=None):
     actor = seller.user if actor is None else actor
-    if actor.pk != seller.user_id or not scoped_grants(actor, "SELLER").exists():
+    lock_actor(actor)
+    if (actor.pk != seller.user_id or not scoped_grants(actor, "SELLER").filter(scope="OWNED").exists()
+            or not type(seller).objects.filter(pk=seller.pk, user=actor, active=True).exists()):
         raise PermissionDenied("Seller access is not granted")
+    Order.objects.select_for_update().get(pk=order.pk)
+    order.refresh_from_db()
     own = order.items.filter(seller=seller)
     if not own.exists():
         raise ValueError("Order not available to this seller.")
     if action == "cancel":
         if order.items.exclude(seller=seller).exists():
             raise ValueError("Contact operations to cancel a multi-seller order.")
-        cancel_locked_order(order, actor=actor)
-        return
+        return cancel_locked_order(order, actor=actor)
+    if order.seller_decomposition_version:
+        return transition_group(order, seller, action, actor)
     if order.status not in ("CREATED", "SELLER_CONFIRMED"):
         raise ValueError("Order is no longer awaiting seller action.")
     if action == "confirm":
@@ -204,6 +220,7 @@ def seller_transition(order, seller, action, *, actor=None):
         set_order_status(order, "QA_PENDING")
     elif not order.items.filter(seller_stage="PENDING").exists():
         set_order_status(order, "SELLER_CONFIRMED")
+    return True
 
 
 

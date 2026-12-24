@@ -70,7 +70,8 @@ class OrderIntegrityTests(TestCase):
         order = self.order()
         line = order.items.get()
         OrderItem.objects.create(order=order, product=self.product, seller=self.seller,
-            qty_requested=line.qty_requested, unit_snapshot=line.unit_snapshot, unit_price=line.unit_price,
+            seller_order=line.seller_order, store_id_snapshot=line.store_id_snapshot, store_name_snapshot=line.store_name_snapshot,
+            product_name_snapshot=line.product_name_snapshot, qty_requested=line.qty_requested, unit_snapshot=line.unit_snapshot, unit_price=line.unit_price,
             line_total=line.line_total)
         Order.objects.filter(pk=order.pk).update(status="CANCELLED")
         report = self.report(fail=True)

@@ -215,7 +215,7 @@ def order_history(request):
 def order_detail(request, order_id):
     order = get_object_or_404(own_orders(request.user).select_related(
         "market", "deliveryassignment__driver", "qareport").prefetch_related(
-        "items__product__catalog", "items__seller"), pk=order_id)
+        "items__product__catalog", "items__seller", "seller_orders"), pk=order_id)
     context = detail_context(order, request.user)
     context.update({"assignment": getattr(order, "deliveryassignment", None),
                     "qa_report": getattr(order, "qareport", None)})

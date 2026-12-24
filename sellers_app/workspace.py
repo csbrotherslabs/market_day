@@ -5,7 +5,7 @@ from django.db.models import Case, Count, DecimalField, Exists, F, OuterRef, Q, 
 from django.db.models.functions import Coalesce
 from django.core.paginator import Paginator
 from django.utils import timezone
-from core_app.models import Product, Order, SellerStore
+from core_app.models import Product, Order, SellerStore, SellerOrder
 from core_app.measurements import RULES, measurement
 from core_app.inventory import pending_reservations
 from core_app.discovery import effective_price_expression
@@ -45,8 +45,12 @@ def stock_metrics(products):
 
 
 def orders_for(seller):
+    group = SellerOrder.objects.filter(order_id=OuterRef("pk"), seller=seller)
     return Order.objects.filter(items__seller=seller).annotate(
-        own_value=Coalesce(Sum("items__line_total"), Value(Decimal("0")), output_field=MONEY),
+        seller_group_id=Subquery(group.values("pk")[:1]),
+        seller_group_stage=Subquery(group.values("stage")[:1]),
+        own_value=Coalesce(Subquery(group.values("subtotal")[:1], output_field=MONEY),
+            Sum("items__line_total"), Value(Decimal("0")), output_field=MONEY),
         own_count=Count("items"),
         pending=Count("items", filter=Q(items__seller_stage="PENDING")),
         confirmed=Count("items", filter=Q(items__seller_stage="CONFIRMED")),

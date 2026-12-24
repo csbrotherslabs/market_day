@@ -10,12 +10,14 @@ from django.db import connection, connections
 from django.test import Client, TestCase, TransactionTestCase
 from django.urls import reverse
 
-from core_app.models import Market, Order, Product, SellerProfile, SellerStore, ShoppingCart, StockMovement
+from core_app.models import Country, Currency, Market, Order, Product, SellerProfile, SellerStore, ShoppingCart, StockMovement
 
 AJAX = {"HTTP_X_REQUESTED_WITH": "XMLHttpRequest"}
 
 
 def fixtures():
+    currency, _ = Currency.objects.get_or_create(code="GHS", defaults={"minor_units": 2})
+    Country.objects.get_or_create(code="GH", defaults={"name": "Ghana", "currency": currency, "timezone": "Africa/Accra"})
     buyer = User.objects.create_user("cart-governance-buyer")
     seller = SellerProfile.objects.create(user=User.objects.create_user("cart-governance-seller"))
     market = Market.objects.create(name="Cart market", city="Accra", region="Greater Accra", country_ref_id="GH")

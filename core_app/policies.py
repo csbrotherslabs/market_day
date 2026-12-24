@@ -5,7 +5,7 @@ from django.db.models.functions import Trim
 from django.contrib.auth.models import User
 
 from core_app.grants import actor_role, grants_for, live_grants, shopper_grants
-from core_app.models import Order, Product, SellerStore, DeliveryAssignment
+from core_app.models import Order, Product, SellerStore, DeliveryAssignment, SellerOrder
 
 
 def has_role(user, roles):
@@ -69,9 +69,11 @@ def qa_region_orders(user):
 
 
 def qa_orders(user):
+    groups = SellerOrder.objects.filter(order_id=OuterRef("pk"))
     return qa_region_orders(user).filter(
         Q(status="QA_PENDING") | Q(status="SELLER_CONFIRMED", checkout_key__isnull=True)
-    )
+    ).filter(Q(seller_decomposition_version=0) | (
+        Q(seller_decomposition_version=1) & Q(Exists(groups)) & ~Q(Exists(groups.exclude(stage="READY")))))
 
 
 def require_role(user, roles):
