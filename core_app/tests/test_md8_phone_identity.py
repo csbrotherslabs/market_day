@@ -19,8 +19,10 @@ from core_app.communications.phone_identity import (
 )
 from core_app.models import PhoneIdentity, PhoneIdentityRequest, Profile, RoleGrant
 
-# Random per-run synthetic keys and no real contact data.
-MOCK = dict(MD8_COMMUNICATION=CommunicationConfig("test", "mock", 100),
+# Explicit fixture-only test environment: Django test does not change the project
+# DJANGO_ENV setting when invoked from a development shell. Keep the runtime
+# synthetic-activation guard unchanged and never use real contacts or keys.
+MOCK = dict(DJANGO_ENV="test", MD8_COMMUNICATION=CommunicationConfig("test", "mock", 100),
             MD8_PHONE_INDEX_KEY=Fernet.generate_key().decode(),
             MD8_PHONE_ENCRYPTION_KEY=Fernet.generate_key().decode())
 P1, P2 = "0200000001", "0500000002"
@@ -145,9 +147,13 @@ class PhoneIdentityTests(TestCase):
         self.assertEqual(self.client.post(url, {"action":"cancel"}).status_code, 302)
         with override_settings(MD8_COMMUNICATION=CommunicationConfig("test")):
             self.assertEqual(self.client.get(url).status_code, 404)
-        with override_settings(DJANGO_ENV="development"):
-            with self.assertRaises(PermissionDenied):
-                complete_synthetic_for_test(request_id=self.register(), session_id="anonymous")
+        req = self.register()
+        for environment in ("development", "production"):
+            with self.subTest(environment=environment), override_settings(DJANGO_ENV=environment):
+                with self.assertRaisesMessage(PermissionDenied, "Synthetic activation is unavailable."):
+                    complete_synthetic_for_test(request_id=req, session_id="anonymous")
+                self.assertEqual(PhoneIdentityRequest.objects.get(pk=req).state, "PENDING")
+                self.assertFalse(PhoneIdentity.objects.exists())
 
     def test_profile_contact_is_not_claim_and_numeric_username_unchanged(self):
         numeric = User.objects.create_user(P1, password=PW)
