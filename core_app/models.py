@@ -593,14 +593,14 @@ class OperationalCapability(models.Model):
     CODES = [(key, key.replace("_", " ").title()) for key in (
         "ORDER_READ", "ORDER_DISPATCH", "ORDER_CANCEL", "ORDER_DISPUTE",
         "EVIDENCE_READ", "CASE_READ", "CASE_DECIDE", "MARKET_READ",
-        "PEOPLE_READ", "CATALOG_READ", "CATALOG_REVIEW", "AUDIT_READ", "PROCUREMENT_READ", "PROCUREMENT_ASSIGN", "PROCUREMENT_AUTHORIZE", "PROCUREMENT_VERIFY", "PROCUREMENT_EXCEPTION", "PROCUREMENT_RECEIVE", "QA_READ", "QA_ASSIGN", "QA_EXCEPTION_REVIEW")]
+        "PEOPLE_READ", "CATALOG_READ", "CATALOG_REVIEW", "AUDIT_READ", "PROCUREMENT_READ", "PROCUREMENT_ASSIGN", "PROCUREMENT_AUTHORIZE", "PROCUREMENT_VERIFY", "PROCUREMENT_EXCEPTION", "PROCUREMENT_RECEIVE", "QA_READ", "QA_ASSIGN", "QA_EXCEPTION_REVIEW", "LOCATION_MANAGE")]
     grant = models.ForeignKey(RoleGrant, on_delete=models.PROTECT, related_name="capabilities")
     code = models.CharField(max_length=24, choices=CODES)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["grant", "code"], name="unique_operational_capability"),
-            models.CheckConstraint(condition=models.Q(code__in=("ORDER_READ","ORDER_DISPATCH","ORDER_CANCEL","ORDER_DISPUTE","EVIDENCE_READ","CASE_READ","CASE_DECIDE","MARKET_READ","PEOPLE_READ","CATALOG_READ","CATALOG_REVIEW","AUDIT_READ","PROCUREMENT_READ","PROCUREMENT_ASSIGN","PROCUREMENT_AUTHORIZE","PROCUREMENT_VERIFY","PROCUREMENT_EXCEPTION","PROCUREMENT_RECEIVE","QA_READ","QA_ASSIGN","QA_EXCEPTION_REVIEW")), name="valid_operational_capability"),
+            models.CheckConstraint(condition=models.Q(code__in=("ORDER_READ","ORDER_DISPATCH","ORDER_CANCEL","ORDER_DISPUTE","EVIDENCE_READ","CASE_READ","CASE_DECIDE","MARKET_READ","PEOPLE_READ","CATALOG_READ","CATALOG_REVIEW","AUDIT_READ","PROCUREMENT_READ","PROCUREMENT_ASSIGN","PROCUREMENT_AUTHORIZE","PROCUREMENT_VERIFY","PROCUREMENT_EXCEPTION","PROCUREMENT_RECEIVE","QA_READ","QA_ASSIGN","QA_EXCEPTION_REVIEW", "LOCATION_MANAGE")), name="valid_operational_capability"),
         ]
 
 
@@ -1179,11 +1179,16 @@ class GeoLocation(models.Model):
     source = models.CharField(max_length=8, choices=Source.choices)
     # Accuracy is user/device reported, never proof of physical presence.
     accuracy_m = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    is_default = models.BooleanField(default=False)
+    revision = models.PositiveIntegerField(default=1)
     confirmed_at = models.DateTimeField()
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         constraints = [
+            models.CheckConstraint(condition=models.Q(is_default=False) | models.Q(kind="BUYER"), name="md7_default_buyer_only"),
+            models.CheckConstraint(condition=models.Q(revision__gte=1), name="md7_location_revision_positive"),
+            models.UniqueConstraint(fields=["owner"], condition=models.Q(kind="BUYER", is_default=True), name="md7_one_default_address"),
             models.CheckConstraint(condition=(
                 models.Q(kind="BUYER", owner__isnull=False, store__isnull=True, market__isnull=True) |
                 models.Q(kind="STORE", owner__isnull=True, store__isnull=False, market__isnull=True) |
