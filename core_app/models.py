@@ -213,6 +213,7 @@ class CheckoutQuote(models.Model):
 
 class Order(models.Model):
     procurement_version = models.PositiveSmallIntegerField(default=0, editable=False)
+    fulfillment_version = models.PositiveSmallIntegerField(default=0, editable=False)
     lifecycle_version = models.PositiveSmallIntegerField(default=0, editable=False)
     lifecycle_revision = models.PositiveBigIntegerField(default=0, editable=False)
     seller_decomposition_version = models.PositiveSmallIntegerField(default=0, editable=False)
@@ -227,7 +228,8 @@ class Order(models.Model):
             name="order_checkout_quote_key_match"),
             models.CheckConstraint(condition=models.Q(seller_decomposition_version__in=(0, 1)), name="order_seller_decomposition_version"),
             models.CheckConstraint(condition=models.Q(lifecycle_version__in=(0, 1)), name="order_lifecycle_version"),
-            models.CheckConstraint(condition=models.Q(procurement_version=0) | models.Q(procurement_version=1, lifecycle_version=1, seller_decomposition_version=1, market__isnull=False, checkout_quote__isnull=False, status__in=("CREATED", "SELLER_CONFIRMED", "QA_PENDING", "QA_APPROVED", "QA_PARTIAL", "QA_REJECTED", "DRIVER_PENDING_ASSIGNMENT", "DRIVER_ASSIGNED", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED", "DISPUTED")), name="procurement_versioned_order_gate")]
+            models.CheckConstraint(condition=models.Q(procurement_version=0) | models.Q(procurement_version=1, lifecycle_version=1, seller_decomposition_version=1, market__isnull=False, checkout_quote__isnull=False, status__in=("CREATED", "SELLER_CONFIRMED", "QA_PENDING", "QA_APPROVED", "QA_PARTIAL", "QA_REJECTED", "DRIVER_PENDING_ASSIGNMENT", "DRIVER_ASSIGNED", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED", "DISPUTED")), name="procurement_versioned_order_gate"),
+            models.CheckConstraint(condition=models.Q(fulfillment_version=0) | models.Q(fulfillment_version=1, procurement_version=1), name="md6_fulfillment_version_gate")]
 
 
 class OrderTrackingEvent(models.Model):
@@ -591,14 +593,14 @@ class OperationalCapability(models.Model):
     CODES = [(key, key.replace("_", " ").title()) for key in (
         "ORDER_READ", "ORDER_DISPATCH", "ORDER_CANCEL", "ORDER_DISPUTE",
         "EVIDENCE_READ", "CASE_READ", "CASE_DECIDE", "MARKET_READ",
-        "PEOPLE_READ", "CATALOG_READ", "CATALOG_REVIEW", "AUDIT_READ", "PROCUREMENT_READ", "PROCUREMENT_ASSIGN", "PROCUREMENT_AUTHORIZE", "PROCUREMENT_VERIFY", "PROCUREMENT_EXCEPTION", "PROCUREMENT_RECEIVE")]
+        "PEOPLE_READ", "CATALOG_READ", "CATALOG_REVIEW", "AUDIT_READ", "PROCUREMENT_READ", "PROCUREMENT_ASSIGN", "PROCUREMENT_AUTHORIZE", "PROCUREMENT_VERIFY", "PROCUREMENT_EXCEPTION", "PROCUREMENT_RECEIVE", "QA_READ", "QA_ASSIGN")]
     grant = models.ForeignKey(RoleGrant, on_delete=models.PROTECT, related_name="capabilities")
     code = models.CharField(max_length=24, choices=CODES)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["grant", "code"], name="unique_operational_capability"),
-            models.CheckConstraint(condition=models.Q(code__in=("ORDER_READ","ORDER_DISPATCH","ORDER_CANCEL","ORDER_DISPUTE","EVIDENCE_READ","CASE_READ","CASE_DECIDE","MARKET_READ","PEOPLE_READ","CATALOG_READ","CATALOG_REVIEW","AUDIT_READ","PROCUREMENT_READ","PROCUREMENT_ASSIGN","PROCUREMENT_AUTHORIZE","PROCUREMENT_VERIFY","PROCUREMENT_EXCEPTION","PROCUREMENT_RECEIVE")), name="valid_operational_capability"),
+            models.CheckConstraint(condition=models.Q(code__in=("ORDER_READ","ORDER_DISPATCH","ORDER_CANCEL","ORDER_DISPUTE","EVIDENCE_READ","CASE_READ","CASE_DECIDE","MARKET_READ","PEOPLE_READ","CATALOG_READ","CATALOG_REVIEW","AUDIT_READ","PROCUREMENT_READ","PROCUREMENT_ASSIGN","PROCUREMENT_AUTHORIZE","PROCUREMENT_VERIFY","PROCUREMENT_EXCEPTION","PROCUREMENT_RECEIVE","QA_READ","QA_ASSIGN")), name="valid_operational_capability"),
         ]
 
 
@@ -911,3 +913,61 @@ class ProcurementHandoffAcceptance(models.Model):
     receiver = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
     key = models.UUIDField(unique=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class InspectionPlan(models.Model):
+    """MD6 immutable checkout-time checklist snapshot; not a physical inspection."""
+    order = models.OneToOneField(Order, on_delete=models.PROTECT, related_name="inspection_plan")
+    policy_version = models.CharField(max_length=24, default="SYNTHETIC_V1")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class InspectionPlanLine(models.Model):
+    plan = models.ForeignKey(InspectionPlan, on_delete=models.PROTECT, related_name="lines")
+    order_item = models.OneToOneField(OrderItem, on_delete=models.PROTECT)
+    catalog_code = models.CharField(max_length=100)
+    unit = models.CharField(max_length=50)
+    requested = models.DecimalField(max_digits=13, decimal_places=3)
+    criteria = models.JSONField()
+    policy_hash = models.CharField(max_length=64)
+
+
+class InspectionAssignmentEvent(models.Model):
+    """Append-only assignment, acceptance and withdrawal; latest event is projection."""
+    plan = models.ForeignKey(InspectionPlan, on_delete=models.PROTECT, related_name="events")
+    actor = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    worker = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    revision = models.PositiveBigIntegerField()
+    action = models.CharField(max_length=12, choices=[(v,v.title()) for v in ("ASSIGN","ACCEPT","WITHDRAW")])
+    key = models.UUIDField(unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("plan","revision"), name="md6_assignment_revision"),
+            models.CheckConstraint(condition=models.Q(revision__gt=0, action__in=("ASSIGN","ACCEPT","WITHDRAW")), name="md6_assignment_event_valid"),
+        ]
+
+
+class InspectionSubmission(models.Model):
+    plan = models.OneToOneField(InspectionPlan, on_delete=models.PROTECT, related_name="submission")
+    assignment = models.OneToOneField(InspectionAssignmentEvent, on_delete=models.PROTECT)
+    inspector = models.ForeignKey(User, on_delete=models.PROTECT)
+    result = models.CharField(max_length=12, choices=QAReport.RESULT_CHOICES)
+    notes = models.CharField(max_length=2000, blank=True)
+    key = models.UUIDField(unique=True)
+    payload_hash = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class InspectionObservation(models.Model):
+    submission = models.ForeignKey(InspectionSubmission, on_delete=models.PROTECT, related_name="observations")
+    line = models.OneToOneField(InspectionPlanLine, on_delete=models.PROTECT)
+    observed = models.DecimalField(max_digits=13, decimal_places=3)
+    accepted = models.DecimalField(max_digits=13, decimal_places=3)
+    condition = models.CharField(max_length=12, choices=OrderItem.QA_CONDITIONS)
+    identity_ok = models.BooleanField()
+    packaging_ok = models.BooleanField()
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(observed__gte=0, accepted__gte=0, accepted__lte=models.F("observed"), condition__in=("PASS","PARTIAL","MISSING","FAIL")), name="md6_observation_values")]

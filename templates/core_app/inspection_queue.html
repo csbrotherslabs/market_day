@@ -1,0 +1,11 @@
+{% extends "core_app/procurement_base.html" %}
+{% block title %}Inspection workspace{% endblock %}
+{% block procurement_content %}
+<header class="shop-heading"><div><h1>{% if operations %}Inspection operations{% else %}Assigned inspections{% endif %}</h1><p>Verified procurement intake · synthetic workflow only</p></div></header>
+<section class="shop-panel proc-panel">
+{% for plan in page %}
+<article class="proc-task-row"><div><h2>Order #{{ plan.order_id }}</h2><p>{{ plan.order.market.name }}</p><span>{{ plan.order.get_status_display }}</span></div><div>{% if plan.latest_action == "ACCEPT" %}Accepted{% elif plan.latest_action == "ASSIGN" %}Assigned{% else %}Awaiting assignment{% endif %}</div><a class="shop-secondary" href="{% if operations %}{% url 'qa_inspection_ops_detail' plan.pk %}{% else %}{% url 'qa_inspection_detail' plan.pk %}{% endif %}">Open inspection</a></article>
+{% empty %}<p>No inspections in your scope.</p>{% endfor %}
+{% if page.has_other_pages %}<nav class="proc-pagination" aria-label="Pagination">{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">Previous</a>{% endif %}<span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a href="?page={{ page.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,79 @@
+"""Private, bounded foundational inspection workspace; no photo input in B."""
+from uuid import uuid4
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError, PermissionDenied
+from django.core.paginator import Paginator
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_http_methods, require_GET
+from core_app import qa_inspection as inspection
+from core_app.grants import actor_role
+from core_app.staff_mfa import mfa_satisfied
+from core_app.auth_security import email_verified
+
+
+def access(request, operations):
+    inspection._require()
+    role="ADMIN_STAFF" if operations else "QA"
+    if actor_role(request.user)!=role or not email_verified(request.user):
+        raise PermissionDenied("Inspection unavailable.")
+    if not mfa_satisfied(request.user):
+        return redirect("staff_mfa")
+    if operations and not inspection.ops_markets(request.user).exists():
+        raise PermissionDenied("Inspection unavailable.")
+
+
+@login_required
+@never_cache
+@require_GET
+def queue(request, operations=False):
+    denied=access(request,operations)
+    if denied:
+        return denied
+    rows=inspection.visible_plans(request.user,operations=operations).select_related("order__market").order_by("-pk")
+    page=Paginator(rows,20).get_page(request.GET.get("page"))
+    return render(request,"core_app/inspection_queue.html",{"page":page,"operations":operations})
+
+
+@login_required
+@never_cache
+@require_http_methods(["GET","POST"])
+def detail(request,plan_id,operations=False):
+    denied=access(request,operations)
+    if denied:
+        return denied
+    plan=get_object_or_404(inspection.visible_plans(request.user,operations=operations).select_related("order__market"),pk=plan_id)
+    lines=list(plan.lines.select_related("order_item").order_by("pk"))
+    latest=plan.events.order_by("-revision").first()
+    url="qa_inspection_ops_detail" if operations else "qa_inspection_detail"
+    if request.method=="POST":
+        action=request.POST.get("action")
+        try:
+            if action not in (("ASSIGN","WITHDRAW") if operations else ("ACCEPT","SUBMIT")) or request.FILES:
+                raise PermissionDenied("Action unavailable.")
+            revision=int(request.POST.get("revision",""))
+            key=request.POST.get("key")
+            if action=="SUBMIT":
+                rows=[(line.pk,line.unit,request.POST.get(f"observed_{line.pk}"),request.POST.get(f"accepted_{line.pk}"),
+                    request.POST.get(f"condition_{line.pk}"),request.POST.get(f"identity_{line.pk}")=="yes",
+                    request.POST.get(f"packaging_{line.pk}")=="yes") for line in lines]
+                inspection.submit(request.user,plan.pk,revision=revision,key=key,rows=rows,notes=request.POST.get("notes",""))
+            else:
+                worker=int(request.POST.get("worker","")) if action=="ASSIGN" else None
+                inspection.command(request.user,plan.pk,action,revision=revision,key=key,worker_id=worker)
+            messages.success(request,"Inspection evidence recorded.")
+        except (ValidationError,ValueError) as exc:
+            messages.error(request,str(exc))
+        return redirect(url,plan_id=plan.pk)
+    can_write=operations and inspection.ops_markets(request.user,write=True).filter(market_id=plan.order.market_id).exists()
+    workers=[]
+    if can_write and plan.order.status=="QA_PENDING" and (not latest or latest.action=="WITHDRAW"):
+        candidates=User.objects.filter(is_active=True,role_grants__role="QA",role_grants__market=plan.order.market,
+            role_grants__source="APPROVED",role_grants__status="ACTIVE",qaprofile__active=True).distinct().order_by("username")[:100]
+        workers=[u for u in candidates if u.pk!=request.user.pk and inspection.worker_eligible(u,plan.order)]
+    submission=getattr(plan,"submission",None)
+    return render(request,"core_app/inspection_detail.html",{"plan":plan,"lines":lines,"latest":latest,"operations":operations,
+        "can_write":can_write,"workers":workers,"submission":submission,"observations":submission.observations.select_related("line__order_item") if submission else [],
+        "key":uuid4(),"revision":latest.revision if latest else 0})

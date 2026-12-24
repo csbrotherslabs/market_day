@@ -3,6 +3,7 @@
 {% block qa_content %}
 <header class="shop-heading"><div><h1>Quality assurance</h1><p>{% if profile.active and profile.region %}{{ profile.region }} · Inspection and packaging{% else %}No active regional assignment{% endif %}</p></div></header>
 {% if not profile.active or not profile.region %}<div class="shop-notice">Contact operations to activate or assign your inspection region.</div>{% endif %}
+<a class="shop-secondary" href="{% url 'qa_inspection_queue' %}">Assigned inspections</a>
 <div class="qa-metrics">
 <a class="shop-panel" href="?status=inspect"><span>Awaiting inspection</span><strong>{{ metrics.inspect }}</strong><small>Regional queue</small></a>
 <a class="shop-panel" href="?status=pack"><span>Awaiting packaging</span><strong>{{ metrics.pack }}</strong><small>Regional queue</small></a>

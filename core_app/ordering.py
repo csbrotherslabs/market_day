@@ -107,10 +107,12 @@ def issue_quote(user, items, total, *, cart_context=None):
 
 
 @transaction.atomic
-def place_order(user, cart, token, address, landmark, phone, *, cart_context=None, procurement_version=0):
+def place_order(user, cart, token, address, landmark, phone, *, cart_context=None, procurement_version=0, fulfillment_version=0):
     from django.conf import settings
     if type(procurement_version) is not int or procurement_version not in (0, 1) or (procurement_version and settings.DJANGO_ENV not in ("development", "test")):
         raise ValueError("Procurement checkout is not enabled.")
+    if type(fulfillment_version) is not int or fulfillment_version not in (0, 1) or (fulfillment_version and procurement_version != 1):
+        raise ValueError("Versioned inspection requires synthetic procurement.")
     try:
         if not isinstance(token, str) or len(token) > 64000:
             raise ValueError("Invalid checkout quote.")
@@ -126,7 +128,8 @@ def place_order(user, cart, token, address, landmark, phone, *, cart_context=Non
     previous = Order.objects.filter(buyer=user, checkout_key=key).first()
     if signed.get("version") != QUOTE_VERSION:
         # Pre-MD4.C tokens can acknowledge an existing historical order but never create one.
-        if signed.get("version") is None and previous and previous.checkout_quote_id is None:
+        if (signed.get("version") is None and previous and previous.checkout_quote_id is None
+                and previous.procurement_version == procurement_version and previous.fulfillment_version == fulfillment_version):
             return previous, False
         raise ValueError("Checkout quote expired or invalid. Review the current cart.")
     record = CheckoutQuote.objects.filter(pk=key, buyer=user).first()
@@ -134,7 +137,7 @@ def place_order(user, cart, token, address, landmark, phone, *, cart_context=Non
             signed.get("fingerprint") != record.fingerprint or not snapshot_valid(record)):
         raise ValueError("Checkout quote expired or invalid. Review the current cart.")
     if previous:
-        if previous.checkout_quote_id != record.pk or previous.procurement_version != procurement_version:
+        if previous.checkout_quote_id != record.pk or previous.procurement_version != procurement_version or previous.fulfillment_version != fulfillment_version:
             raise ValueError("Checkout quote is inconsistent. Contact support.")
         return previous, False
     if record.cart_context != cart_context:
@@ -151,7 +154,7 @@ def place_order(user, cart, token, address, landmark, phone, *, cart_context=Non
     if len(markets) != 1:
         raise ValueError("Please check out products from one market at a time.")
     order = Order.objects.create(buyer=user, market_id=markets.pop(), status="CREATED",
-        checkout_key=record.pk, checkout_quote=record, seller_decomposition_version=DECOMPOSITION_VERSION, lifecycle_version=1, procurement_version=procurement_version,
+        checkout_key=record.pk, checkout_quote=record, seller_decomposition_version=DECOMPOSITION_VERSION, lifecycle_version=1, procurement_version=procurement_version, fulfillment_version=fulfillment_version,
         delivery_address=address, delivery_landmark=landmark,
         delivery_phone=phone, subtotal=subtotal, delivery_fee=fee, total=total)
     record_order_created(order, actor=user)
@@ -169,6 +172,9 @@ def place_order(user, cart, token, address, landmark, phone, *, cart_context=Non
     if procurement_version:
         from core_app.procurement import materialize_locked
         materialize_locked(order)
+    if fulfillment_version:
+        from core_app.qa_inspection import materialize
+        materialize(order)
     return order, True
 
 

@@ -10,7 +10,9 @@ from core_app.grants import live_grants
 
 GLOBAL_CODES = frozenset(("CATALOG_READ", "CATALOG_REVIEW", "AUDIT_READ"))
 PROCUREMENT_CODES = frozenset(("PROCUREMENT_READ", "PROCUREMENT_ASSIGN", "PROCUREMENT_AUTHORIZE", "PROCUREMENT_VERIFY", "PROCUREMENT_EXCEPTION", "PROCUREMENT_RECEIVE"))
-LOCAL_CODES = PROCUREMENT_CODES | frozenset(("ORDER_READ","ORDER_DISPATCH","ORDER_CANCEL","ORDER_DISPUTE","EVIDENCE_READ",
+QA_CODES = frozenset(("QA_READ", "QA_ASSIGN"))
+MARKET_ONLY_CODES = PROCUREMENT_CODES | QA_CODES
+LOCAL_CODES = MARKET_ONLY_CODES | frozenset(("ORDER_READ","ORDER_DISPATCH","ORDER_CANCEL","ORDER_DISPUTE","EVIDENCE_READ",
                          "CASE_READ","CASE_DECIDE","MARKET_READ","PEOPLE_READ"))
 
 
@@ -21,13 +23,13 @@ def legacy(user):
 
 def capability_grants(user, code):
     rows = approved_staff(user, "ADMIN_STAFF").filter(capabilities__code=code)
-    if code in PROCUREMENT_CODES:
+    if code in MARKET_ONLY_CODES:
         rows = rows.filter(scope="MARKET", source="APPROVED")
     return rows
 
 
 def markets(user, code):
-    if code not in PROCUREMENT_CODES and legacy(user):
+    if code not in MARKET_ONLY_CODES and legacy(user):
         return Market.objects.all()
     grants = capability_grants(user, code)
     return Market.objects.filter(Q(pk__in=grants.filter(scope="MARKET").values("market_id")) |
@@ -35,7 +37,7 @@ def markets(user, code):
 
 
 def has(user, code):
-    if code not in PROCUREMENT_CODES and legacy(user):
+    if code not in MARKET_ONLY_CODES and legacy(user):
         return True
     grants = capability_grants(user, code)
     return grants.filter(scope="GLOBAL").exists() if code in GLOBAL_CODES else grants.filter(scope__in=("COUNTRY","MARKET")).exists()
@@ -48,7 +50,7 @@ def require(user, code):
 
 def scoped(rows, user, code, path="market_id"):
     require(user, code)
-    if code not in PROCUREMENT_CODES and legacy(user):
+    if code not in MARKET_ONLY_CODES and legacy(user):
         return rows
     return rows.filter(**{path+"__in": markets(user, code).values("pk")})
 
@@ -77,13 +79,13 @@ def drivers(rows, user, order):
 
 
 def at_market(user, code, market_id):
-    return has(user, code) and ((code not in PROCUREMENT_CODES and legacy(user)) or markets(user, code).filter(pk=market_id).exists())
+    return has(user, code) and ((code not in MARKET_ONLY_CODES and legacy(user)) or markets(user, code).filter(pk=market_id).exists())
 
 
 def navigation(user):
     # Only called for operations accounts; no public marketplace query overhead.
     if legacy(user):
-        return GLOBAL_CODES | (LOCAL_CODES - PROCUREMENT_CODES) | {code for code in PROCUREMENT_CODES if capability_grants(user, code).exists()}
+        return GLOBAL_CODES | (LOCAL_CODES - MARKET_ONLY_CODES) | {code for code in MARKET_ONLY_CODES if capability_grants(user, code).exists()}
     result = set(approved_staff(user,"ADMIN_STAFF").filter(scope__in=("MARKET","COUNTRY","GLOBAL"))
-               .values_list("capabilities__code",flat=True)) - PROCUREMENT_CODES
-    return result | {code for code in PROCUREMENT_CODES if capability_grants(user, code).exists()}
+               .values_list("capabilities__code",flat=True)) - MARKET_ONLY_CODES
+    return result | {code for code in MARKET_ONLY_CODES if capability_grants(user, code).exists()}

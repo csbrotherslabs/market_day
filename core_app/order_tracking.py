@@ -57,6 +57,13 @@ def record_order_created(order, *, actor=None):
 
 
 def _evidence(order, status, action, actor):
+    if order.fulfillment_version:
+        if action in ("QA_PACK","DISPATCH","DRIVER_OUT","DRIVER_DELIVER"):
+            return False  # MD6.D/E must qualify manifest and custody first.
+        if action=="QA_INSPECT":
+            from core_app.models import InspectionSubmission
+            if not InspectionSubmission.objects.filter(plan__order=order,inspector=actor,result=status.removeprefix("QA_")).exists():
+                return False
     if order.procurement_version:
         from django.conf import settings
         from core_app.procurement_handoff import AFTER, admitted, order_ready, qa_actor, no_spend_cancellation, cancellation_actor
