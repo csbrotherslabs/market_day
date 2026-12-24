@@ -193,3 +193,7 @@ MD7_MAPBOX_SERVER_TOKEN = os.environ.get("MD7_MAPBOX_SERVER_TOKEN", "")
 MD7_MAPBOX_PUBLIC_TOKEN = os.environ.get("MD7_MAPBOX_PUBLIC_TOKEN", "")
 MD7_MAPBOX_LIVE = DJANGO_ENV == "development" and os.environ.get("MD7_MAPBOX_LIVE") == "1"
 MD7_MAPBOX_DAILY_LIMIT = int(os.environ.get("MD7_MAPBOX_DAILY_LIMIT", "0"))
+
+# MD7.E: separate disposable Redis; never point at a persistent broker/result
+# store. Explicit synthetic development/test configuration, production disabled.
+MD7_TRACKING_REDIS_URL = os.environ.get("MD7_TRACKING_REDIS_URL", "") if DJANGO_ENV in ("development", "test") else ""
