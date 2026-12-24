@@ -1,9 +1,15 @@
 from django.urls import path
 from . import views, api, personnel_views, staff_mfa_views, identity_views, procurement_views, procurement_spending_views, procurement_exception_views, procurement_handoff_views, qa_inspection_views, quality_exception_views, packaging_views
 
-from . import custody_views
+from . import custody_views, location_views
 
 urlpatterns = [
+    path("account/locations/", location_views.locations, name="geo_locations"),
+    path("account/locations/new/", location_views.edit, name="geo_location_new"),
+    path("account/locations/lookup/", location_views.lookup, name="geo_location_lookup"),
+    path("account/locations/<int:location_id>/edit/", location_views.edit, name="geo_location_edit"),
+    path("account/locations/<int:location_id>/action/", location_views.mutate, name="geo_location_action"),
+
     path("operations/custody/", custody_views.queue, {"role":"OPS"}, name="custody_ops_queue"),
     path("quality/custody/", custody_views.queue, {"role":"QA"}, name="custody_qa_queue"),
     path("delivery/custody/", custody_views.queue, {"role":"DRIVER"}, name="custody_driver_queue"),
