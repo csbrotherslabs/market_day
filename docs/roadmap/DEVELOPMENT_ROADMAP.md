@@ -43,6 +43,22 @@ No paid provider, background GPS guarantee, production activation or merge autho
 
 Founder-approved MD8 follows MD7: phone-number-first, WhatsApp OTP primary with SMS fallback and optional email for ordinary accounts; stronger verified identity/MFA for sensitive and staff actions. Meta WhatsApp Cloud API preferred pending qualification, Ghana SMS provider evaluation, provider-independent gateway, consent/template governance, order/price/delivery/support notifications and future Lumi foundations. Advanced conversational actions and local-language voice remain phased; payment and settlement functionality is preserved as a separate milestone. Remaining milestone numbering is not silently shifted.
 
+
+## MD8 — WhatsApp-first identity, authentication and intelligent communications
+Founder approved 2026-12-24, seven batches with ten subtasks each on `feature/md8-whatsapp-identity-communications` from accepted MD7 candidate. See [ADR-008](../architecture/decisions/ADR-008-WHATSAPP-IDENTITY-COMMUNICATIONS.md) and [full MD8 implementation contract](../architecture/MD8_IDENTITY_COMMUNICATIONS.md).
+
+| Batch | Scope |
+|---|---|
+| MD8.A | WhatsApp architecture, communication infrastructure and governance foundation |
+| MD8.B | Phone-first identity, account registration and lifecycle |
+| MD8.C | WhatsApp OTP, SMS fallback and authentication security |
+| MD8.D | Intelligent communication gateway, templates and reliable delivery |
+| MD8.E | Marketplace, operational and market price notifications |
+| MD8.F | Premium identity/communication experience, support and Lumi foundation |
+| MD8.G | Integrated identity/communication integrity and release readiness |
+
+Mock-only, disabled by default, preserve all MD2–MD7 contracts. No paid API, new deployment, production activation or dev merge. Full acceptance deferred to G; Ghana SMS selection, Meta onboarding, privacy/retention and cost policy require qualification.
+
 ## MD5 — Intelligent Errand Procurement, Quality Assurance & Fulfillment Operations
 
 Design baseline after founder acceptance of MD4 application candidate. See [MD5 procurement contract](../architecture/MD5_PROCUREMENT_FOUNDATION.md). Extend the existing MD4 seller-ready-to-QA path with governed procurement and handoff, without changing customer quote amounts or inferring prior collection. Full packaging/custody remains MD6; logistics MD7; provider payments, settlement and ledger remain a separate future milestone.

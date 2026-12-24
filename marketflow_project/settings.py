@@ -197,3 +197,12 @@ MD7_MAPBOX_DAILY_LIMIT = int(os.environ.get("MD7_MAPBOX_DAILY_LIMIT", "0"))
 # MD7.E: separate disposable Redis; never point at a persistent broker/result
 # store. Explicit synthetic development/test configuration, production disabled.
 MD7_TRACKING_REDIS_URL = os.environ.get("MD7_TRACKING_REDIS_URL", "") if DJANGO_ENV in ("development", "test") else ""
+
+# MD8.A: no runtime endpoints, live provider credential loading, or production sends.
+# Mock mode is explicit and capped; later batches introduce durable governed delivery.
+from core_app.communications.config import load_config as load_md8_config
+
+try:
+    MD8_COMMUNICATION = load_md8_config(DJANGO_ENV, os.environ)
+except ValueError as exc:
+    raise ImproperlyConfigured(str(exc)) from None
