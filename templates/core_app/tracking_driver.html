@@ -1,4 +1,5 @@
 {% extends "drivers_app/workspace_base.html" %}{% load static %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/md7-logistics.css' %}">{% endblock %}
 {% block title %}Navigate · Order #{{ order.pk }}{% endblock %}
 {% block driver_content %}
 <a class="shop-back" href="{% url 'driver_assignment_detail' dispatch.assignment_id %}">← Delivery workspace</a>
@@ -19,12 +20,13 @@
 <p>Share your foreground GPS position for this delivery only. Starting another stop replaces this sharing session. The buyer receives an approximate update, not your precise position or other stops. Sharing stops when you hide this page or after inactivity.</p>
 {% csrf_token %}
 {% if tracking_enabled %}<div class="driver-form">
-<label><input type="checkbox" id="tracking-consent"> I agree to share GPS updates for this delivery.</label>
+<label><input type="checkbox" id="tracking-consent"> I agree to share GPS updates for this delivery with the buyer.</label>
+<label><input type="checkbox" id="tracking-ops-consent"> Also share approximate updates with authorized market dispatch operations (optional).</label>
 <button type="button" class="shop-primary" id="tracking-start">Start sharing</button>
 <button type="button" class="shop-secondary" id="tracking-stop" disabled>Stop sharing</button>
 </div>{% else %}<p class="shop-muted">GPS sharing is not configured. Use the destination and existing delivery workflow.</p>{% endif %}
 <p id="tracking-status" role="status" aria-live="polite">Not sharing.</p>
 <p class="shop-muted">Keep this page visible while safely stopped or secured for navigation. Never use the screen while driving. Locked-screen/background updates are not guaranteed. GPS arrival is advisory; verify handoff in the delivery workspace.</p>
-</section></div>
+</section>{% include "core_app/includes/delivery_communication.html" %}</div>
 {% if tracking_enabled %}<script src="{% static 'js/md7-driver-tracking.js' %}" defer></script>{% endif %}
 {% endblock %}
