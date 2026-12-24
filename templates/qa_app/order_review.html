@@ -3,6 +3,7 @@
 {% block qa_content %}
 <a class="shop-back" href="{% url 'qa_dashboard' %}">← Inspection queue</a>
 <header class="shop-heading"><div><h1>Order #{{ order.pk }}</h1><p>{{ order.market.name }} · {{ order.created_at|date:"M j, Y · H:i" }}</p></div><span class="qa-state" data-status="{{ order.status }}">{{ order.get_status_display }}</span></header>
+{% if order.procurement_version %}<p class="shop-notice">{% if verified_handoff %}All seller procurement handoffs independently verified. Inspect the received original quantities before packaging.{% else %}Procurement handoff evidence unavailable. Inspection and release are blocked.{% endif %}</p>{% endif %}
 <div class="qa-steps" aria-label="Fulfillment progress"><div><i class="fa-solid fa-store" aria-hidden="true"></i> Seller handoff</div><div {% if can_inspect %}aria-current="step"{% endif %}><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> Inspection</div><div {% if can_pack %}aria-current="step"{% endif %}><i class="fa-solid fa-box" aria-hidden="true"></i> Packaging</div><div {% if report.packed_at %}aria-current="step"{% endif %}><i class="fa-solid fa-truck" aria-hidden="true"></i> Dispatch</div></div>
 <form method="post" enctype="multipart/form-data" class="shop-layout qa-review">{% csrf_token %}
 <section class="shop-panel qa-section"><h2>Products to verify</h2>{% if can_inspect %}<p class="shop-muted">Confirm product identity, inspect condition and enter the actual accepted quantity. Do not substitute or convert historical units.</p>{% endif %}

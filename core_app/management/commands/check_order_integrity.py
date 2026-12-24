@@ -130,6 +130,19 @@ class Command(BaseCommand):
                                           for e in driver_incidents]
                     recorded_incidents = [(i.driver_id, i.kind) for i in sorted(actual, key=lambda i: i.dispatch_version)]
                     valid_evidence &= expected_incidents == recorded_incidents
+                from core_app.procurement_handoff import ADMIT, AFTER, order_ready, no_spend_cancellation
+                admissions = [event for event in history if event.action == ADMIT]
+                if order.procurement_version:
+                    from core_app.models import ProcurementHandoffAcceptance
+                    if admissions or any(event.to_status in AFTER for event in history):
+                        last = ProcurementHandoffAcceptance.objects.filter(
+                            handoff__task__seller_order__order=order).order_by("-pk").first()
+                        valid_evidence &= bool(len(admissions)==1 and last and
+                            admissions[0].actor_id_snapshot==last.receiver_id and order_ready(order))
+                    if order.status=="CANCELLED":
+                        valid_evidence &= no_spend_cancellation(order)
+                elif admissions:
+                    valid_evidence = False
                 if not valid_evidence:
                     evidence_errors += 1
             tracking = [event.status for event in reversed(list(order.tracking_events.all()))]

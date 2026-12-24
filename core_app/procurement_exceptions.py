@@ -96,6 +96,9 @@ def report(actor, task_id, *, kind, key, line_id=None, commitment_id=None, obser
     prior = spending._existing(ProcurementException, key, expected)
     if prior:
         return prior, False
+    from core_app.procurement_handoff import admitted
+    if admitted(task.seller_order.order):
+        raise ValidationError("After QA admission, use downstream exception handling.")
     if kind == "OVER_BUDGET":
         auth = ProcurementAuthorization.objects.filter(assignment=assignment, revocation__isnull=True).first()
         if amount <= (spending.budget(auth)["remaining"] if auth and auth.expires_at > timezone.now() else 0):

@@ -29,6 +29,7 @@ def lifecycle_feedback(route):
 EXCEPTION_STATES = ("QA_PARTIAL", "QA_REJECTED", "DISPUTED")
 TRANSITIONS = {
     "SELLER_PREPARE": {"CREATED": ("SELLER_CONFIRMED", "QA_PENDING"), "SELLER_CONFIRMED": ("QA_PENDING",)},
+    "PROCUREMENT_HANDOFF": {"SELLER_CONFIRMED": ("QA_PENDING",)},
     "QA_INSPECT": {"QA_PENDING": ("QA_APPROVED", "QA_PARTIAL", "QA_REJECTED")},
     "QA_PACK": {"QA_APPROVED": ("DRIVER_PENDING_ASSIGNMENT",)},
     "DISPATCH": {"DRIVER_PENDING_ASSIGNMENT": ("DRIVER_ASSIGNED",)},
@@ -56,8 +57,27 @@ def record_order_created(order, *, actor=None):
 
 
 def _evidence(order, status, action, actor):
-    if order.procurement_version and status not in ("CREATED", "SELLER_CONFIRMED", "DISPUTED"):
-        return False  # Explicit MD5.B stop gate; E must integrate verified handoff.
+    if order.procurement_version:
+        from django.conf import settings
+        from core_app.procurement_handoff import AFTER, admitted, order_ready, qa_actor, no_spend_cancellation, cancellation_actor
+        from core_app.models import ProcurementHandoffAcceptance
+        if settings.DJANGO_ENV not in ("development","test"):
+            return False
+        if action=="CANCEL" and (not no_spend_cancellation(order) or not cancellation_actor(actor,order)):
+            return False
+        if status in AFTER or action in ("QA_INSPECT","QA_PACK"):
+            if not order_ready(order):
+                return False
+            if action=="PROCUREMENT_HANDOFF":
+                latest=ProcurementHandoffAcceptance.objects.filter(handoff__task__seller_order__order=order).order_by("-pk").first()
+                if not latest or latest.receiver_id!=getattr(actor,"pk",None) or admitted(order):
+                    return False
+            elif not admitted(order) or (status=="QA_PENDING" and action!="PROCUREMENT_HANDOFF"):
+                return False
+            if action in ("QA_INSPECT","QA_PACK") and not qa_actor(actor,order):
+                return False
+    elif action=="PROCUREMENT_HANDOFF":
+        return False
     if order.seller_decomposition_version:
         from core_app.seller_orders import groups_consistent
         prior = order.status

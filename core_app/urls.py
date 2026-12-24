@@ -1,7 +1,11 @@
 from django.urls import path
-from . import views, api, personnel_views, staff_mfa_views, identity_views, procurement_views, procurement_spending_views, procurement_exception_views
+from . import views, api, personnel_views, staff_mfa_views, identity_views, procurement_views, procurement_spending_views, procurement_exception_views, procurement_handoff_views
 
 urlpatterns = [
+    path("errands/<int:task_id>/handoff/", procurement_handoff_views.detail, name="procurement_handoff_worker"),
+    path("errands/<int:task_id>/handoff/action/", procurement_handoff_views.mutate, name="procurement_handoff_worker_action"),
+    path("operations/procurement/<int:task_id>/handoff/", procurement_handoff_views.detail, {"operations": True}, name="procurement_handoff_dispatch"),
+    path("operations/procurement/<int:task_id>/handoff/action/", procurement_handoff_views.mutate, {"operations": True}, name="procurement_handoff_dispatch_action"),
     path("errands/<int:task_id>/exceptions/", procurement_exception_views.detail, name="procurement_exceptions_worker"),
     path("errands/<int:task_id>/exceptions/action/", procurement_exception_views.mutate, name="procurement_exceptions_worker_action"),
     path("operations/procurement/<int:task_id>/exceptions/", procurement_exception_views.detail, {"operations": True}, name="procurement_exceptions_dispatch"),

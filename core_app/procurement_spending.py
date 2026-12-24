@@ -51,7 +51,7 @@ def _money(value, positive=True):
         raise ValidationError("Use a valid GHS amount with at most two decimal places.") from exc
 
 
-def _locked(actor, task_id, code=None, *, allow_disputed=False):
+def _locked(actor, task_id, code=None, *, allow_disputed=False, allow_advanced=False):
     procurement._development_only()
     if not actor.is_authenticated or not actor.is_active:
         raise PermissionDenied("Task unavailable.")
@@ -74,8 +74,11 @@ def _locked(actor, task_id, code=None, *, allow_disputed=False):
         raise PermissionDenied("Task unavailable.")
     if (code and fresh.pk == assignment.worker_id) or (not code and fresh.pk != assignment.worker_id):
         raise PermissionDenied("Independent authority or assigned worker required.")
-    if (task.status != "ACCEPTED" or order.procurement_version != 1 or group.stage != "READY" or
-            order.status not in (("CREATED", "SELLER_CONFIRMED", "DISPUTED") if allow_disputed else ("CREATED", "SELLER_CONFIRMED"))):
+    permitted_states = ("CREATED", "SELLER_CONFIRMED", "DISPUTED") if allow_disputed else ("CREATED", "SELLER_CONFIRMED")
+    if allow_advanced:
+        from core_app.procurement_handoff import AFTER
+        permitted_states = (*permitted_states, *AFTER, "DISPUTED")
+    if (task.status != "ACCEPTED" or order.procurement_version != 1 or group.stage != "READY" or order.status not in permitted_states):
         raise ValidationError("Task does not permit this action.")
     return fresh, task, assignment
 
@@ -124,6 +127,9 @@ def authorize(actor, task_id, *, ceiling, expires_at, revision, key):
     prior = _existing(ProcurementAuthorization, key, expected)
     if prior:
         return prior, False
+    from core_app.procurement_handoff import submitted
+    if submitted(task):
+        raise ValidationError("Custody offer freezes procurement spending evidence.")
     if (type(revision) is not int or revision != task.revision or expires_at <= timezone.now() or
             not procurement._eligible_worker(User.objects.get(pk=assignment.worker_id), task.seller_order.order.market_id)):
         raise ValidationError("Refresh the task, confirm worker eligibility and choose a future expiration.")
@@ -148,6 +154,9 @@ def revoke(actor, task_id, authorization_id, *, key):
     prior = _existing(ProcurementAuthorizationRevocation, key, expected)
     if prior:
         return prior, False
+    from core_app.procurement_handoff import submitted
+    if submitted(task):
+        raise ValidationError("Custody offer freezes procurement spending evidence.")
     if auth.commitments.exists() or hasattr(auth, "revocation"):
         raise ValidationError("Authorization has retained commitments or is already revoked; reconciliation required.")
     row = _create(ProcurementAuthorizationRevocation, key=key, **expected)
@@ -166,6 +175,9 @@ def commit(actor, task_id, authorization_id, *, amount, key):
     prior = _existing(ProcurementCommitment, key, expected)
     if prior:
         return prior, False
+    from core_app.procurement_handoff import submitted
+    if submitted(task):
+        raise ValidationError("Custody offer freezes procurement spending evidence.")
     if auth.commitments.count() >= 100 or auth.expires_at <= timezone.now() or hasattr(auth, "revocation") or amount > budget(auth)["remaining"]:
         raise ValidationError("Authorization expired, revoked or insufficient.")
     from core_app.procurement_exceptions import holding
@@ -233,6 +245,9 @@ def submit_receipt(actor, task_id, commitment_id, *, reference, amount, lines, u
     prior = _existing(ProcurementReceipt, key, expected)
     if prior:
         return prior, False
+    from core_app.procurement_handoff import submitted
+    if submitted(task):
+        raise ValidationError("Custody offer freezes procurement spending evidence.")
     if hasattr(commitment, "receipt"):
         raise ValidationError("Commitment already has receipt evidence.")
     for line_id, _, qty, _, _ in values:
@@ -260,6 +275,9 @@ def review_receipt(actor, task_id, receipt_id, *, decision, reason, key):
     prior = _existing(ProcurementReceiptReview, key, expected)
     if prior:
         return prior, False
+    from core_app.procurement_handoff import submitted
+    if submitted(task):
+        raise ValidationError("Custody offer freezes procurement spending evidence.")
     if hasattr(receipt, "review"):
         raise ValidationError("Receipt already reviewed.")
     if (not receipt.lines.exists() or sum(receipt.lines.values_list("amount", flat=True)) != receipt.amount or

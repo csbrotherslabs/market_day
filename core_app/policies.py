@@ -65,7 +65,8 @@ def qa_region_orders(user):
              Q(market__country_ref__isnull=True, market__country__iexact="Ghana") |
              Q(market__country_ref__isnull=True, market__country__iexact="GH") |
              Q(market__country_ref__isnull=True, market__country=""))
-    return Order.objects.filter(Q(Exists(market)) | (ghana & Q(Exists(legacy))))
+    from core_app.procurement_handoff import qa_scope
+    return qa_scope(user, Order.objects.filter(Q(Exists(market)) | (ghana & Q(Exists(legacy)))))
 
 
 def qa_orders(user):

@@ -44,11 +44,18 @@ def dashboard(request):
 def order_review(request, order_id):
     orders = visible_orders(request.user)
     if request.method == "POST":
+        from core_app.grants import lock_actor
+        lock_actor(request.user)
         orders = orders.select_for_update(of=("self",))
     order = get_object_or_404(orders.select_related("market"), pk=order_id)
     items = list(order.items.select_related("product__catalog", "product__store", "seller").order_by("seller_id", "pk"))
     report = QAReport.objects.filter(order=order).first()
     group_ready = not order.seller_decomposition_version or groups_consistent(order, list(order.seller_orders.all()), items)
+    verified_handoff = False
+    if order.procurement_version:
+        from core_app.procurement_handoff import order_ready, admitted, qa_actor
+        verified_handoff = order_ready(order) and admitted(order) and qa_actor(request.user,order)
+        group_ready = group_ready and verified_handoff
     can_inspect = group_ready and report is None and qa_orders(request.user).filter(pk=order.pk).exists()
     # Full approved measurements and explicit product identity/condition checks
     # required before releasing an order; do not fabricate historical packing.
@@ -95,7 +102,7 @@ def order_review(request, order_id):
     rows = [{"item": item, "amount": posted.get(f"approved_{item.pk}", ""),
              "condition": posted.get(f"condition_{item.pk}", "")} for item in items]
     return render(request, "qa_app/order_review.html", {
-        "order": order, "rows": rows, "report": report, "can_inspect": can_inspect, "can_pack": can_pack,
+        "order": order, "verified_handoff": verified_handoff, "rows": rows, "report": report, "can_inspect": can_inspect, "can_pack": can_pack,
         "has_photo": bool(report and QAInspectionEvidence.objects.filter(report=report).exists()),
         "posted_result": posted.get("result", ""), "posted_notes": posted.get("notes", ""),
         "conditions": OrderItem.QA_CONDITIONS,

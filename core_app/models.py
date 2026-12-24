@@ -227,7 +227,7 @@ class Order(models.Model):
             name="order_checkout_quote_key_match"),
             models.CheckConstraint(condition=models.Q(seller_decomposition_version__in=(0, 1)), name="order_seller_decomposition_version"),
             models.CheckConstraint(condition=models.Q(lifecycle_version__in=(0, 1)), name="order_lifecycle_version"),
-            models.CheckConstraint(condition=models.Q(procurement_version=0) | models.Q(procurement_version=1, lifecycle_version=1, seller_decomposition_version=1, market__isnull=False, checkout_quote__isnull=False, status__in=("CREATED", "SELLER_CONFIRMED", "DISPUTED")), name="procurement_batch_b_order_gate")]
+            models.CheckConstraint(condition=models.Q(procurement_version=0) | models.Q(procurement_version=1, lifecycle_version=1, seller_decomposition_version=1, market__isnull=False, checkout_quote__isnull=False, status__in=("CREATED", "SELLER_CONFIRMED", "QA_PENDING", "QA_APPROVED", "QA_PARTIAL", "QA_REJECTED", "DRIVER_PENDING_ASSIGNMENT", "DRIVER_ASSIGNED", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED", "DISPUTED")), name="procurement_versioned_order_gate")]
 
 
 class OrderTrackingEvent(models.Model):
@@ -591,14 +591,14 @@ class OperationalCapability(models.Model):
     CODES = [(key, key.replace("_", " ").title()) for key in (
         "ORDER_READ", "ORDER_DISPATCH", "ORDER_CANCEL", "ORDER_DISPUTE",
         "EVIDENCE_READ", "CASE_READ", "CASE_DECIDE", "MARKET_READ",
-        "PEOPLE_READ", "CATALOG_READ", "CATALOG_REVIEW", "AUDIT_READ", "PROCUREMENT_READ", "PROCUREMENT_ASSIGN", "PROCUREMENT_AUTHORIZE", "PROCUREMENT_VERIFY", "PROCUREMENT_EXCEPTION")]
+        "PEOPLE_READ", "CATALOG_READ", "CATALOG_REVIEW", "AUDIT_READ", "PROCUREMENT_READ", "PROCUREMENT_ASSIGN", "PROCUREMENT_AUTHORIZE", "PROCUREMENT_VERIFY", "PROCUREMENT_EXCEPTION", "PROCUREMENT_RECEIVE")]
     grant = models.ForeignKey(RoleGrant, on_delete=models.PROTECT, related_name="capabilities")
     code = models.CharField(max_length=24, choices=CODES)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["grant", "code"], name="unique_operational_capability"),
-            models.CheckConstraint(condition=models.Q(code__in=("ORDER_READ","ORDER_DISPATCH","ORDER_CANCEL","ORDER_DISPUTE","EVIDENCE_READ","CASE_READ","CASE_DECIDE","MARKET_READ","PEOPLE_READ","CATALOG_READ","CATALOG_REVIEW","AUDIT_READ","PROCUREMENT_READ","PROCUREMENT_ASSIGN","PROCUREMENT_AUTHORIZE","PROCUREMENT_VERIFY","PROCUREMENT_EXCEPTION")), name="valid_operational_capability"),
+            models.CheckConstraint(condition=models.Q(code__in=("ORDER_READ","ORDER_DISPATCH","ORDER_CANCEL","ORDER_DISPUTE","EVIDENCE_READ","CASE_READ","CASE_DECIDE","MARKET_READ","PEOPLE_READ","CATALOG_READ","CATALOG_REVIEW","AUDIT_READ","PROCUREMENT_READ","PROCUREMENT_ASSIGN","PROCUREMENT_AUTHORIZE","PROCUREMENT_VERIFY","PROCUREMENT_EXCEPTION","PROCUREMENT_RECEIVE")), name="valid_operational_capability"),
         ]
 
 
@@ -881,3 +881,33 @@ class ProcurementSubstitutionResponse(models.Model):
             models.UniqueConstraint(fields=["proposal", "party"], name="procurement_proposal_party"),
             models.CheckConstraint(condition=models.Q(party__in=("SELLER", "BUYER")), name="procurement_proposal_response_party"),
         ]
+
+
+class ProcurementHandoff(models.Model):
+    """Immutable exact original-line synthetic custody offer; receipt is not custody."""
+    task = models.OneToOneField(ProcurementTask, on_delete=models.PROTECT, related_name="handoff")
+    assignment = models.OneToOneField(ProcurementAssignment, on_delete=models.PROTECT, related_name="handoff")
+    giver = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    line_count = models.PositiveSmallIntegerField()
+    key = models.UUIDField(unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(line_count__gte=1, line_count__lte=100), name="procurement_handoff_line_count")]
+
+
+class ProcurementHandoffLine(models.Model):
+    handoff = models.ForeignKey(ProcurementHandoff, on_delete=models.PROTECT, related_name="lines")
+    planned_line = models.OneToOneField(ProcurementLine, on_delete=models.PROTECT, related_name="handoff_line")
+    quantity = models.DecimalField(max_digits=13, decimal_places=3)
+    unit = models.CharField(max_length=50)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(quantity__gt=0, unit__in=("kg", "litre", "piece")), name="procurement_handoff_line_values")]
+
+
+class ProcurementHandoffAcceptance(models.Model):
+    handoff = models.OneToOneField(ProcurementHandoff, on_delete=models.PROTECT, related_name="acceptance")
+    receiver = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    key = models.UUIDField(unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)

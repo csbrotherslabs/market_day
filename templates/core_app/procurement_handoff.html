@@ -1,0 +1,19 @@
+{% extends "qa_app/workspace_base.html" %}
+{% load l10n %}
+{% block title %}Procurement handoff{% endblock %}
+{% block qa_content %}
+<header class="shop-heading"><div><h1>Procurement handoff</h1><p>Task #{{ task.pk }} · {{ task.seller_order.order.market.name }}</p></div>
+<a class="shop-secondary" href="{% if operations %}{% url 'procurement_dispatch_task' task.pk %}{% else %}{% url 'procurement_task' task.pk %}{% endif %}">Back to task</a></header>
+<section class="shop-panel qa-section"><h2>{% if accepted %}Custody accepted{% elif offer %}Awaiting independent receipt{% else %}Verification pending{% endif %}</h2>
+<p>Synthetic workflow only. QA admission requires every seller's exact original quantities, verified receipts and independent custody confirmation.</p>
+{% if can_act %}
+<form method="post" action="{% if operations %}{% url 'procurement_handoff_dispatch_action' task.pk %}{% else %}{% url 'procurement_handoff_worker_action' task.pk %}{% endif %}">
+{% csrf_token %}<input type="hidden" name="key" value="{{ key }}">
+{% endif %}
+{% for line in lines %}
+<article class="qa-queue-row"><div><strong>{{ line.order_item.product_name_snapshot }}</strong><p>Original: {{ line.order_item.qty_requested|floatformat:"-3" }} {{ line.order_item.unit_snapshot }}</p></div>
+{% if can_act %}<div><label for="quantity-{{ line.pk }}">{% if operations %}Received{% else %}Offered{% endif %} quantity ({{ line.order_item.unit_snapshot }})</label><input id="quantity-{{ line.pk }}" name="quantity_{{ line.pk }}" type="number" step="{% if line.order_item.unit_snapshot == 'piece' %}1{% else %}0.001{% endif %}" min="0" max="{{ line.order_item.qty_requested|unlocalize }}" required></div>{% endif %}
+</article>{% endfor %}
+{% if can_act %}<button class="shop-primary" type="submit">{% if operations %}Confirm independent receipt{% else %}Submit exact custody offer{% endif %}</button></form>{% elif not accepted %}<p class="shop-muted">No action available until verification and authorization requirements are met.</p>{% endif %}
+</section>
+{% endblock %}

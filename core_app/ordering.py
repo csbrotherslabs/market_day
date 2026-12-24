@@ -178,7 +178,9 @@ def cancel_locked_order(order, *, actor=None):
     Order.objects.select_for_update().get(pk=order.pk)
     order.refresh_from_db()
     if order.procurement_version:
-        raise ValueError("Procurement order cancellation is blocked until reconciliation is implemented.")
+        from core_app.procurement_handoff import no_spend_cancellation, cancellation_actor
+        if not cancellation_actor(actor,order) or not no_spend_cancellation(order):
+            raise ValueError("Procurement cancellation requires explicit market authority and no active assignment, spending, custody or unresolved exception.")
     if order.status == "CANCELLED":
         return False
     if order.status not in ("CREATED", "SELLER_CONFIRMED"):
