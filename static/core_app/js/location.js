@@ -33,18 +33,32 @@
     if (!response.ok) throw new Error('request failed');
     return response.json();
   }
-  // Retain the existing opt-in browser permission flow; denial never blocks shopping.
-  if (!document.querySelector(".geo-workspace") && !window.location.pathname.startsWith("/account/locations/") && !location.dataset.currentCity && navigator.geolocation && navigator.onLine) {
+  // Only public marketplace browsing may prompt automatically. Private workspaces
+  // require an explicit click, avoiding GPS prompts while confirming a destination.
+  function refreshMarketplace() {
+    if (location.dataset.refreshMarketplace === 'true') window.location.reload();
+  }
+  function detect(explicit) {
+    if (!navigator.geolocation || !navigator.onLine || busy || !window.isSecureContext) {
+      if (explicit) explain('Device location unavailable. Enter your city manually.');
+      return;
+    }
+    busy = true;
     navigator.geolocation.getCurrentPosition(async position => {
-      if (location.dataset.currentCity || busy || !modal.classList.contains('hidden')) return;
       try {
+        if (!explicit && (location.dataset.currentCity || !modal.classList.contains('hidden'))) return;
         const data = await postForm('/location/update/', {latitude:position.coords.latitude,longitude:position.coords.longitude});
         setLabel(data.city);
-      } catch (_) {
-        explain('Location could not be retrieved. You can set it manually.');
-      }
-    }, () => explain('Location permission unavailable. You can set your location manually.'), {enableHighAccuracy:true,timeout:10000,maximumAge:0});
+        explain('Shopping area updated.');
+        if (explicit) hideModal();
+        refreshMarketplace();
+      } catch (_) { explain('No local market reference found. Enter your city manually.'); }
+      finally {busy = false;}
+    }, () => {busy = false;explain('Location permission unavailable. Enter your city manually.');},
+       {enableHighAccuracy:false,timeout:10000,maximumAge:60000});
   }
+  if (location.dataset.refreshMarketplace === 'true' && !location.dataset.currentCity) detect(false);
+  document.getElementById('useShoppingGPS')?.addEventListener('click', () => detect(true));
   window.addEventListener('offline', () => explain('You are offline. Reconnect before saving your location.'));
   opener?.addEventListener('click', showModal);
   closer?.addEventListener('click', hideModal);
@@ -69,6 +83,7 @@
       setLabel(data.city);
       explain('');
       hideModal();
+      refreshMarketplace();
     } catch (_) {
       explain('Location was not saved. Reconnect and try again.');
     } finally {
