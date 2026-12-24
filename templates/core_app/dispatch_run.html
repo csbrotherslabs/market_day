@@ -1,0 +1,9 @@
+{% extends "core_app/fulfillment_base.html" %}
+{% block title %}Delivery run{% endblock %}
+{% block procurement_content %}
+<header class="fulfillment-hero"><div><h1>Delivery run #{{ run.pk }}</h1><p>{{ run.market.name }} · Revision {{ latest.revision }}</p></div></header>
+<section class="shop-panel proc-panel"><h2>Planned sequence</h2><p>Common pickup first. {{ latest.distance_m }} m approximate straight-line distance for the recorded route; not a road route or ETA. Verify each order's own physical custody before departure.</p>
+<ol>{% for job,state in rows %}<li><a href="{% if driver_view %}{% url 'custody_driver' job.dispatch.assignment.order_id %}{% else %}{% url 'custody_ops' job.dispatch.assignment.order_id %}{% endif %}">Order #{{ job.dispatch.assignment.order_id }}</a> · {{ job.package_count }} sealed package(s) · {{ state }}</li>{% empty %}<li>No current stops.</li>{% endfor %}</ol>
+{% if omitted %}<h3>Removed from current plan</h3>{% for job,state in omitted %}<p>Order #{{ job.dispatch.assignment.order_id }} · {{ state }}</p>{% endfor %}{% endif %}</section>
+{% if not driver_view %}<section class="shop-panel proc-panel"><h2>Recalculate before handoff</h2><form method="post">{% csrf_token %}<input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="revision" value="{{ latest.revision }}"><button class="shop-secondary" name="reason" value="RECALCULATE">Recalculate</button><button class="shop-secondary" name="reason" value="RECOVERY">Recover after decline</button></form><p>Held or in-progress custody requires the existing exception workflow.</p></section><a href="{% url 'dispatch_workspace' %}">Back to planning</a>{% else %}<a href="{% url 'driver_dispatch_capacity' %}">Back to capacity</a>{% endif %}
+{% endblock %}
