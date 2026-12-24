@@ -53,3 +53,19 @@ Design baseline after founder acceptance of MD4 application candidate. See [MD5 
 | MD5.G | Integrated procurement integrity, concurrency and release acceptance |
 
 No live purchase, funding model, commercial limits, substitutions, provider or production activation authorized by this design.
+
+## MD6 — Intelligent Quality Assurance, Packaging & Chain of Custody Management
+
+Founder-approved MD6.A design initiation from MD5.G candidate. See [MD6 architecture](../architecture/MD6_QA_PACKAGING_CUSTODY.md). Extend procurement intake through measured QA, exact multi-seller package manifests and independent driver pickup custody, without rewriting historical orders or changing price, funds, reservations, or public checkout. Proposed versioned synthetic development path; production disabled.
+
+| Batch | Scope |
+|---|---|
+| MD6.A | QA, packaging and custody architecture and operational discovery |
+| MD6.B | Intelligent product inspection and quality standards |
+| MD6.C | Quantity verification, quality discrepancies and rejection management |
+| MD6.D | Multi-seller order consolidation and packaging |
+| MD6.E | Chain of custody, package identification and driver handoff |
+| MD6.F | Premium QA and fulfillment operations experience |
+| MD6.G | Integrated QA acceptance, integrity and release readiness |
+
+Operational food handling, labeling, cold-chain, storage/retention, custody staffing, partial fulfillment/recovery and financial policy remain approval gates. MD7 geography/tracking and MD8 financial settlement remain separate. No production activation, paid services, merge, or real handling authorized.
