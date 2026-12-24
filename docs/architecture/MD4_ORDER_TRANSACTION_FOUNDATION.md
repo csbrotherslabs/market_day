@@ -132,3 +132,42 @@ Founder authorized consolidated F from the accepted implementation candidate E; 
 10. Targeted regressions exercise snapshot search, buyer/seller isolation, open cases, safe historical progress and long timelines, group readiness, stale forms, cancelled amounts, group drift, scoped bounded previews and read-only GET. Chromium route coverage across 320/390/768/1024/1440 in light/dark, including real seller confirmation/handoff from responsive forms. Persistent checkpoint records actual results and remaining G gates.
 
 Remaining: G combined application/transaction diagnostics on migrated owner data, full regression/browser and marketplace budgets, inherited release/security gates. MD7 remains the actual route/GPS/ETA milestone; MD8 financial settlement, payment, refund and compensation rules remain separately governed. No discretionary CI, dev merge or deployment.
+
+## Batch G — Integrated acceptance and release gate
+
+Qualification scope (all ten workstreams):
+1. Confirm the accepted MD4.F branch and migrate a disposable PostgreSQL database through 0026; check model drift.
+2. Exercise identity, grants, scoped ownership, CSRF/session and staff authorization regressions.
+3. Exercise revisioned cart, quantities, durable quotations, expiry, stale offers and replay.
+4. Reconcile GHS snapshots, stock movements, cancellation and transactional rollback, including real PostgreSQL contention.
+5. Reconcile seller decomposition, master lifecycle and private exception acknowledgment; retain historical evidence boundaries.
+6. Exercise end-to-end two-seller order, independent seller preparation, actual QA, packing, dispatch, driver decline/redispatch, private delivery proof and handoff, plus idempotent cancellation.
+7. Run `check_order_readiness`: migrated-schema preflight followed by identity/role/readiness, marketplace and order checks; aggregate command failures, no repairs, no PII output. Version-1 observed QA, packing, dispatch count, driver incident and delivered proof evidence is additionally reconciled, without assuming historical assignments are still current. PostgreSQL/complete approved-image flags are explicit.
+8. Run entire functional suite and all ten responsive browser modules; preserve the actual lifecycle guard when fixing older fixtures.
+9. Qualify synthetic demo catalog asset bytes and public performance budgets; audit resolved dependencies rather than treating `pip check` as a vulnerability audit.
+10. Record independent results, unresolved gates and repeatable owner acceptance below; no merge or deployment.
+
+### Owner qualification (quiescent local PostgreSQL, existing feature branch)
+
+From the Market Day repository and correct virtual environment, after verifying the branch and clean worktree and taking a recoverable database backup:
+
+```bat
+git branch --show-current
+git pull --ff-only origin feature/md4-order-transaction-foundation
+python manage.py migrate
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py check_order_readiness --require-postgresql --require-complete-images
+python manage.py import_catalog_images --check-only
+python manage.py marketplace_acceptance --enforce-demo-budget
+python -m pip check
+python -m pip_audit --progress-spinner off
+```
+
+Full repeatable application regression:
+```bat
+python manage.py test core_app.tests --noinput
+python manage.py test core_app.workspace_browser_acceptance core_app.shopping_browser_acceptance core_app.buyer_browser_acceptance core_app.release_browser_acceptance core_app.staff_browser_acceptance core_app.identity_browser_acceptance core_app.discovery_browser_acceptance core_app.commercial_browser_acceptance core_app.seller_order_browser_acceptance core_app.order_experience_browser_acceptance --noinput
+```
+
+Run the strict diagnostic only on migrated quiescent data; review all reported historical/untracked counts, never infer past observations or correct the database by manipulating history. Approved source files and reviewed stored assets must both be present for strict owner qualification; the asset import check-only is read-only. Diagnostics are not production authorization. Before eventual release, resolve the vulnerability gate (no suppression), ensure actual scoped staff/MFA and independent governors, production configuration, infrastructure smoke and backup/recovery, required CI and branch protection. MD7 mapping and MD8 monetary settlement/payment/refund work remain explicitly separate.

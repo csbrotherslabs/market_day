@@ -12,8 +12,8 @@ from django.test import TestCase, TransactionTestCase, skipUnlessDBFeature
 from django.urls import reverse
 
 from core_app.inventory import set_seller_stock
-from core_app.models import CatalogProduct, Category, Market, Order, OrderItem, Product, SellerProfile, SellerStore, StockMovement
-from core_app.ordering import cart_lines, issue_quote, place_order, cancel_locked_order
+from core_app.models import CatalogProduct, Category, Market, Order, OrderItem, Product, SellerProfile, SellerStore, StockMovement, QAProfile
+from core_app.ordering import cart_lines, issue_quote, place_order, cancel_locked_order, seller_transition
 from core_app.tests.role_fixtures import fixture_role
 
 
@@ -89,8 +89,19 @@ class InventoryMovementTests(TestCase):
 
     def test_post_qa_no_release_and_store_move_denied(self):
         (order, _), _, _ = self.order()
-        order.status = "QA_PARTIAL"
-        order.save(update_fields=["status"])
+        seller_transition(order, self.seller, "confirm")
+        seller_transition(order, self.seller, "qa_pending")
+        inspector = User.objects.create_user("stock-inspector")
+        fixture_role(inspector, "QA", region=self.market.region)
+        QAProfile.objects.create(user=inspector, region=self.market.region)
+        self.client.force_login(inspector)
+        item = order.items.get()
+        self.client.post(reverse("qa_order_review", args=[order.pk]), {
+            "result": "PARTIAL", "notes": "Synthetic shortage",
+            f"approved_{item.pk}": "0.25", f"condition_{item.pk}": "PARTIAL",
+        })
+        order.refresh_from_db()
+        self.assertEqual(order.status, "QA_PARTIAL")
         with self.assertRaises(ValueError):
             cancel_locked_order(order, actor=self.vendor)
         self.assertEqual(StockMovement.objects.count(), 1)

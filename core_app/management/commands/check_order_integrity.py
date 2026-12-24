@@ -4,7 +4,7 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.db.models import Count, Exists, F, OuterRef, Subquery, Q
 
-from core_app.models import CheckoutQuote, Order, OrderItem, OrderTrackingEvent
+from core_app.models import CheckoutQuote, DeliveryEvidence, Order, OrderItem, OrderTrackingEvent
 from core_app.quotations import quote_matches_order, snapshot_valid
 from core_app.seller_orders import groups_consistent
 from core_app.order_tracking import permitted, EXCEPTION_STATES
@@ -73,8 +73,11 @@ class Command(BaseCommand):
             seller_decomposition_version=0).filter(
                 Q(seller_orders__isnull=False) | Q(items__seller_order__isnull=False)).distinct().count()
         reviews["orders predating seller decomposition"] = Order.objects.filter(seller_decomposition_version=0).count()
-        observed_lifecycle = chain_errors = tracking_errors = review_errors = 0
-        for order in Order.objects.prefetch_related("lifecycle_events__review", "tracking_events").iterator(chunk_size=250):
+        observed_lifecycle = chain_errors = tracking_errors = review_errors = evidence_errors = 0
+        observed_orders = Order.objects.select_related("qareport", "deliveryassignment").annotate(
+            has_delivery_proof=Exists(DeliveryEvidence.objects.filter(assignment__order_id=OuterRef("pk")))
+        ).prefetch_related("lifecycle_events__review", "tracking_events", "deliveryassignment__incidents")
+        for order in observed_orders.iterator(chunk_size=250):
             history = list(order.lifecycle_events.all())
             if not history and order.lifecycle_version == 0 and order.lifecycle_revision == 0:
                 continue
@@ -97,6 +100,38 @@ class Command(BaseCommand):
                 expected += 1
             if not valid or not history or (history[-1].revision, previous) != (order.lifecycle_revision, order.status):
                 chain_errors += 1
+            # These retained records are required by the observed v1 workflow.
+            # Reassignments can overwrite a dispatch, so assess historical
+            # declines from retained incidents, not the current driver.
+            if order.lifecycle_version:
+                report = getattr(order, "qareport", None)
+                assignment = getattr(order, "deliveryassignment", None)
+                inspections = [e for e in history if e.action == "QA_INSPECT"]
+                packed = [e for e in history if e.action == "QA_PACK"]
+                delivered = [e for e in history if e.action == "DRIVER_DELIVER"]
+                dispatches = [e for e in history if e.action == "DISPATCH"]
+                driver_incidents = [e for e in history if e.action in ("DRIVER_DECLINE", "DRIVER_EXCEPTION")]
+                valid_evidence = all(report and report.result == e.to_status.removeprefix("QA_")
+                                     and report.qa_user_id == e.actor_id_snapshot for e in inspections)
+                valid_evidence &= all(report and report.packed_at and report.packed_by_id == e.actor_id_snapshot
+                                      for e in packed)
+                if dispatches:
+                    valid_evidence &= bool(assignment and assignment.assigned_at and
+                                           assignment.dispatch_version == len(dispatches))
+                if delivered:
+                    valid_evidence &= bool(assignment and assignment.status == "COMPLETED"
+                                           and assignment.driver_id == delivered[-1].actor_id_snapshot
+                                           and assignment.picked_up_at and assignment.delivered_at
+                                           and assignment.handoff_recipient in ("BUYER", "AUTHORIZED")
+                                           and order.has_delivery_proof)
+                if driver_incidents:
+                    actual = list(assignment.incidents.all()) if assignment else []
+                    expected_incidents = [(e.actor_id_snapshot, "DECLINED" if e.action == "DRIVER_DECLINE" else "EXCEPTION")
+                                          for e in driver_incidents]
+                    recorded_incidents = [(i.driver_id, i.kind) for i in sorted(actual, key=lambda i: i.dispatch_version)]
+                    valid_evidence &= expected_incidents == recorded_incidents
+                if not valid_evidence:
+                    evidence_errors += 1
             tracking = [event.status for event in reversed(list(order.tracking_events.all()))]
             projected = [event.to_status for event in history]
             if order.lifecycle_version and tracking != projected:
@@ -106,6 +141,7 @@ class Command(BaseCommand):
         errors["inconsistent observed lifecycle chains"] = chain_errors
         errors["inconsistent observed tracking projections"] = tracking_errors
         errors["invalid exception acknowledgments"] = review_errors
+        errors["missing or inconsistent retained fulfillment evidence"] = evidence_errors
         reviews["orders predating lifecycle evidence"] = Order.objects.filter(lifecycle_version=0).count()
         self.stdout.write(f"Observed lifecycle orders checked: {observed_lifecycle}")
         self.stdout.write(f"Decomposed master orders checked: {decomposed}")
