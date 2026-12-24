@@ -64,13 +64,14 @@
     });
   }
   const checkout = document.getElementById('checkout-form');
-  checkout?.addEventListener('submit', () => {
+  checkout?.addEventListener('submit', event => {
+    if (event.submitter?.name === 'action') return;
     const button = checkout.querySelector('[data-place-order]');
     button.disabled = true;
     button.textContent = 'Placing order…';
   });
   window.addEventListener('pageshow', () => {
     const button = checkout?.querySelector('[data-place-order]');
-    if (button?.disabled) { button.disabled = false; button.textContent = 'Place order'; }
+    if (button?.disabled && !button.hasAttribute('data-coverage-blocked')) { button.disabled = false; button.textContent = 'Place order'; }
   });
 })();
