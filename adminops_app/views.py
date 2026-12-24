@@ -28,7 +28,10 @@ from qa_app.views import evidence_response
 @never_cache
 @require_GET
 def dashboard(request):
+    from core_app import custody, qa_inspection
     return render(request, "adminops_app/dashboard.html", {
+        "can_fulfillment_qa":qa_inspection._enabled() and qa_inspection.ops_markets(request.user).exists(),
+        "can_fulfillment_custody":custody.ops_grants(request.user).exists(),
         "metrics":overview(request.user), "recent_orders":ops.scoped(order_rows(), request.user, "ORDER_READ")[:8] if ops.has(request.user, "ORDER_READ") else [],
         "recent_cases":ops.scoped(case_rows("", "open"), request.user, "CASE_READ", "order__market_id")[:5] if ops.has(request.user, "CASE_READ") else [],
     })

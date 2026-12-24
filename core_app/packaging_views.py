@@ -20,8 +20,10 @@ def queue(request,operations=False):
     if denied:
         return denied
     rows=packaging.visible_plans(request.user,operations=operations).select_related("order__market","submission").order_by("-pk")
-    page=Paginator(rows,20).get_page(request.GET.get("page"))
-    return render(request,"core_app/package_queue.html",{"page":page,"operations":operations})
+    from core_app.fulfillment_workspace import page_for, INSPECTION_STAGES
+    context=page_for(rows,request,[x for x in INSPECTION_STAGES if x[0]!="inspect"],order_path="order_id",market_path="order__market__name")
+    from core_app import custody, quality_exceptions
+    return render(request,"core_app/package_queue.html",{**context,"operations":operations,"can_review":operations and quality_exceptions.review_markets(request.user).exists(),"can_custody":operations and custody.ops_grants(request.user).exists()})
 
 
 def _packages(post,lines):
@@ -54,7 +56,7 @@ def detail(request,plan_id,operations=False):
     if denied:
         return denied
     plan=get_object_or_404(packaging.visible_plans(request.user,operations=operations).select_related("order__market","submission"),pk=plan_id)
-    lines=list(plan.lines.select_related("order_item").order_by("pk"))
+    lines=list(plan.lines.select_related("order_item__product__catalog").order_by("pk"))
     if request.method=="POST":
         if operations or request.FILES:
             raise PermissionDenied("Packaging mutation unavailable.")
@@ -96,7 +98,8 @@ def detail(request,plan_id,operations=False):
         "manifest":manifest,"packages":packages,"key":uuid4(),"release_key":uuid4(),"editable":editable,
         "can_draft":editable and not any(hasattr(p,"seal") for p in packages),
         "can_release":editable and packages and all(hasattr(p,"seal") for p in packages),
-        "drafts":drafts,"count":count,"kinds":FulfillmentPackage.KINDS})
+        "drafts":drafts,"count":count,"kinds":FulfillmentPackage.KINDS,
+        "sealed_count":sum(hasattr(p,"seal") for p in packages),"release_record":getattr(plan.submission,"package_release",None)})
 
 
 @login_required

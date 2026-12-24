@@ -32,9 +32,11 @@ def queue(request, operations=False):
     denied=access(request,operations)
     if denied:
         return denied
-    rows=inspection.visible_plans(request.user,operations=operations).select_related("order__market").order_by("-pk")
-    page=Paginator(rows,20).get_page(request.GET.get("page"))
-    return render(request,"core_app/inspection_queue.html",{"page":page,"operations":operations,"can_review":operations and exceptions.review_markets(request.user).exists()})
+    from core_app import fulfillment_workspace as workspace, custody
+    context=workspace.inspection_queue(request.user,request,operations)
+    context.update(operations=operations,can_review=operations and exceptions.review_markets(request.user).exists(),
+        can_custody=not operations or custody.ops_grants(request.user).exists())
+    return render(request,"core_app/inspection_queue.html",context)
 
 
 @login_required
@@ -45,7 +47,7 @@ def detail(request,plan_id,operations=False):
     if denied:
         return denied
     plan=get_object_or_404(inspection.visible_plans(request.user,operations=operations).select_related("order__market"),pk=plan_id)
-    lines=list(plan.lines.select_related("order_item").order_by("pk"))
+    lines=list(plan.lines.select_related("order_item__product__catalog").order_by("pk"))
     latest=plan.events.order_by("-revision").first()
     url="qa_inspection_ops_detail" if operations else "qa_inspection_detail"
     if request.method=="POST":
@@ -81,5 +83,5 @@ def detail(request,plan_id,operations=False):
         workers=[u for u in candidates if u.pk!=request.user.pk and inspection.worker_eligible(u,plan.order)]
     submission=getattr(plan,"submission",None)
     return render(request,"core_app/inspection_detail.html",{"plan":plan,"lines":lines,"latest":latest,"operations":operations,
-        "can_write":can_write,"workers":workers,"submission":submission,"observations":submission.observations.select_related("line__order_item","quality_exception") if submission else [],
+        "can_write":can_write,"workers":workers,"submission":submission,"observations":submission.observations.select_related("line__order_item__product__catalog","quality_exception") if submission else [],
         "key":uuid4(),"revision":latest.revision if latest else 0,"can_review":operations and exceptions.review_markets(request.user).filter(market_id=plan.order.market_id).exists()})

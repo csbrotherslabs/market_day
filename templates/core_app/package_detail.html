@@ -1,10 +1,11 @@
-{% extends "core_app/procurement_base.html" %}
+{% extends "core_app/fulfillment_base.html" %}
 {% block title %}Package manifest{% endblock %}
+{% block extra_scripts %}{{ block.super }}{% load static %}<script src="{% static 'js/fulfillment-allocations.js' %}" defer></script>{% endblock %}
 {% block procurement_content %}
-<a class="shop-secondary" href="{% if operations %}{% url 'qa_package_ops_queue' %}{% else %}{% url 'qa_package_queue' %}{% endif %}">Back to packaging</a>
-<header class="shop-heading"><div><h1>Order #{{ plan.order_id }} packaging</h1><p>{{ plan.order.market.name }} · {{ plan.order.get_status_display }}</p></div></header>
+<a class="shop-secondary proc-back" href="{% if operations %}{% url 'qa_package_ops_queue' %}{% else %}{% url 'qa_package_queue' %}{% endif %}">Back to packaging</a>
+<header class="fulfillment-hero"><div><h1>Order #{{ plan.order_id }} packaging</h1><p>{{ plan.order.market.name }} · {{ plan.order.get_status_display }}</p></div></header>
 {% if not operations and plan.order.status == 'DRIVER_ASSIGNED' %}<p><a class="shop-primary" href="{% url 'custody_qa' plan.order_id %}">Open package handoff</a></p>{% endif %}
-<section class="shop-panel proc-panel"><h2>Approved original lines</h2>{% for line in lines %}<article class="proc-task-row"><div><strong>{{ line.order_item.product_name_snapshot }}</strong><p>Line {{ line.pk }} · Catalog {{ line.catalog_code }} · Seller group {{ line.order_item.seller_order_id }}</p></div><div>{{ line.requested }} {{ line.unit }}</div></article>{% endfor %}</section>
+<section class="shop-panel proc-panel"><h2>Approved original lines</h2>{% for line in lines %}<article class="proc-task-row"><div class="fulfillment-line-title">{% include "buyers_app/includes/product_thumbnail.html" with product=line.order_item.product %}<div><strong>{{ line.order_item.product_name_snapshot }}</strong><p>Line {{ line.pk }} · Catalog {{ line.catalog_code }} · Seller group {{ line.order_item.seller_order_id }}</p></div></div><div>{{ line.requested }} {{ line.unit }}</div></article>{% endfor %}</section>
 {% if can_draft %}
 <section class="shop-panel proc-panel"><h2>{% if manifest %}Replace unsealed draft{% else %}Create manifest{% endif %}</h2>
 <form method="get" class="proc-form"><label>Number of packages<input type="number" name="count" min="1" max="10" value="{{ count }}" required></label><button class="shop-secondary">Prepare allocation form</button></form>
@@ -12,10 +13,10 @@
 <form method="post" class="proc-form">{% csrf_token %}<input type="hidden" name="action" value="DRAFT"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="count" value="{{ count }}"><input type="hidden" name="revision" value="{{ manifest.revision|default:0 }}">
 {% for draft in drafts %}<fieldset class="shop-panel proc-panel"><legend>Package {{ draft.position }}</legend>
 <label>Package type<select name="kind_{{ draft.position }}">{% for value,label in kinds %}<option value="{{ value }}" {% if value == draft.kind %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-<label>Original line and quantity<textarea name="lines_{{ draft.position }}" maxlength="6000" rows="4" required>{{ draft.content }}</textarea></label>
+<div class="fulfillment-helper" data-allocation-helper hidden><label>Original product<select data-line><option value="">Select original line</option>{% for line in lines %}<option value="{{ line.pk }}" data-unit="{{ line.unit }}">{{ line.order_item.product_name_snapshot }} · {{ line.requested }} {{ line.unit }}</option>{% endfor %}</select></label><label>Quantity<input type="text" data-quantity inputmode="decimal" maxlength="18"></label><button type="button" class="shop-secondary" data-add-allocation>Add line</button><p data-helper-status role="status" class="fulfillment-helper-status"></p></div><label>Original line and quantity<textarea name="lines_{{ draft.position }}" maxlength="6000" rows="4" required>{{ draft.content }}</textarea></label>
 </fieldset>{% endfor %}<button class="shop-primary">Record complete allocation</button></form>
 <p>Package types are synthetic recording categories, not product-specific food safety recommendations.</p></section>{% endif %}
-{% if manifest %}<section class="shop-panel proc-panel"><h2>Manifest revision {{ manifest.revision }} · {{ packages|length }} packages</h2>
+{% if manifest %}<section class="shop-panel proc-panel"><h2>Manifest revision {{ manifest.revision }} · {{ packages|length }} packages</h2><div class="fulfillment-facts"><div><small>Packages sealed</small><strong>{{ sealed_count }} / {{ packages|length }}</strong></div><div><small>Release</small><strong>{% if release_record %}Recorded{% else %}Not recorded{% endif %}</strong></div></div><progress class="proc-progress" value="{{ sealed_count }}" max="{{ packages|length }}" aria-label="Packages sealed">{{ sealed_count }} of {{ packages|length }}</progress>
 {% for package in packages %}
 <article class="shop-panel proc-panel"><h3>Package {{ package.position }} · {{ package.get_kind_display }}</h3>
 <p style="overflow-wrap:anywhere">{{ package.identifier }}</p>

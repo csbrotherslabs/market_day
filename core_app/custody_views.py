@@ -3,14 +3,35 @@ from uuid import uuid4
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError
+from django.core.paginator import Paginator
 from django.shortcuts import render, redirect
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_GET
 from django.contrib.auth.models import User
 from django.contrib import messages
 from core_app import custody
-from core_app.models import Order, CustodyDispatch
+from core_app.models import Order, PackageRelease
 from core_app.procurement_handoff import qa_actor
+from core_app.grants import actor_role
+from core_app import fulfillment_workspace as workspace
+from core_app.qa_inspection_views import access
+
+
+@login_required
+@never_cache
+@require_GET
+def queue(request,role):
+    if not custody.enabled():
+        raise PermissionDenied("Custody unavailable.")
+    if role=="OPS" and not custody.ops_grants(request.user).exists():
+        raise PermissionDenied("Custody unavailable.")
+    if role=="QA":
+        denied=access(request,False)
+        if denied:return denied
+    if role=="DRIVER" and actor_role(request.user)!="DRIVER":
+        raise PermissionDenied("Custody unavailable.")
+    context=workspace.custody_queue(request.user,request,role)
+    return render(request,"core_app/custody_queue.html",{**context,"role":role})
 
 
 @login_required
@@ -45,14 +66,15 @@ def detail(request,order_id,role):
             messages.error(request,"Custody action rejected. Verify current assignment, authorization and package details.")
         else:messages.success(request,"Custody evidence recorded.")
         return redirect("custody_"+role.lower(),order_id=order.pk)
+    release=PackageRelease.objects.filter(submission__plan__order=order).first()
     drivers=User.objects.none()
-    if role=="OPS" and order.status=="DRIVER_PENDING_ASSIGNMENT":
-        drivers=User.objects.filter(pk__in=custody.driver_applications().filter(market_id=order.market_id,user__driverprofile__available=True).values("user_id")).exclude(pk=user.pk).order_by("username")
-    packages=d.release.manifest.packages.order_by("position") if d else []
-    history=d.assignment.custody_dispatches.select_related("driver","decision","offer","receipt","issue").order_by("-version") if d and role=="OPS" else []
+    if role=="OPS" and order.status=="DRIVER_PENDING_ASSIGNMENT" and release and release.actor_id!=user.pk:
+        drivers=User.objects.filter(pk__in=custody.driver_applications().filter(market_id=order.market_id,user__driverprofile__available=True).values("user_id")).exclude(pk__in=[user.pk,release.actor_id]).order_by("username")
+    packages=list(release.manifest.packages.order_by("position").only("position","kind")) if release else []
+    history=Paginator(d.assignment.custody_dispatches.select_related("driver","decision","offer","receipt","issue").order_by("-version"),20).get_page(request.GET.get("history_page")) if d and role=="OPS" else []
     status=d.assignment.status if d else ""
     return render(request,"core_app/custody_detail.html",{"order":order,"dispatch":d,"role":role,"drivers":drivers[:50],
-        "packages":packages,"history":history,"key":uuid4(),"can_decide":role=="DRIVER" and status=="ASSIGNED" and order.status=="DRIVER_ASSIGNED",
+        "packages":packages,"history":history,"key":uuid4(),"package_count":len(packages),"has_release":bool(release),"can_decide":role=="DRIVER" and status=="ASSIGNED" and order.status=="DRIVER_ASSIGNED",
         "can_verify":bool(d and status=="ACCEPTED" and order.status=="DRIVER_ASSIGNED" and not d.assignment.picked_up_at and
                           ((role=="QA" and not hasattr(d,"offer")) or (role=="DRIVER" and hasattr(d,"offer")))),
         "can_issue":role=="DRIVER" and status=="ACCEPTED" and order.status in ("DRIVER_ASSIGNED","OUT_FOR_DELIVERY")})

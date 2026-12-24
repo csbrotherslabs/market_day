@@ -5,7 +5,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.core.paginator import Paginator
+from django.db.models import Q
 from django.http import HttpResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
@@ -35,8 +35,14 @@ def queue(request,operations=False):
     denied=_access(request,operations)
     if denied:
         return denied
-    page=Paginator(_rows(request.user,operations).order_by("-pk"),20).get_page(request.GET.get("page"))
-    return render(request,"core_app/quality_exception_queue.html",{"page":page,"operations":operations})
+    from core_app.fulfillment_workspace import page_for
+    stages=(("review","Awaiting review","clipboard-check",Q(review__isnull=True)),
+        ("followup","Awaiting reinspection","magnifying-glass",Q(review__decision="REINSPECT",review__reinspection__isnull=True)),
+        ("retained","Reviewed hold","shield",Q(review__isnull=False) & ~Q(review__decision="REINSPECT",review__reinspection__isnull=True)))
+    context=page_for(_rows(request.user,operations),request,stages,order_path="observation__submission__plan__order_id",
+        market_path="observation__submission__plan__order__market__name")
+    from core_app import custody
+    return render(request,"core_app/quality_exception_queue.html",{**context,"operations":operations,"can_review":operations,"can_custody":operations and custody.ops_grants(request.user).exists()})
 
 
 @login_required

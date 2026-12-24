@@ -1,13 +1,11 @@
-{% extends "core_app/procurement_base.html" %}
+{% extends "core_app/fulfillment_base.html" %}
 {% block title %}Inspection workspace{% endblock %}
 {% block procurement_content %}
-<header class="shop-heading"><div><h1>{% if operations %}Inspection operations{% else %}Assigned inspections{% endif %}</h1><p>Verified procurement intake · synthetic workflow only</p></div></header>
-{% if not operations %}<a class="shop-secondary" href="{% url 'qa_exception_queue' %}">Quality exceptions &amp; reinspections</a>{% elif can_review %}<a class="shop-secondary" href="{% url 'qa_exception_ops_queue' %}">Quality exception review</a>{% endif %}
-<a class="shop-secondary" href="{% if operations %}{% url 'qa_package_ops_queue' %}{% else %}{% url 'qa_package_queue' %}{% endif %}">Packaging workspace</a>
-<section class="shop-panel proc-panel">
+<header class="fulfillment-hero"><div><h1>{% if operations %}Inspection operations{% else %}Assigned inspections{% endif %}</h1><p>Verified procurement intake and recorded fulfillment stages.</p></div><span class="fulfillment-tag">Synthetic workflow</span></header>
+{% include "core_app/includes/fulfillment_nav.html" %}
+{% include "core_app/includes/fulfillment_filters.html" with list_title="Order work queue" %}
 {% for plan in page %}
-<article class="proc-task-row"><div><h2>Order #{{ plan.order_id }}</h2><p>{{ plan.order.market.name }}</p><span>{{ plan.order.get_status_display }}</span></div><div>{% if plan.latest_action == "ACCEPT" %}Accepted{% elif plan.latest_action == "ASSIGN" %}Assigned{% else %}Awaiting assignment{% endif %}</div><a class="shop-secondary" href="{% if operations %}{% url 'qa_inspection_ops_detail' plan.pk %}{% else %}{% url 'qa_inspection_detail' plan.pk %}{% endif %}">Open inspection</a></article>
-{% empty %}<p>No inspections in your scope.</p>{% endfor %}
-{% if page.has_other_pages %}<nav class="proc-pagination" aria-label="Pagination">{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">Previous</a>{% endif %}<span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a href="?page={{ page.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
-</section>
+<article class="fulfillment-row"><div class="fulfillment-order"><div><h3>Order #{{ plan.order_id }}</h3><p>{{ plan.order.market.name }}</p></div></div><div><span class="fulfillment-status" data-status="{{ plan.order.status }}">{{ plan.order.get_status_display }}</span><p>{% if plan.submission %}{{ plan.submission.get_result_display }} recorded{% elif plan.latest_action == "ACCEPT" %}Accepted{% elif plan.latest_action == "ASSIGN" %}Assigned{% else %}Awaiting assignment{% endif %}</p></div><a class="shop-primary" href="{% if operations %}{% url 'qa_inspection_ops_detail' plan.pk %}{% else %}{% url 'qa_inspection_detail' plan.pk %}{% endif %}">Open inspection</a></article>
+{% empty %}<div class="proc-empty"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i><h3>No inspections in your scope.</h3><p>{% if query or stage != "all" %}Change the search or stage filter.{% else %}Assigned inspections will appear here.{% endif %}</p><a class="shop-secondary" href="?">Clear filters</a></div>{% endfor %}
+{% include "core_app/includes/fulfillment_pagination.html" %}</section>
 {% endblock %}

@@ -28,7 +28,9 @@ def dashboard(request):
     else:
         rows = assignment_queue(request.user, section)
     page = Paginator(rows, 20).get_page(request.GET.get("page"))
+    from core_app.custody import enabled, driver_applications
     return render(request, "drivers_app/dashboard.html", {
+        "has_custody":enabled() and driver_applications().filter(user=request.user).exists(),
         "profile": profile, "section": section, "page": page, "metrics": metrics(request.user),
     })
 

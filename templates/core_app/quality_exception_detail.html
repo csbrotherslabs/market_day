@@ -1,10 +1,10 @@
-{% extends "core_app/procurement_base.html" %}
+{% extends "core_app/fulfillment_base.html" %}
 {% block title %}Quality exception{% endblock %}
 {% block procurement_content %}
-<a class="shop-secondary" href="{% if operations %}{% url 'qa_exception_ops_queue' %}{% else %}{% url 'qa_exception_queue' %}{% endif %}">Back to exceptions</a>
-<header class="shop-heading"><div><h1>{{ line.order_item.product_name_snapshot }}</h1><p>Order #{{ order.pk }} · {{ order.market.name }}</p></div><span class="proc-pill">Fulfillment hold</span></header>
+<a class="shop-secondary proc-back" href="{% if operations %}{% url 'qa_exception_ops_queue' %}{% else %}{% url 'qa_exception_queue' %}{% endif %}">Back to exceptions</a>
+<header class="fulfillment-hero"><div><h1>{{ line.order_item.product_name_snapshot }}</h1><p>Order #{{ order.pk }} · {{ order.market.name }}</p></div><span class="proc-pill">Fulfillment hold</span></header>
 <section class="shop-panel proc-panel"><h2>Original observation</h2>
-<p>Requested {{ line.requested }} {{ line.unit }} · Observed {{ case.observation.observed }} {{ line.unit }} · Accepted {{ case.observation.accepted }} {{ line.unit }}</p>
+<div class="fulfillment-hold"><strong>Fulfillment remains on hold</strong><p>Review or reinspection records evidence only; neither releases the order.</p></div><div class="fulfillment-facts"><div><small>Requested</small><strong>{{ line.requested }} {{ line.unit }}</strong></div><div><small>Observed</small><strong>{{ case.observation.observed }} {{ line.unit }}</strong></div><div><small>Accepted</small><strong>{{ case.observation.accepted }} {{ line.unit }}</strong></div></div>
 <p>{{ case.codes|join:", " }} · {{ case.get_reason_display }}</p><p>{{ case.observation.submission.notes }}</p>
 {% if has_photo %}<a class="shop-secondary" href="{% if operations %}{% url 'qa_exception_ops_photo' case.pk %}{% else %}{% url 'qa_exception_photo' case.pk %}{% endif %}">View private photo</a>{% endif %}
 </section>

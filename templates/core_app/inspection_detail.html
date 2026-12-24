@@ -1,8 +1,8 @@
-{% extends "core_app/procurement_base.html" %}
+{% extends "core_app/fulfillment_base.html" %}
 {% block title %}Inspection for order {{ plan.order_id }}{% endblock %}
 {% block procurement_content %}
 <a class="shop-secondary proc-back" href="{% if operations %}{% url 'qa_inspection_ops_queue' %}{% else %}{% url 'qa_inspection_queue' %}{% endif %}">Back to inspections</a>
-<header class="shop-heading"><div><h1>Order #{{ plan.order_id }}</h1><p>{{ plan.order.market.name }} · {{ plan.order.get_status_display }}</p></div><span class="proc-pill">Synthetic inspection</span></header>
+<header class="fulfillment-hero"><div><h1>Order #{{ plan.order_id }}</h1><p>{{ plan.order.market.name }} · {{ plan.order.get_status_display }}</p></div><span class="proc-pill">Synthetic inspection</span></header>
 <section class="shop-panel proc-panel"><h2>Assignment</h2>
 {% if latest %}<p>{{ latest.get_action_display }} · {{ latest.worker.username }}</p>{% else %}<p>Awaiting assignment</p>{% endif %}
 {% if plan.order.status == "QA_PENDING" and not submission %}
@@ -14,13 +14,13 @@
 </section>
 <section class="shop-panel proc-panel"><h2>Original inspection checklist</h2><p>Policy {{ plan.policy_version }}. Record observations only; no food safety certification.</p>
 {% if submission %}<p>Recorded result: <strong>{{ submission.get_result_display }}</strong> · {{ submission.created_at }}</p>
-{% for item in observations %}<article class="proc-task-row"><div>{{ item.line.order_item.product_name_snapshot }}</div><div>{{ item.observed }} {{ item.line.unit }} observed · {{ item.accepted }} {{ item.line.unit }} accepted</div><div>{{ item.get_condition_display }}</div>{% if item.quality_exception %}<div>Hold: {{ item.quality_exception.codes|join:", " }}</div>{% if not operations %}<a class="shop-secondary" href="{% url 'qa_exception_detail' item.quality_exception.pk %}">View exception</a>{% elif can_review %}<a class="shop-secondary" href="{% url 'qa_exception_ops_detail' item.quality_exception.pk %}">Review exception</a>{% endif %}{% endif %}</article>{% endfor %}
-{% if submission.result == "APPROVED" %}<a class="shop-secondary" href="{% if operations %}{% url 'qa_package_ops_detail' plan.pk %}{% else %}{% url 'qa_package_detail' plan.pk %}{% endif %}">Open package manifest</a>{% else %}<p>Quality hold prevents packaging.</p>{% endif %}
+{% for item in observations %}<article class="proc-task-row"><div class="fulfillment-line-title">{% include "buyers_app/includes/product_thumbnail.html" with product=item.line.order_item.product %}<strong>{{ item.line.order_item.product_name_snapshot }}</strong></div><div>{{ item.observed }} {{ item.line.unit }} observed · {{ item.accepted }} {{ item.line.unit }} accepted</div><div>{{ item.get_condition_display }}</div>{% if item.quality_exception %}<div>Hold: {{ item.quality_exception.codes|join:", " }}</div>{% if not operations %}<a class="shop-secondary" href="{% url 'qa_exception_detail' item.quality_exception.pk %}">View exception</a>{% elif can_review %}<a class="shop-secondary" href="{% url 'qa_exception_ops_detail' item.quality_exception.pk %}">Review exception</a>{% endif %}{% endif %}</article>{% endfor %}
+{% if submission.result == "APPROVED" %}<a class="shop-secondary proc-back" href="{% if operations %}{% url 'qa_package_ops_detail' plan.pk %}{% else %}{% url 'qa_package_detail' plan.pk %}{% endif %}">Open package manifest</a>{% else %}<p>Quality hold prevents packaging.</p>{% endif %}
 {% elif not operations and latest.action == "ACCEPT" and plan.order.status == "QA_PENDING" %}
 <form method="post" enctype="multipart/form-data" class="proc-form">{% csrf_token %}<input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="revision" value="{{ revision }}">
-{% for line in lines %}<fieldset class="shop-panel proc-panel"><legend>{{ line.order_item.product_name_snapshot }}</legend><p>Catalog: {{ line.catalog_code }} · Requested {{ line.requested }} {{ line.unit }}</p><p>{{ line.criteria.quantity }}</p>
-<label>Observed quantity ({{ line.unit }})<input name="observed_{{ line.pk }}" type="number" step="{% if line.unit == 'piece' %}1{% else %}0.001{% endif %}" min="0" required></label>
-<label>Accepted quantity ({{ line.unit }})<input name="accepted_{{ line.pk }}" type="number" step="{% if line.unit == 'piece' %}1{% else %}0.001{% endif %}" min="0" required></label>
+{% for line in lines %}<fieldset class="shop-panel proc-panel"><legend>{{ line.order_item.product_name_snapshot }}</legend><div class="fulfillment-line-title">{% include "buyers_app/includes/product_thumbnail.html" with product=line.order_item.product %}<div><strong>Original catalog product</strong><p>Requested {{ line.requested }} {{ line.unit }}</p></div></div><p>Catalog: {{ line.catalog_code }} · Requested {{ line.requested }} {{ line.unit }}</p><p>{{ line.criteria.quantity }}</p>
+<div class="proc-measures"><label>Observed quantity ({{ line.unit }})<input name="observed_{{ line.pk }}" type="number" step="{% if line.unit == 'piece' %}1{% else %}0.001{% endif %}" min="0" required></label>
+<label>Accepted quantity ({{ line.unit }})<input name="accepted_{{ line.pk }}" type="number" step="{% if line.unit == 'piece' %}1{% else %}0.001{% endif %}" min="0" required></label></div>
 <label>Condition<select name="condition_{{ line.pk }}" required><option value="">Select condition</option><option value="PASS">Acceptable</option><option value="PARTIAL">Partly acceptable</option><option value="FAIL">Unacceptable</option><option value="MISSING">Missing</option></select></label>
 <label><input type="checkbox" name="identity_{{ line.pk }}" value="yes"> Original product identity verified</label>
 <label><input type="checkbox" name="packaging_{{ line.pk }}" value="yes"> Observed packaging condition acceptable</label>

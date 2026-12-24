@@ -1,0 +1,11 @@
+{% extends "core_app/fulfillment_base.html" %}
+{% block title %}Package custody{% endblock %}
+{% block procurement_content %}
+<header class="fulfillment-hero"><div><h1>{% if role == 'OPS' %}Custody dispatch{% elif role == 'QA' %}Custody handoff{% else %}Package pickup{% endif %}</h1><p>Recorded assignment, independent QA offer and driver receipt.</p></div><span class="fulfillment-tag">Synthetic workflow</span></header>
+<nav class="fulfillment-nav" aria-label="Custody workspace navigation">
+{% if role == 'OPS' %}<a href="{% url 'admin_dashboard' %}">Command center</a><a href="{% url 'admin_order_list' %}">Orders</a>{% elif role == 'QA' %}<a href="{% url 'qa_inspection_queue' %}">Inspections</a><a href="{% url 'qa_package_queue' %}">Packaging</a>{% else %}<a href="{% url 'driver_dashboard' %}">Driver dashboard</a>{% endif %}<a href="?" aria-current="page">Custody</a></nav>
+{% include "core_app/includes/fulfillment_filters.html" with list_title="Released orders" %}
+{% for order in page %}<article class="fulfillment-row"><div class="fulfillment-order"><div><h3>Order #{{ order.pk }}</h3><p>{{ order.market.name }}</p></div></div><span class="fulfillment-status" data-status="{{ order.status }}">{{ order.custody_label }}</span><a class="shop-primary" href="{% if role == 'OPS' %}{% url 'custody_ops' order.pk %}{% elif role == 'QA' %}{% url 'custody_qa' order.pk %}{% else %}{% url 'custody_driver' order.pk %}{% endif %}">Open custody</a></article>
+{% empty %}<div class="proc-empty"><i class="fa-solid fa-box" aria-hidden="true"></i><h3>No custody orders in your scope.</h3><p>Released and assigned orders appear when authorized.</p><a class="shop-secondary" href="?">Clear filters</a></div>{% endfor %}
+{% include "core_app/includes/fulfillment_pagination.html" %}</section>
+{% endblock %}

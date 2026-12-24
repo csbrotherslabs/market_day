@@ -1,9 +1,9 @@
 {% extends "qa_app/workspace_base.html" %}
 {% block title %}Quality assurance{% endblock %}
 {% block qa_content %}
-<header class="shop-heading"><div><h1>Quality assurance</h1><p>{% if profile.active and profile.region %}{{ profile.region }} · Inspection and packaging{% else %}No active regional assignment{% endif %}</p></div></header>
-{% if not profile.active or not profile.region %}<div class="shop-notice">Contact operations to activate or assign your inspection region.</div>{% endif %}
-<a class="shop-secondary" href="{% url 'qa_inspection_queue' %}">Assigned inspections</a>
+<header class="shop-heading"><div><h1>Quality assurance</h1><p>{% if scoped_qa %}Approved market assignments · Fulfillment workspace{% elif profile.active and profile.region %}{{ profile.region }} · Inspection and packaging{% else %}No active regional assignment{% endif %}</p></div></header>
+{% if not scoped_qa and not profile.active or not scoped_qa and not profile.region %}<div class="shop-notice">Contact operations to activate or assign your inspection region.</div>{% endif %}
+{% if scoped_qa %}<section class="shop-panel qa-section"><h2>Fulfillment workspace</h2><div class="qa-nav" aria-label="Versioned fulfillment"><a href="{% url 'qa_inspection_queue' %}">Assigned inspections</a><a href="{% url 'qa_exception_queue' %}">Quality exceptions</a><a href="{% url 'qa_package_queue' %}">Packaging</a><a href="{% url 'custody_qa_queue' %}">Custody handoff</a></div></section>{% else %}<a class="shop-secondary" href="{% url 'qa_inspection_queue' %}">Assigned inspections</a>{% endif %}
 <div class="qa-metrics">
 <a class="shop-panel" href="?status=inspect"><span>Awaiting inspection</span><strong>{{ metrics.inspect }}</strong><small>Regional queue</small></a>
 <a class="shop-panel" href="?status=pack"><span>Awaiting packaging</span><strong>{{ metrics.pack }}</strong><small>Regional queue</small></a>

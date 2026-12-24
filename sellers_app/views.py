@@ -633,8 +633,10 @@ def order_detail(request, order_id):
         "CONFIRMED" if any(item.seller_stage == "CONFIRMED" for item in items) else "READY")
     from core_app.procurement_workspace import party_progress
     procurement_progress=party_progress(order,seller_id=seller_profile.pk)
+    from core_app.fulfillment_workspace import party_progress as fulfillment_progress
     return render(request, "sellers_app/order_detail.html", {
         "procurement_progress":procurement_progress,
+        "fulfillment_progress":fulfillment_progress(order),
         "order": order, "seller_items": items, "seller_group": group,
         "own_value": group.subtotal if group else sum((item.line_total for item in items), Decimal("0")),
         "can_confirm": can_act and (group.stage == "PENDING" if group else pending),

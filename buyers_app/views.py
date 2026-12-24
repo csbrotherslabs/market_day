@@ -219,6 +219,8 @@ def order_detail(request, order_id):
     context = detail_context(order, request.user)
     from core_app.procurement_workspace import party_progress
     context["procurement_progress"] = party_progress(order)
+    from core_app.fulfillment_workspace import party_progress as fulfillment_progress
+    context["fulfillment_progress"] = fulfillment_progress(order,buyer=True)
     if context["procurement_progress"] and order.status == "SELLER_CONFIRMED":
         context["status_description"] = "Preparing and coordinating collection before quality inspection."
     context.update({"assignment": getattr(order, "deliveryassignment", None),

@@ -4,6 +4,9 @@ from . import views, api, personnel_views, staff_mfa_views, identity_views, proc
 from . import custody_views
 
 urlpatterns = [
+    path("operations/custody/", custody_views.queue, {"role":"OPS"}, name="custody_ops_queue"),
+    path("quality/custody/", custody_views.queue, {"role":"QA"}, name="custody_qa_queue"),
+    path("delivery/custody/", custody_views.queue, {"role":"DRIVER"}, name="custody_driver_queue"),
     path("operations/custody/<int:order_id>/", custody_views.detail, {"role":"OPS"}, name="custody_ops"),
     path("quality/custody/<int:order_id>/", custody_views.detail, {"role":"QA"}, name="custody_qa"),
     path("delivery/custody/<int:order_id>/", custody_views.detail, {"role":"DRIVER"}, name="custody_driver"),

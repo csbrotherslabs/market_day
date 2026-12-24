@@ -30,7 +30,15 @@ def dashboard(request):
     page = Paginator(queue(request.user, status, query), 20).get_page(request.GET.get("page"))
     params = request.GET.copy()
     params.pop("page", None)
+    from core_app import qa_inspection
+    from core_app.auth_security import email_verified
+    from core_app.staff_mfa import mfa_satisfied
+    from core_app.grants import grants_for
+    scoped_qa=qa_inspection._enabled() and profile.active and email_verified(request.user) and mfa_satisfied(request.user) and grants_for(request.user,"QA").filter(source="APPROVED",scope="MARKET",market__active=True).exists()
+    if scoped_qa and "status" not in request.GET:
+        return redirect("qa_inspection_queue")
     return render(request, "qa_app/dashboard.html", {
+        "scoped_qa":scoped_qa,
         "profile": profile, "metrics": metrics(request.user), "page": page,
         "status": status, "query": query, "page_query": params.urlencode(),
     })

@@ -1,7 +1,7 @@
 {% extends 'adminops_app/workspace_base.html' %}
 {% block title %}Market Day command center{% endblock %}
 {% block ops_content %}
-<header class="shop-heading"><div><h1>Operations command center</h1><p>Monitor marketplace activity and fulfillment queues.</p></div>{% if 'ORDER_READ' in ops_permissions %}<a class="shop-primary" href="{% url 'admin_order_list' %}">Manage orders</a>{% endif %}</header>
+<header class="shop-heading"><div><h1>Operations command center</h1><p>Monitor marketplace activity and fulfillment queues.</p></div>{% if 'ORDER_READ' in ops_permissions %}<a class="shop-primary" href="{% url 'admin_order_list' %}">Manage orders</a>{% endif %}</header>{% if can_fulfillment_qa or can_fulfillment_custody %}<section class="shop-panel ops-section"><h2>Fulfillment operations</h2><div class="ops-quick-links">{% if can_fulfillment_qa %}<a class="shop-secondary" href="{% url 'qa_inspection_ops_queue' %}"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> Inspection operations</a>{% endif %}{% if can_fulfillment_custody %}<a class="shop-secondary" href="{% url 'custody_ops_queue' %}"><i class="fa-solid fa-box" aria-hidden="true"></i> Custody dispatch</a>{% endif %}</div></section>{% endif %}
 <div class="ops-metrics">
 {% if 'ORDER_READ' in ops_permissions %}<a class="shop-panel" href="{% url 'admin_order_list' %}"><span>All orders</span><strong>{{ metrics.orders }}</strong></a>{% endif %}
 {% if 'CASE_READ' in ops_permissions %}<a class="shop-panel" href="{% url 'admin_disputes' %}"><span>Open support cases</span><strong>{{ metrics.open_cases }}</strong></a>{% endif %}
