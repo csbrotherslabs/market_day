@@ -1,9 +1,13 @@
 from django.urls import path
 from . import views, api, personnel_views, staff_mfa_views, identity_views, procurement_views, procurement_spending_views, procurement_exception_views, procurement_handoff_views, qa_inspection_views, quality_exception_views, packaging_views
 
-from . import custody_views, location_views, zone_views, dispatch_views
+from . import custody_views, location_views, zone_views, dispatch_views, tracking_views
 
 urlpatterns = [
+    path("delivery/navigation/<int:order_id>/", tracking_views.driver_page, name="driver_navigation"),
+    path("delivery/navigation/<int:order_id>/<str:action>/", tracking_views.control, name="driver_tracking_control"),
+    path("delivery/tracking/<int:order_id>/", tracking_views.buyer_page, name="buyer_live_tracking"),
+    path("delivery/tracking/<int:order_id>/status/", tracking_views.buyer_status, name="buyer_tracking_status"),
     path("operations/dispatch-planning/", dispatch_views.workspace, name="dispatch_workspace"),
     path("operations/dispatch-planning/<int:run_id>/", dispatch_views.detail, name="dispatch_run"),
     path("delivery/capacity/", dispatch_views.driver_capacity, name="driver_dispatch_capacity"),
