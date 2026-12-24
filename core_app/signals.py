@@ -25,3 +25,12 @@ def stamp_auth_generation(sender, request, user, **kwargs):
     generation = Profile.objects.filter(user=user).values_list("session_generation", flat=True).first()
     if request is not None and generation is not None:
         request.session[SESSION_KEY] = generation
+
+# Withdraw only the signed-out browser's foreground sharing session.
+from django.contrib.auth.signals import user_logged_out
+
+@receiver(user_logged_out)
+def md7_tracking_logout(sender, request, user, **kwargs):
+    if request is not None and user is not None:
+        from core_app.delivery_tracking import revoke_browser
+        revoke_browser(user, request.session.session_key)
