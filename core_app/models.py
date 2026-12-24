@@ -212,6 +212,7 @@ class CheckoutQuote(models.Model):
 
 
 class Order(models.Model):
+    destination_snapshot = models.JSONField(null=True, blank=True, editable=False)
     procurement_version = models.PositiveSmallIntegerField(default=0, editable=False)
     fulfillment_version = models.PositiveSmallIntegerField(default=0, editable=False)
     lifecycle_version = models.PositiveSmallIntegerField(default=0, editable=False)
@@ -1207,3 +1208,37 @@ class GeoLocation(models.Model):
             models.Index(fields=["country", "kind", "latitude", "longitude"], name="md7_location_bbox_idx"),
             models.Index(fields=["owner", "kind"], name="md7_location_owner_idx"),
         ]
+
+
+class DeliveryZone(models.Model):
+    """Governed circular coverage area; versioned terms copied into checkout."""
+    market = models.ForeignKey(Market, on_delete=models.PROTECT, related_name="delivery_zones")
+    label = models.CharField(max_length=100)
+    latitude = models.DecimalField(max_digits=9, decimal_places=6)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6)
+    radius_m = models.PositiveIntegerField()
+    max_accuracy_m = models.PositiveIntegerField(default=100)
+    active = models.BooleanField(default=True)
+    revision = models.PositiveIntegerField(default=1)
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(User, on_delete=models.PROTECT)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(latitude__gte=-90, latitude__lte=90,
+                longitude__gte=-180, longitude__lte=180), name="md7_zone_coordinate_bounds"),
+            models.CheckConstraint(condition=models.Q(radius_m__gte=100, radius_m__lte=100000,
+                max_accuracy_m__gte=1, max_accuracy_m__lte=1000, revision__gte=1), name="md7_zone_valid_limits"),
+            models.CheckConstraint(condition=~models.Q(label=""), name="md7_zone_label_required"),
+        ]
+        indexes = [models.Index(fields=["market", "active"], name="md7_zone_market_active_idx")]
+
+
+class MapUsageDay(models.Model):
+    """Provider-attempt counters, never location, token or user information."""
+    day = models.DateField()
+    endpoint = models.CharField(max_length=24)
+    attempts = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["day", "endpoint"], name="md7_usage_day_endpoint")]
