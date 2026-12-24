@@ -2,9 +2,23 @@ from decimal import Decimal, InvalidOperation
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
-from django.db.models import Q
+from django.db.models import Case, F, Q, Sum, Value, When, IntegerField
 from core_app.decorators import role_required
-from core_app.models import Category, Market, Order, Product, SellerProfile, SellerStore
+from core_app.policies import seller_products, seller_stores, scoped_grants
+from core_app.grants import lock_actor
+from core_app.catalog_policy import eligible_catalog, eligible_stores, legacy_candidates, associate_legacy_offer
+from django.core.exceptions import PermissionDenied
+from core_app.measurements import measurement, offer_measurement, inventory_quantity
+from core_app.ordering import seller_transition
+from core_app.inventory import require_stock_revision, set_seller_stock, pending_reservations
+from core_app.services import (validate_offer_prices, set_seller_offer_prices, record_audit,
+                               create_seller_offer, require_price_revision)
+from django.views.decorators.cache import never_cache
+from .workspace import inventory, stock_metrics, orders_for, order_metrics, stores_for, page_context, OPEN, commercial_inventory, history_context, order_queue_metrics, seller_order_filters, search_seller_orders, seller_order_previews, SELLER_ORDER_FILTERS, EXCEPTIONS
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from core_app.discovery import bounded_id, normalize_query, search_offers
+from core_app.models import Category, Market, Order, Product, SellerProfile, SellerStore, CatalogProduct, OrderItem
 
 
 STORE_TEMPLATES = {
@@ -102,28 +116,52 @@ def _merged_store_values(store, posted=None):
 
 
 @login_required
-@role_required(['SELLER', 'SUPER_USER', 'ADMIN_STAFF'])
+@role_required(['SELLER'])
+@never_cache
 def dashboard(request):
-    seller_profile = _get_seller_profile(request.user)
-    stores = SellerStore.objects.filter(seller=seller_profile).select_related('market').order_by('name')
-    products = Product.objects.filter(seller=seller_profile).select_related('store')[:6]
-    orders = Order.objects.filter(items__seller=seller_profile).distinct()[:8]
-    return render(request, 'sellers_app/dashboard.html', {
-        'seller_profile': seller_profile,
-        'stores': stores,
-        'products': products,
-        'orders': orders,
-        'store_templates': STORE_TEMPLATES,
+    seller = _get_seller_profile(request.user)
+    if not seller.active:
+        raise PermissionDenied
+    products = inventory(seller)
+    orders = orders_for(seller)
+    stores = stores_for(seller)
+    return render(request, "sellers_app/dashboard.html", {
+        "stock": stock_metrics(products), "metrics": order_metrics(orders),
+        "alerts": commercial_inventory(products.filter(stock_state__in=("Low stock", "Out of stock"))).select_related("catalog", "store").order_by("stock_state", "name", "pk")[:6],
+        "orders": seller_order_previews(orders.filter(status__in=OPEN).filter(
+            Q(seller_group_stage__in=("PENDING", "CONFIRMED")) |
+            Q(seller_decomposition_version=0, pending__gt=0) |
+            Q(seller_decomposition_version=0, confirmed__gt=0)), seller)[:6],
+        "stores": stores[:4], "store_count": stores.count(),
     })
 
 
 @login_required
-@role_required(['SELLER', 'SUPER_USER', 'ADMIN_STAFF'])
+@role_required(["SELLER"])
+@never_cache
+def store_list(request):
+    seller = _get_seller_profile(request.user)
+    return render(request, "sellers_app/stores.html", page_context(request, stores_for(seller), 12))
+
+
+@login_required
+@role_required(['SELLER'])
+@transaction.atomic
+@never_cache
 def store_setup(request, store_id=None):
+    if request.method == "POST":
+        lock_actor(request.user)
+        if not scoped_grants(request.user, "SELLER").filter(scope="OWNED").exists():
+            raise PermissionDenied
     seller_profile = _get_seller_profile(request.user)
+    if not seller_profile.active:
+        raise PermissionDenied
     store = None
     if store_id is not None:
-        store = get_object_or_404(SellerStore, id=store_id, seller=seller_profile)
+        rows = seller_stores(request.user)
+        if request.method == "POST":
+            rows = rows.select_for_update(of=("self",), no_key=True)
+        store = get_object_or_404(rows, id=store_id)
 
     markets = Market.objects.filter(active=True).order_by('name')
     selected_template = (
@@ -166,8 +204,14 @@ def store_setup(request, store_id=None):
             errors['name'] = 'Store name is required.'
         if not form_values['market']:
             errors['market'] = 'Market is required.'
-        elif not markets.filter(id=form_values['market']).exists():
+        elif not form_values['market'].isascii() or not form_values['market'].isdigit() or len(form_values['market']) > 18 or not markets.filter(id=form_values['market']).exists():
             errors['market'] = 'Select a valid active market.'
+        if store and "market" not in errors and str(store.market_id) != form_values["market"]:
+            # Store lock precedes its offer locks, matching checkout. No new reservation
+            # can sneak between this check and market update.
+            list(Product.objects.filter(store=store).order_by("pk").select_for_update(of=("self",)).values_list("pk", flat=True))
+            if pending_reservations(product__store=store).exists():
+                errors["market"] = "Cannot move a store with outstanding reservations."
         if not form_values['description']:
             errors['description'] = 'Store description is required.'
 
@@ -232,10 +276,11 @@ def store_setup(request, store_id=None):
 
 
 @login_required
-@role_required(['SELLER', 'SUPER_USER', 'ADMIN_STAFF'])
+@role_required(['SELLER'])
+@never_cache
 def change_store_design(request, store_id):
     seller_profile = _get_seller_profile(request.user)
-    store = get_object_or_404(SellerStore, id=store_id, seller=seller_profile)
+    store = get_object_or_404(seller_stores(request.user), id=store_id)
     current_key = store.template_key or 'fresh_simple'
 
     selected_key = (
@@ -310,181 +355,294 @@ def change_store_design(request, store_id):
 
 
 @login_required
-@role_required(['SELLER', 'SUPER_USER', 'ADMIN_STAFF'])
+@role_required(['SELLER'])
+@never_cache
 def product_list(request):
-    seller_profile = _get_seller_profile(request.user)
-    base_products = Product.objects.filter(seller=seller_profile).select_related('store', 'store__market', 'category')
-    stores = SellerStore.objects.filter(seller=seller_profile).order_by('name')
-
-    query = request.GET.get('q', '').strip()
-    store_id = request.GET.get('store', '').strip()
-    status = request.GET.get('status', 'all')
-    sort = request.GET.get('sort', 'newest')
-
-    products = base_products
+    seller = _get_seller_profile(request.user)
+    if not seller.active:
+        raise PermissionDenied
+    base = inventory(seller)
+    products = commercial_inventory(base).select_related("store", "store__market", "category", "catalog")
+    query = normalize_query(request.GET.get("q", ""))[:100]
+    store_id = request.GET.get("store", "")
+    status = request.GET.get("status", "all")
+    sort = request.GET.get("sort", "newest")
+    errors = []
     if query:
-        products = products.filter(
-            Q(name__icontains=query)
-            | Q(description__icontains=query)
-            | Q(store__name__icontains=query)
-            | Q(category__name__icontains=query)
-        )
-    if store_id.isdigit():
-        products = products.filter(store_id=int(store_id))
-    if status == 'active':
-        products = products.filter(active=True, available_qty__gt=0)
-    elif status == 'out':
-        products = products.filter(available_qty=0)
-    elif status == 'inactive':
-        products = products.filter(active=False)
-
-    if sort == 'name':
-        products = products.order_by('name')
-    elif sort == 'price-low':
-        products = products.order_by('price', '-created_at')
-    elif sort == 'price-high':
-        products = products.order_by('-price', '-created_at')
-    elif sort == 'stock-low':
-        products = products.order_by('available_qty', 'name')
-    else:
-        products = products.order_by('-created_at')
-
-    return render(request, 'sellers_app/products.html', {
-        'products': products,
-        'stores': stores,
-        'query': query,
-        'selected_store': store_id,
-        'status': status,
-        'sort': sort,
-        'result_count': products.count(),
-        'total_products': base_products.count(),
-        'active_products': base_products.filter(active=True, available_qty__gt=0).count(),
-        'out_of_stock_products': base_products.filter(available_qty=0).count(),
-        'inactive_products': base_products.filter(active=False).count(),
+        products = search_offers(products, query)
+    if store_id:
+        parsed = bounded_id(store_id)
+        if parsed is None or not seller_stores(request.user).filter(pk=parsed).exists():
+            errors.append("Select one of your stores.")
+            products = products.none()
+            store_id = ""
+        else:
+            products = products.filter(store_id=parsed)
+            store_id = str(parsed)
+    if status == "active":
+        products = products.filter(active=True)
+    elif status in ("out", "low", "inactive"):
+        products = products.filter(stock_state={"out":"Out of stock","low":"Low stock","inactive":"Inactive"}[status])
+    elif status == "discounted":
+        products = products.filter(active=True, discount_price__gte=0, discount_price__lt=F("price"))
+    elif status == "unmapped":
+        products = products.filter(catalog__isnull=True)
+    elif status == "reserved":
+        products = products.filter(Q(reserved__gt=0) | Q(reservation_review=True))
+    elif status != "all":
+        status = "all"
+    products = products.annotate(stock_priority=Case(
+        When(stock_state="Out of stock", then=Value(0)), When(stock_state="Low stock", then=Value(1)),
+        When(stock_state="In stock", then=Value(2)), default=Value(3), output_field=IntegerField()))
+    sorts = {"name": ("name", "pk"), "price-low": ("current_price", "pk"), "price-high": ("-current_price", "pk"),
+             "stock-low": ("stock_priority", "name", "pk"), "newest": ("-created_at", "-pk")}
+    sort = sort if sort in sorts else "newest"
+    products = products.order_by(*sorts[sort])
+    from django.http import QueryDict
+    params = QueryDict(mutable=True)
+    params.update({"q": query, "store": store_id, "status": status, "sort": sort})
+    return render(request, "sellers_app/products.html", {
+        **page_context(request, products), "page_query": params.urlencode(), "stock": stock_metrics(base),
+        "stores": stores_for(seller), "query": query, "selected_store": store_id, "status": status, "sort": sort,
+        "filter_errors": errors,
     })
 
 
 @login_required
-@role_required(['SELLER', 'SUPER_USER', 'ADMIN_STAFF'])
+@role_required(['SELLER'])
+@transaction.atomic
+@never_cache
 def add_product(request):
+    if request.method == 'POST':
+        lock_actor(request.user)
+        if not scoped_grants(request.user, "SELLER").filter(scope="OWNED").exists():
+            raise PermissionDenied
     seller_profile = _get_seller_profile(request.user)
-    categories = Category.objects.filter(active=True)
-    stores = SellerStore.objects.filter(seller=seller_profile, active=True).select_related('market').order_by('name')
+    if not seller_profile.active:
+        raise PermissionDenied
+    stores = eligible_stores().filter(seller=seller_profile).select_related('market').order_by('name')
 
     if request.method == 'POST':
-        name = request.POST.get('name', '').strip()
+        catalog_id = request.POST.get('catalog', '')
+        catalog = eligible_catalog().select_for_update(of=("self",)).filter(pk=catalog_id).first() if catalog_id.isascii() and catalog_id.isdigit() and len(catalog_id) <= 18 else None
         price = request.POST.get('price', '').strip()
-        unit = request.POST.get('unit', 'piece').strip()
         available_qty = request.POST.get('available_qty', '0').strip()
         description = request.POST.get('description', '').strip()
-        category_id = request.POST.get('category') or None
         store_id = request.POST.get('store') or None
 
-        store = SellerStore.objects.filter(id=store_id, seller=seller_profile, active=True).first() if store_id else None
+        store = eligible_stores().filter(id=store_id, seller=seller_profile).first() if store_id and str(store_id).isascii() and str(store_id).isdigit() and len(str(store_id)) <= 18 else None
         if not stores.exists():
             messages.error(request, 'Create a store before adding products.')
         elif not store:
             messages.error(request, 'Select one of your stores.')
-        elif not name or not price:
-            messages.error(request, 'Name and price are required.')
+        elif not catalog or not price or request.FILES:
+            messages.error(request, 'Select an approved catalog product and enter a price. Custom images are not accepted.')
         else:
             try:
-                parsed_price = Decimal(price)
-                parsed_qty = int(available_qty or 0)
-                if parsed_price < 0 or parsed_qty < 0:
-                    raise ValueError
-            except (InvalidOperation, ValueError):
-                messages.error(request, 'Enter a valid non-negative price and quantity.')
+                parsed_price, discount = validate_offer_prices(price, request.POST.get("discount_price"))
+                parsed_qty = inventory_quantity(available_qty or "0", measurement(catalog.unit, catalog.code))
+            except (InvalidOperation, ValueError, ValidationError) as exc:
+                messages.error(request, str(exc) if isinstance(exc, (ValueError, ValidationError)) else 'Enter valid price and inventory quantities.')
             else:
                 product = Product(
                     seller=seller_profile,
                     store=store,
-                    category_id=category_id,
-                    name=name,
+                    catalog=catalog,
+                    category=catalog.category,
+                    name=catalog.name,
                     description=description,
                     price=parsed_price,
-                    unit=unit,
+                    discount_price=discount,
+                    unit=catalog.unit,
                     available_qty=parsed_qty,
                     active=True,
                 )
-                if request.FILES.get('image'):
-                    product.image = request.FILES['image']
-                product.save()
+                create_seller_offer(request.user, product)
                 messages.success(request, f'Product added to {store.name}.')
                 return redirect('seller_products')
 
-    return render(request, 'sellers_app/add_product.html', {'categories': categories, 'stores': stores})
+    catalog_products = list(eligible_catalog().select_related("category").order_by("name", "pk"))
+    for item in catalog_products:
+        rule = measurement(item.unit, item.code)
+        item.purchase_minimum = rule.minimum
+        item.purchase_increment = rule.increment
+    return render(request, 'sellers_app/add_product.html', {
+        'catalog_products': catalog_products, 'stores': stores,
+        'values': {key: request.POST.get(key, '') for key in ('store','catalog','price','discount_price','available_qty','description')} if request.method == 'POST' else {'available_qty': '0'},
+    })
 
 
 @login_required
-@role_required(['SELLER', 'SUPER_USER', 'ADMIN_STAFF'])
+@role_required(['SELLER'])
+@transaction.atomic
+@never_cache
 def edit_product(request, product_id):
+    if request.method == 'POST':
+        lock_actor(request.user)
+        if not scoped_grants(request.user, "SELLER").filter(scope="OWNED").exists():
+            raise PermissionDenied
     seller_profile = _get_seller_profile(request.user)
-    product = get_object_or_404(Product, id=product_id, seller=seller_profile)
+    if not seller_profile.active:
+        raise PermissionDenied
+    products = seller_products(request.user).select_related("catalog", "store", "category")
+    if request.method == "POST":
+        products = products.select_for_update(of=("self",))
+    product = get_object_or_404(products, id=product_id)
     categories = Category.objects.filter(active=True)
-    stores = SellerStore.objects.filter(seller=seller_profile, active=True).select_related('market').order_by('name')
+    stores = eligible_stores().filter(seller=seller_profile).select_related('market').order_by('name')
 
     if request.method == 'POST':
+        if request.POST.get("action") == "associate_catalog":
+            catalog_id = request.POST.get("catalog", "")
+            try:
+                if request.FILES or not catalog_id.isascii() or not catalog_id.isdigit() or len(catalog_id) > 18:
+                    raise ValueError("Choose a valid catalog identity.")
+                associate_legacy_offer(request.user, product.pk, catalog_id)
+            except ValueError as exc:
+                messages.error(request, str(exc))
+            else:
+                messages.success(request, "Catalog identity associated. Price and stock are unchanged.")
+            return redirect("edit_product", product_id=product.pk)
         store_id = request.POST.get('store') or None
-        store = SellerStore.objects.filter(id=store_id, seller=seller_profile, active=True).first() if store_id else None
-        if not store:
+        store = eligible_stores().filter(id=store_id, seller=seller_profile).first() if store_id and str(store_id).isascii() and str(store_id).isdigit() and len(str(store_id)) <= 18 else None
+        if request.FILES:
+            messages.error(request, 'Custom product images are not accepted.')
+        elif not store:
             messages.error(request, 'Select one of your stores.')
         else:
             try:
-                parsed_price = Decimal(request.POST.get('price', product.price))
-                parsed_qty = int(request.POST.get('available_qty', product.available_qty) or 0)
-                if parsed_price < 0 or parsed_qty < 0:
-                    raise ValueError
-            except (InvalidOperation, ValueError):
-                messages.error(request, 'Enter a valid non-negative price and quantity.')
+                require_price_revision(product, request.POST.get("price_revision"))
+                parsed_price, discount = validate_offer_prices(request.POST.get("price", product.price), request.POST.get("discount_price", product.discount_price))
+                if product.catalog_id and request.POST.get("active") == "on" and not eligible_catalog().filter(
+                        pk=product.catalog_id, unit=product.unit, category_id=product.category_id).exists():
+                    raise ValueError("Catalog identity is unavailable or inconsistent. Deactivate the listing and contact support.")
+                rule = offer_measurement(product)
+                parsed_qty = inventory_quantity(request.POST.get("available_qty", product.available_qty), rule)
+                require_stock_revision(product, request.POST.get("stock_revision"), request.POST.get("stock_before"))
+                if store.pk != product.store_id and pending_reservations(product=product).exists():
+                    raise ValueError("Cannot move stock with a pending reservation.")
+            except (InvalidOperation, ValueError, ValidationError) as exc:
+                messages.error(request, str(exc) if isinstance(exc, (ValueError, ValidationError)) else 'Enter valid price and inventory quantities.')
             else:
-                product.store = store
-                product.name = request.POST.get('name', product.name).strip()
-                product.price = parsed_price
-                product.unit = request.POST.get('unit', product.unit).strip()
-                product.available_qty = parsed_qty
-                product.description = request.POST.get('description', product.description).strip()
-                product.category_id = request.POST.get('category') or None
-                product.active = request.POST.get('active') == 'on'
-                if request.FILES.get('image'):
-                    product.image = request.FILES['image']
-                product.save()
-                messages.success(request, 'Product updated successfully.')
-                return redirect('seller_products')
+                try:
+                    with transaction.atomic():
+                        if product.store_id != store.pk or product.active != (request.POST.get("active") == "on"):
+                            record_audit(request.user, "product.listing.updated", product)
+                        product.store = store
+                        product.description = request.POST.get('description', product.description).strip()
+                        product.active = request.POST.get('active') == 'on'
+                        product.save(update_fields=["store", "description", "active"])
+                        set_seller_stock(request.user, product.pk, parsed_qty, expected_revision=request.POST.get("stock_revision"),
+                                         expected_qty=request.POST.get("stock_before"))
+                        set_seller_offer_prices(request.user, product.pk, parsed_price, discount,
+                                                expected_revision=request.POST.get("price_revision"))
+                except (ValidationError, ValueError) as exc:
+                    messages.error(request, str(exc))
+                    product.refresh_from_db()
+                else:
+                    messages.success(request, 'Product updated successfully.')
+                    return redirect('seller_products')
 
     return render(request, 'sellers_app/edit_product.html', {
         'product': product,
+        **history_context(product),
+        'pending_qty': pending_reservations(product=product, seller=product.seller, unit_snapshot=product.unit).aggregate(total=Sum('reserved_qty'))['total'] or Decimal('0'),
+        'reservation_review': pending_reservations(product=product, seller=product.seller).exclude(unit_snapshot=product.unit).exists(),
+        'stock_step': '0.001' if product.unit in ('kg', 'litre') else '1',
         'categories': categories,
+        'legacy_candidates': legacy_candidates(product) if not product.catalog_id and not OrderItem.objects.filter(product=product).exists() else [],
         'stores': stores,
     })
 
 
 @login_required
-@role_required(['SELLER', 'SUPER_USER', 'ADMIN_STAFF'])
+@role_required(['SELLER'])
+@never_cache
 def order_list(request):
-    seller_profile = _get_seller_profile(request.user)
-    orders = Order.objects.filter(items__seller=seller_profile).distinct()
-    return render(request, 'sellers_app/orders.html', {'orders': orders})
+    seller = _get_seller_profile(request.user)
+    if not seller.active:
+        raise PermissionDenied
+    orders = orders_for(seller)
+    status = request.GET.get("status", "all")
+    if status not in SELLER_ORDER_FILTERS:
+        status = "all"
+    search = request.GET.get("q", "").strip()[:100]
+    selected = search_seller_orders(seller_order_filters(orders, status), seller, search)
+    return render(request, "sellers_app/orders.html", {
+        **page_context(request, seller_order_previews(selected, seller)),
+        "status": status, "search": search, "filters": SELLER_ORDER_FILTERS,
+        "metrics": order_queue_metrics(orders),
+    })
 
 
 @login_required
-@role_required(['SELLER', 'SUPER_USER', 'ADMIN_STAFF'])
+@role_required(['SELLER'])
+@transaction.atomic
+@never_cache
 def order_detail(request, order_id):
+    if request.method == "POST":
+        lock_actor(request.user)
+        if not scoped_grants(request.user, "SELLER").filter(scope="OWNED").exists():
+            raise PermissionDenied
     seller_profile = _get_seller_profile(request.user)
-    order = get_object_or_404(Order.objects.filter(items__seller=seller_profile).distinct(), id=order_id)
-    if request.method == 'POST':
-        action = request.POST.get('action')
-        if action == 'confirm':
-            order.status = 'SELLER_CONFIRMED'
-            order.save(update_fields=['status'])
-            messages.success(request, 'Order confirmed and moved to seller confirmed.')
-        elif action == 'qa_pending':
-            order.status = 'QA_PENDING'
-            order.save(update_fields=['status'])
-            messages.success(request, 'Order sent to QA queue.')
-        elif action == 'cancel':
-            order.status = 'CANCELLED'
-            order.save(update_fields=['status'])
-            messages.success(request, 'Order cancelled.')
-        return redirect('seller_order_detail', order_id=order.id)
-    return render(request, 'sellers_app/order_detail.html', {'order': order})
+    if not seller_profile.active:
+        raise PermissionDenied
+    orders = Order.objects.filter(pk__in=Order.objects.filter(items__seller=seller_profile).values("pk"))
+    if request.method == "POST":
+        orders = orders.select_for_update()
+    order = get_object_or_404(orders, pk=order_id)
+    if request.method == "POST":
+        # New forms carry the master revision and the seller's own stage. The
+        # existing command remains authoritative and old clients remain compatible.
+        expected_revision = request.POST.get("expected_revision")
+        expected_stage = request.POST.get("expected_stage")
+        if expected_revision is not None and expected_revision != str(order.lifecycle_revision):
+            messages.error(request, "Order changed. Reload and review before taking action.")
+            return redirect("seller_order_detail", order_id=order.pk)
+        if expected_stage is not None:
+            actual_stage = order.seller_orders.filter(seller=seller_profile).values_list("stage", flat=True).first()
+            if actual_stage != expected_stage:
+                messages.error(request, "Your preparation stage changed. Review the current order.")
+                return redirect("seller_order_detail", order_id=order.pk)
+        try:
+            with transaction.atomic():
+                changed = seller_transition(order, seller_profile, request.POST.get("action"), actor=request.user)
+                if changed:
+                    record_audit(request.user, "order.seller.transition", order)
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(request, "Order updated.")
+        return redirect("seller_order_detail", order_id=order.pk)
+    group = None
+    own_items = order.items.filter(seller=seller_profile)
+    if order.seller_decomposition_version:
+        group = order.seller_orders.filter(seller=seller_profile).first()
+    # Every displayed line is scoped to this seller even if a recorded group
+    # is incomplete. An inconsistent group disables actions, never widens scope.
+    items = list(own_items.select_related("product", "product__catalog").order_by("pk"))
+    open_order = order.status in OPEN
+    pending = any(item.seller_stage == "PENDING" for item in items)
+    group_consistent = (not order.seller_decomposition_version or (
+        group is not None and bool(items) and group.subtotal == sum(
+            (item.line_total for item in items), Decimal("0")) and
+        all(item.seller_order_id == group.pk for item in items) and
+        (group.stage == "CANCELLED" or all(item.seller_stage == group.stage for item in items))))
+    can_act = open_order and group_consistent
+    own_stage = group.stage if group else ("PENDING" if pending else
+        "CONFIRMED" if any(item.seller_stage == "CONFIRMED" for item in items) else "READY")
+    from core_app.procurement_workspace import party_progress
+    procurement_progress=party_progress(order,seller_id=seller_profile.pk)
+    from core_app.fulfillment_workspace import party_progress as fulfillment_progress
+    return render(request, "sellers_app/order_detail.html", {
+        "procurement_progress":procurement_progress,
+        "fulfillment_progress":fulfillment_progress(order),
+        "order": order, "seller_items": items, "seller_group": group,
+        "own_value": group.subtotal if group else sum((item.line_total for item in items), Decimal("0")),
+        "can_confirm": can_act and (group.stage == "PENDING" if group else pending),
+        "can_handoff": can_act and (group.stage == "CONFIRMED" if group else ((not pending or order.status == "SELLER_CONFIRMED") and any(item.seller_stage != "READY" for item in items))),
+        "can_cancel": can_act and not order.procurement_version and not order.items.exclude(seller=seller_profile).exists(),
+        "own_stage": own_stage, "group_consistent": group_consistent, "is_exception": order.status in EXCEPTIONS,
+        "can_contact_operations": order.status in EXCEPTIONS or not group_consistent,
+    })
+

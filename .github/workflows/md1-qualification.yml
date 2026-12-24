@@ -1,0 +1,155 @@
+name: Market Day release qualification
+
+on:
+  pull_request:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: md1-qualification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qualification:
+    name: PostgreSQL, browser and dependency qualification
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: md1_ci
+          POSTGRES_USER: md1_ci
+          POSTGRES_PASSWORD: md1-ci-only-not-production
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U md1_ci -d md1_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DJANGO_ENV: test
+      DJANGO_DEBUG: "0"
+      DJANGO_SECRET_KEY: synthetic-md1-ci-only-not-for-production-98765432101234567890
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,testserver
+      DB_ENGINE: postgresql
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: md1_ci
+      POSTGRES_USER: md1_ci
+      POSTGRES_PASSWORD: md1-ci-only-not-production
+      CELERY_BROKER_URL: redis://127.0.0.1:6379/0
+      CELERY_RESULT_BACKEND: redis://127.0.0.1:6379/1
+      EMAIL_BACKEND: django.core.mail.backends.locmem.EmailBackend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install project and acceptance tools
+        run: |
+          python -m pip install -r requirements.txt playwright pip-audit
+          python -m pip check
+      - name: Django checks and clean PostgreSQL migration
+        run: |
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+          python manage.py migrate --noinput
+          python manage.py migrate --check
+      - name: Synthetic production settings check
+        env:
+          DJANGO_ENV: production
+          DJANGO_ALLOWED_HOSTS: example.invalid
+          DJANGO_CSRF_TRUSTED_ORIGINS: https://example.invalid
+          EMAIL_HOST: smtp.example.invalid
+        run: |
+          python - <<'PY'
+          import os
+          os.environ.setdefault("DJANGO_SETTINGS_MODULE", "marketflow_project.settings")
+          from cryptography.fernet import Fernet
+          os.environ["STAFF_MFA_KEY"] = Fernet.generate_key().decode()
+          import django
+          django.setup()
+          from django.core.checks import run_checks, WARNING
+          findings = run_checks(include_deployment_checks=True)
+          for finding in findings:
+              print(finding)
+          # Preload enrollment is intentionally deferred; do not suppress other findings.
+          if any(f.level >= WARNING and f.id != "security.W021" for f in findings):
+              raise SystemExit("Unexpected deployment check findings")
+          PY
+      - name: Functional and PostgreSQL concurrency acceptance
+        run: python manage.py test core_app.tests --noinput
+      - name: Seed isolated demonstration database and enforce budgets
+        env:
+          DJANGO_ENV: development
+          DJANGO_DEBUG: "1"
+        run: |
+          python manage.py seed_marketplace_demo --confirm-demo-database
+          python manage.py seed_product_catalog
+          python manage.py marketplace_acceptance --enforce-demo-budget
+          python manage.py check_communication_readiness --require-postgresql
+      - name: PostgreSQL, Redis and Celery smoke
+        env:
+          DJANGO_ENV: development
+        run: |
+          python -m celery -A marketflow_project worker --pool=solo --loglevel=WARNING >/tmp/md1-worker.log 2>&1 &
+          worker=$!
+          trap 'kill "$worker" 2>/dev/null || true; wait "$worker" 2>/dev/null || true' EXIT
+          ready=0
+          for attempt in $(seq 1 12); do
+            if python -m celery -A marketflow_project inspect ping --timeout=2; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          test "$ready" = 1
+          python manage.py infrastructure_smoke
+      - name: Mock communication broker and worker acceptance
+        env:
+          MD8_WORKER_ACCEPTANCE: "1"
+        run: python manage.py test core_app.md8_worker_acceptance --noinput
+      - name: Install Chromium
+        run: python -m playwright install --with-deps chromium
+      - name: Integrated responsive browser acceptance
+        run: >-
+          python manage.py test
+          core_app.workspace_browser_acceptance
+          core_app.shopping_browser_acceptance
+          core_app.buyer_browser_acceptance
+          core_app.release_browser_acceptance
+          core_app.staff_browser_acceptance
+          core_app.identity_browser_acceptance
+          core_app.discovery_browser_acceptance
+          core_app.commercial_browser_acceptance
+          core_app.seller_order_browser_acceptance
+          core_app.order_experience_browser_acceptance
+          core_app.procurement_browser_acceptance
+          core_app.fulfillment_browser_acceptance
+          core_app.location_browser_acceptance
+          core_app.logistics_browser_acceptance
+          core_app.md8_communication_browser_acceptance
+          --noinput
+      - name: Mocked Mapbox overlay contract
+        run: node --test core_app/tests/js/test_md7_mapbox_overlay.cjs
+      - name: Dependency vulnerability audit
+        if: ${{ !cancelled() }}
+        run: python -m pip_audit --progress-spinner off

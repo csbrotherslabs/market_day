@@ -1,0 +1,18 @@
+{% extends 'public_base.html' %}
+{% block title %}{{ market.name }} · Market Day{% endblock %}
+{% block content %}
+<section class="marketplace">
+  <header class="listing-head">
+    <a class="text-link" href="{% url 'home' %}">Marketplace</a>
+    <h1>{{ market.name }}</h1>
+    <p>{{ market.city }} · {{ market.region }}</p>
+  </header>
+  <div class="listing-grid">
+    {% for product in products %}
+      {% include 'core_app/includes/product_card.html' %}
+    {% empty %}
+      <p>No available products in this market yet.</p>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}
