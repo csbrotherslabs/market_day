@@ -1143,3 +1143,62 @@ class CustodyIssue(models.Model):
     notes = models.CharField(max_length=500, blank=True)
     key = models.UUIDField(unique=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class GeoLocation(models.Model):
+    """MD7 confirmed-location foundation; not a route, order address or GPS observation."""
+    class Kind(models.TextChoices):
+        BUYER = "BUYER", "Buyer address"
+        STORE = "STORE", "Seller store"
+        MARKET = "MARKET", "Market"
+        COLLECTION = "COLLECTION", "Collection point"
+        QA = "QA", "QA center"
+        HUB = "HUB", "Distribution hub"
+
+    class Source(models.TextChoices):
+        PIN = "PIN", "Manually selected pin"
+        GPS = "GPS", "Device location selected by user"
+        SEARCH = "SEARCH", "Search result selected by user"
+
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, null=True, blank=True, related_name="geo_locations")
+    store = models.ForeignKey(SellerStore, on_delete=models.CASCADE, null=True, blank=True, related_name="geo_locations")
+    market = models.ForeignKey(Market, on_delete=models.PROTECT, null=True, blank=True, related_name="geo_locations")
+    country = models.ForeignKey(Country, on_delete=models.PROTECT)
+    region = models.CharField(max_length=120, blank=True)
+    district = models.CharField(max_length=120, blank=True)
+    city = models.CharField(max_length=120, blank=True)
+    community = models.CharField(max_length=120, blank=True)
+    label = models.CharField(max_length=100)
+    address = models.CharField(max_length=255, blank=True)
+    landmark = models.CharField(max_length=255, blank=True)
+    digital_address = models.CharField(max_length=40, blank=True)
+    instructions = models.CharField(max_length=500, blank=True)
+    latitude = models.DecimalField(max_digits=9, decimal_places=6)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6)
+    source = models.CharField(max_length=8, choices=Source.choices)
+    # Accuracy is user/device reported, never proof of physical presence.
+    accuracy_m = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    confirmed_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=(
+                models.Q(kind="BUYER", owner__isnull=False, store__isnull=True, market__isnull=True) |
+                models.Q(kind="STORE", owner__isnull=True, store__isnull=False, market__isnull=True) |
+                models.Q(kind__in=("MARKET", "COLLECTION", "QA", "HUB"), owner__isnull=True, store__isnull=True, market__isnull=False)
+            ), name="md7_location_exact_scope"),
+            models.CheckConstraint(condition=models.Q(latitude__gte=-90, latitude__lte=90, longitude__gte=-180, longitude__lte=180),
+                                   name="md7_location_coordinate_bounds"),
+            models.CheckConstraint(condition=models.Q(source__in=("PIN", "GPS", "SEARCH")) & (
+                models.Q(accuracy_m__isnull=True) | models.Q(source="GPS", accuracy_m__gte=0, accuracy_m__lte=99999999)),
+                name="md7_location_source_accuracy"),
+            models.CheckConstraint(condition=~models.Q(label=""), name="md7_location_label_required"),
+            models.UniqueConstraint(fields=["store"], condition=models.Q(kind="STORE"), name="md7_one_store_location"),
+            models.UniqueConstraint(fields=["market"], condition=models.Q(kind="MARKET"), name="md7_one_market_location"),
+        ]
+        indexes = [
+            models.Index(fields=["country", "kind", "latitude", "longitude"], name="md7_location_bbox_idx"),
+            models.Index(fields=["owner", "kind"], name="md7_location_owner_idx"),
+        ]
