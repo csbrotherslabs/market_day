@@ -1,9 +1,11 @@
 from django.urls import path
 from . import views, api, personnel_views, staff_mfa_views, identity_views, procurement_views, procurement_spending_views, procurement_exception_views, procurement_handoff_views, qa_inspection_views, quality_exception_views, packaging_views
 
-from . import custody_views, location_views
+from . import custody_views, location_views, zone_views
 
 urlpatterns = [
+    path("operations/delivery-zones/", zone_views.zones, name="delivery_zones"),
+    path("operations/delivery-zones/<int:zone_id>/", zone_views.zones, name="delivery_zone_edit"),
     path("account/locations/", location_views.locations, name="geo_locations"),
     path("account/locations/new/", location_views.edit, name="geo_location_new"),
     path("account/locations/lookup/", location_views.lookup, name="geo_location_lookup"),
