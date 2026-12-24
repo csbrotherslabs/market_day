@@ -1,6 +1,6 @@
 {% extends "core_app/fulfillment_base.html" %}
 {% block title %}Dispatch planning{% endblock %}
-{% block procurement_content %}
+{% block procurement_content %}<p><a class="shop-secondary" href="{% url 'logistics_command' %}{% if market %}?market={{ market.pk }}{% endif %}">Logistics command center</a></p>
 <header class="fulfillment-hero"><div><h1>Dispatch planning</h1><p>Group compatible released orders at a confirmed common pickup. Each order keeps its own custody handoff.</p></div></header>
 <section class="shop-panel proc-panel"><form method="get"><label for="market">Market</label><select id="market" name="market" required><option value="">Choose market</option>{% for m in markets %}<option value="{{ m.pk }}" {% if market.pk == m.pk %}selected{% endif %}>{{ m.name }}</option>{% endfor %}</select><button class="shop-secondary">Load candidates</button></form></section>
 {% if market %}<section class="shop-panel proc-panel"><h2>Plan delivery run</h2><form method="post">{% csrf_token %}<input type="hidden" name="market" value="{{ market.pk }}"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="action" value="create">
