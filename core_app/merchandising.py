@@ -15,6 +15,10 @@ def scoped_markets(request):
     markets = ghana_markets()
     if loc['country'] and loc['country'].casefold() not in ('ghana', 'gh'):
         return markets.none()
+    from core_app.geo_discovery import request_nearby_ids
+    ids = request_nearby_ids(request)
+    if ids is not None:
+        return markets.filter(pk__in=ids)
     if loc['city']:
         markets = markets.filter(city__iexact=loc['city'])
     if loc['region']:
@@ -55,10 +59,11 @@ def homepage_context(request):
             by_category[item.category_id] = item.image
     for category in categories:
         category.catalog_image = by_category.get(category.pk)
+    from core_app.geo_discovery import rank_markets
     return {
         'selected_city': loc['city'], 'selected_region': loc['region'],
         'location_set': any(loc.values()), 'no_city_match': bool(any(loc.values()) and not markets.exists()),
-        'markets': markets.order_by('name')[:8],
+        'markets': rank_markets(request, markets)[:8],
         'categories': categories,
         # Preserve eight entries on the animated daily rail; cap the remaining
         # homepage previews at five. Full collections remain available via See all.
