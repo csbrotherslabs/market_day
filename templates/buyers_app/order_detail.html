@@ -9,7 +9,7 @@
   {% if fulfillment_progress %}{% include "core_app/includes/fulfillment_party_progress.html" with progress=fulfillment_progress %}{% endif %}
 {% if procurement_progress %}{% include "core_app/includes/procurement_party_progress.html" with progress=procurement_progress party="BUYER" %}{% endif %}
   {% include "buyers_app/includes/order_progress.html" %}
-  {% if order.fulfillment_version and order.status == 'OUT_FOR_DELIVERY' and order.destination_snapshot %}<p><a class="shop-primary" href="{% url 'buyer_live_tracking' order.pk %}">Live delivery updates</a></p>{% endif %}
+  {% if order.fulfillment_version %}<p><a class="shop-primary" href="{% url 'buyer_live_tracking' order.pk %}">Track delivery journey</a></p>{% endif %}
   <div class="shop-layout md-order-layout">
     <div class="shop-stack">
       <section class="shop-panel shop-section md-products"><div class="shop-section-head"><h2>Ordered products</h2><span class="md-meta">{{ recorded_items|length }} product{{ recorded_items|length|pluralize }}</span></div>
