@@ -130,8 +130,8 @@ def _owned(state, d, user, session_key, nonce):
 
 
 @transaction.atomic
-def start(actor, order_id, session_key, consent):
-    if consent is not True:
+def start(actor, order_id, session_key, consent, ops_consent=False):
+    if consent is not True or type(ops_consent) is not bool:
         raise ValidationError("Explicit consent required.")
     # Match custody mutation lock order. No private coordinate accepted before scope check.
     fresh = User.objects.select_for_update().get(pk=actor.pk)
@@ -143,7 +143,7 @@ def start(actor, order_id, session_key, consent):
     now = time.time()
     state = {"dispatch": d.pk, "version": d.version, "generation": fresh.profile.session_generation,
              "binding": binding(session_key), "nonce": uuid4().hex, "expires": now + SESSION_SECONDS,
-             "started": now, "seq": 0, "sample": None}
+             "started": now, "seq": 0, "sample": None, "ops_consent": ops_consent}
     def replace(old):
         if old and now - old.get("started", 0) < 5:
             raise ValidationError("Wait before starting another session.")
