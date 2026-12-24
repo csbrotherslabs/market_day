@@ -20,7 +20,7 @@ def visible_plans(user, *, operations=False):
     rows=qa.visible_plans(user,operations=operations).filter(submission__result="APPROVED")
     if not operations:
         rows=rows.filter(submission__inspector=user)
-    return rows.filter(order__status__in=("QA_APPROVED","DRIVER_PENDING_ASSIGNMENT","DISPUTED"))
+    return rows.filter(order__status__in=("QA_APPROVED","DRIVER_PENDING_ASSIGNMENT","DRIVER_ASSIGNED","OUT_FOR_DELIVERY","DELIVERED","DISPUTED"))
 
 
 def _lock(actor,plan_id):

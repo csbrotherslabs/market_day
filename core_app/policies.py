@@ -40,7 +40,10 @@ def seller_stores(user):
 def driver_assignments(user):
     if not user.is_authenticated:
         return DeliveryAssignment.objects.none()
+    from core_app.custody import driver_applications, enabled
+    market_scope = driver_applications().filter(user_id=user.pk,market_id=OuterRef("order__market_id"))
     return DeliveryAssignment.objects.filter(driver_id=user.pk).filter(
+        Q(order__fulfillment_version=0) | (Q(Exists(market_scope)) if enabled() else Q(pk__in=[])),
         Exists(scoped_grants(user, "DRIVER").filter(scope="ASSIGNED")),
         Q(driver__driverprofile__isnull=True) | Q(driver__driverprofile__active=True),
     )

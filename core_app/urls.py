@@ -1,7 +1,12 @@
 from django.urls import path
 from . import views, api, personnel_views, staff_mfa_views, identity_views, procurement_views, procurement_spending_views, procurement_exception_views, procurement_handoff_views, qa_inspection_views, quality_exception_views, packaging_views
 
+from . import custody_views
+
 urlpatterns = [
+    path("operations/custody/<int:order_id>/", custody_views.detail, {"role":"OPS"}, name="custody_ops"),
+    path("quality/custody/<int:order_id>/", custody_views.detail, {"role":"QA"}, name="custody_qa"),
+    path("delivery/custody/<int:order_id>/", custody_views.detail, {"role":"DRIVER"}, name="custody_driver"),
     path("quality/packaging/", packaging_views.queue, name="qa_package_queue"),
     path("quality/packaging/<int:plan_id>/", packaging_views.detail, name="qa_package_detail"),
     path("quality/packaging/<int:plan_id>/label/<int:package_id>/", packaging_views.label, name="qa_package_label"),

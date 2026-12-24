@@ -1,0 +1,32 @@
+{% extends "core_app/procurement_base.html" %}
+{% block title %}Package custody{% endblock %}
+{% block procurement_content %}
+<p><a class="shop-secondary" href="{% if role == 'OPS' %}{% url 'admin_order_detail' order.pk %}{% elif role == 'QA' %}{% url 'qa_package_detail' order.inspection_plan.pk %}{% else %}{% url 'driver_assignment_detail' dispatch.assignment_id %}{% endif %}">Back to order workspace</a></p>
+<header class="shop-heading"><div><h1>Order #{{ order.pk }} · Package custody</h1><p>{{ order.market.name }} · {{ order.get_status_display }}</p></div></header>
+{% if dispatch %}
+<section class="shop-panel proc-panel"><h2>Handoff history</h2><p>Assignment version {{ dispatch.version }} · {{ dispatch.assignment.get_status_display }}</p>
+<p>Assigned {{ dispatch.assigned_at }} · {{ dispatch.driver.get_full_name|default:dispatch.driver.username }}</p>
+{% if dispatch.decision %}<p>Driver decision: {% if dispatch.decision.accepted %}Accepted{% else %}Declined{% endif %} · {{ dispatch.decision.created_at }}</p>{% endif %}
+{% if dispatch.offer %}<p>QA verified offer · {{ dispatch.offer.created_at }}</p>{% endif %}
+{% if dispatch.receipt %}<p>Driver independently verified receipt · {{ dispatch.receipt.created_at }}</p>{% endif %}
+{% if dispatch.issue %}<div class="shop-notice">Custody on hold · {{ dispatch.issue.get_reason_display }}</div>{% endif %}
+</section>
+{% endif %}
+{% if history %}<section class="shop-panel proc-panel"><h2>Retained assignment history</h2>{% for entry in history %}<article class="proc-task-row"><div><strong>Version {{ entry.version }} · {{ entry.driver.username }}</strong><p>{{ entry.assigned_at }}</p></div><div>{% if entry.issue %}Held · {{ entry.issue.get_reason_display }}{% elif entry.receipt %}Received{% elif entry.offer %}Offered{% elif entry.decision %}{% if entry.decision.accepted %}Accepted{% else %}Declined{% endif %}{% else %}Assigned{% endif %}</div></article>{% endfor %}</section>{% endif %}
+{% if role == 'OPS' and order.status == 'DRIVER_PENDING_ASSIGNMENT' %}
+<section class="shop-panel proc-panel"><h2>Assign eligible market driver</h2><form method="post" class="proc-form">{% csrf_token %}<input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="revision" value="{{ order.lifecycle_revision }}"><label>Driver<select name="driver" required><option value="">Select driver</option>{% for driver in drivers %}<option value="{{ driver.pk }}">{{ driver.get_full_name|default:driver.username }}</option>{% endfor %}</select></label><button class="shop-primary" name="action" value="dispatch" {% if not drivers %}disabled{% endif %}>Assign driver</button></form></section>
+{% endif %}
+{% if can_decide %}
+<section class="shop-panel proc-panel"><h2>Accept assignment</h2><form method="post" class="proc-form">{% csrf_token %}<input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="version" value="{{ dispatch.version }}"><button class="shop-primary" name="action" value="accept">Accept assignment</button></form>
+<form method="post" class="proc-form">{% csrf_token %}<input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="version" value="{{ dispatch.version }}"><label>Decline reason<select name="reason" required><option value="UNAVAILABLE">Unavailable</option><option value="VEHICLE">Vehicle</option><option value="OTHER">Other</option></select></label><label>Notes<textarea name="notes" maxlength="500"></textarea></label><button class="shop-secondary" name="action" value="decline">Decline assignment</button></form></section>
+{% endif %}
+{% if can_verify %}
+<section class="shop-panel proc-panel"><h2>{% if role == 'QA' %}Offer sealed packages{% else %}Verify physical receipt{% endif %}</h2><p>Scan or manually enter each package UUID and physically observed seal code. Confirm intact condition independently. Do not transfer anything if it differs.</p>
+<form method="post" class="proc-form">{% csrf_token %}<input type="hidden" name="version" value="{{ dispatch.version }}"><input type="hidden" name="key" value="{{ key }}">
+{% for package in packages %}<fieldset class="shop-panel proc-panel"><legend>Package {{ package.position }} · {{ package.get_kind_display }}</legend><label>Scanned identifier<input name="identifier" required maxlength="36" autocomplete="off" autocapitalize="none"></label><label>Observed seal<input name="seal" required maxlength="64" autocomplete="off"></label><label>Seal and condition intact<select name="condition" required><option value="">Verify condition</option><option value="yes">Yes, intact</option><option value="no">No, stop transfer</option></select></label></fieldset>{% endfor %}
+<button class="shop-primary" name="action" value="{% if role == 'QA' %}offer{% else %}receive{% endif %}">{% if role == 'QA' %}Record verified offer{% else %}Confirm physical receipt{% endif %}</button></form></section>
+{% endif %}
+{% if can_issue %}
+<section class="shop-panel proc-panel"><h2>Stop transfer or delivery</h2><form method="post" class="proc-form">{% csrf_token %}<input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="version" value="{{ dispatch.version }}"><label>Reason<select name="reason" required><option value="MISSING">Missing package</option><option value="DAMAGED">Damaged</option><option value="MISMATCH">Identifier mismatch</option><option value="SEAL">Seal issue</option><option value="OTHER">Other</option></select></label><label>Observed package identifier (if available)<input name="identifier" maxlength="36"></label><label>Notes<textarea name="notes" maxlength="500"></textarea></label><button class="shop-secondary" name="action" value="issue">Place custody on hold</button></form></section>
+{% endif %}
+{% endblock %}

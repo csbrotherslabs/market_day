@@ -102,7 +102,7 @@ class PackagingTests(TestCase):
         dispatcher_user=staff("pack-order-ops",self.order.market,"ORDER_READ","ORDER_DISPATCH")
         login(self.client,dispatcher_user)
         url=reverse("admin_order_detail",args=[self.order.pk])
-        self.assertContains(self.client.get(url),"Versioned driver assignment awaits chain-of-custody integration")
+        self.assertContains(self.client.get(url),"Open custody dispatch")
         self.assertEqual(self.client.post(url,{"action":"assign_driver","driver_id":self.actor.pk}).status_code,302)
         self.assertFalse(DeliveryAssignment.objects.filter(order=self.order).exists())
 

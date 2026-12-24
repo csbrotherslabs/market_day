@@ -165,7 +165,9 @@ def order_detail(request, order_id):
             for task in procurement_tasks:
                 task["stage_label"]=procurement_workspace.STAGES[task["work_stage"]][0]
         can_cancel=can_cancel and cancellation_actor(request.user,order) and no_spend_cancellation(order)
+    from core_app.custody import ops_grants
     return render(request, 'adminops_app/order_detail.html', {
+        'can_custody_dispatch': bool(order.fulfillment_version and ops_grants(request.user).filter(market_id=order.market_id).exists()),
         'procurement_tasks':procurement_tasks,
         'can_dispatch':not order.fulfillment_version and ops.at_market(request.user,'ORDER_DISPATCH',order.market_id), 'can_cancel':can_cancel, 'can_dispute':ops.at_market(request.user,'ORDER_DISPUTE',order.market_id), 'can_cases':ops.at_market(request.user,'CASE_READ',order.market_id), 'order': order, 'drivers': list(drivers[:50]) if order.status == "DRIVER_PENDING_ASSIGNMENT" and not order.fulfillment_version else [], 'driver_q':driver_q, 'items': order.items.select_related("product__catalog","seller__user"), 'seller_groups': order.seller_orders.all(),
         'lifecycle_exception': order.lifecycle_events.filter(revision=order.lifecycle_revision, to_status__in=EXCEPTION_STATES).select_related('review').first() if order.status in EXCEPTION_STATES and ops.at_market(request.user,'ORDER_DISPUTE',order.market_id) else None,

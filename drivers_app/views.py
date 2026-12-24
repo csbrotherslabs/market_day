@@ -67,6 +67,9 @@ def assignment_detail(request, assignment_id):
     assignment = get_object_or_404(driver_assignments(request.user).select_related("order__market"), pk=assignment_id)
     if request.method == "POST":
         # Lock barrier shared with operations: order, driver profile, assignment.
+        if assignment.order.fulfillment_version:
+            from django.contrib.auth.models import User
+            User.objects.select_for_update().get(pk=request.user.pk)
         order = get_object_or_404(Order.objects.select_for_update(), pk=assignment.order_id)
         profile = DriverProfile.objects.select_for_update().filter(user=request.user).first()
         if profile and not profile.active:

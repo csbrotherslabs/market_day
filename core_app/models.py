@@ -1091,3 +1091,55 @@ class PackageRelease(models.Model):
     actor = models.ForeignKey(User,on_delete=models.PROTECT,related_name="+")
     key = models.UUIDField(unique=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class CustodyDispatch(models.Model):
+    """Retained assignment identity; never overwritten when a driver declines."""
+    assignment = models.ForeignKey(DeliveryAssignment, on_delete=models.PROTECT, related_name="custody_dispatches")
+    release = models.ForeignKey(PackageRelease, on_delete=models.PROTECT)
+    version = models.PositiveIntegerField()
+    driver = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    dispatcher = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    assigned_at = models.DateTimeField()
+    key = models.UUIDField(unique=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["assignment", "version"], name="custody_dispatch_version")]
+
+
+class CustodyDecision(models.Model):
+    dispatch = models.OneToOneField(CustodyDispatch, on_delete=models.PROTECT, related_name="decision")
+    actor = models.ForeignKey(User, on_delete=models.PROTECT)
+    accepted = models.BooleanField()
+    reason = models.CharField(max_length=16, blank=True)
+    notes = models.CharField(max_length=500, blank=True)
+    key = models.UUIDField(unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class CustodyOffer(models.Model):
+    dispatch = models.OneToOneField(CustodyDispatch, on_delete=models.PROTECT, related_name="offer")
+    actor = models.ForeignKey(User, on_delete=models.PROTECT)
+    observations = models.JSONField()
+    key = models.UUIDField(unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class CustodyReceipt(models.Model):
+    dispatch = models.OneToOneField(CustodyDispatch, on_delete=models.PROTECT, related_name="receipt")
+    offer = models.OneToOneField(CustodyOffer, on_delete=models.PROTECT)
+    actor = models.ForeignKey(User, on_delete=models.PROTECT)
+    observations = models.JSONField()
+    key = models.UUIDField(unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class CustodyIssue(models.Model):
+    REASONS = [(v, v.title()) for v in ("MISSING", "DAMAGED", "MISMATCH", "SEAL", "OTHER")]
+    dispatch = models.OneToOneField(CustodyDispatch, on_delete=models.PROTECT, related_name="issue")
+    actor = models.ForeignKey(User, on_delete=models.PROTECT)
+    reason = models.CharField(max_length=16, choices=REASONS)
+    package_identifier = models.UUIDField(null=True, blank=True)
+    notes = models.CharField(max_length=500, blank=True)
+    key = models.UUIDField(unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)

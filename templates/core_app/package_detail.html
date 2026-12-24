@@ -3,6 +3,7 @@
 {% block procurement_content %}
 <a class="shop-secondary" href="{% if operations %}{% url 'qa_package_ops_queue' %}{% else %}{% url 'qa_package_queue' %}{% endif %}">Back to packaging</a>
 <header class="shop-heading"><div><h1>Order #{{ plan.order_id }} packaging</h1><p>{{ plan.order.market.name }} · {{ plan.order.get_status_display }}</p></div></header>
+{% if not operations and plan.order.status == 'DRIVER_ASSIGNED' %}<p><a class="shop-primary" href="{% url 'custody_qa' plan.order_id %}">Open package handoff</a></p>{% endif %}
 <section class="shop-panel proc-panel"><h2>Approved original lines</h2>{% for line in lines %}<article class="proc-task-row"><div><strong>{{ line.order_item.product_name_snapshot }}</strong><p>Line {{ line.pk }} · Catalog {{ line.catalog_code }} · Seller group {{ line.order_item.seller_order_id }}</p></div><div>{{ line.requested }} {{ line.unit }}</div></article>{% endfor %}</section>
 {% if can_draft %}
 <section class="shop-panel proc-panel"><h2>{% if manifest %}Replace unsealed draft{% else %}Create manifest{% endif %}</h2>
