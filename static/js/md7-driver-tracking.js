@@ -3,7 +3,7 @@
   const root = document.getElementById("driver-tracking");
   if (!root) return;
   const start = document.getElementById("tracking-start"), stop = document.getElementById("tracking-stop"),
-    consent = document.getElementById("tracking-consent"), status = document.getElementById("tracking-status");
+    consent = document.getElementById("tracking-consent"), opsConsent = document.getElementById("tracking-ops-consent"), status = document.getElementById("tracking-status");
   const csrf = root.querySelector("[name=csrfmiddlewaretoken]").value;
   let session = null, watch = null, sequence = 0, sentAt = 0, busy = false, generation = 0, timeout = null;
   const post = async (url, data, keepalive = false) => {
@@ -21,7 +21,7 @@
     if (timeout !== null) clearTimeout(timeout);
     watch = null; timeout = null;
     const previous = session; session = null;
-    start.disabled = false; stop.disabled = true; consent.checked = false;
+    start.disabled = false; stop.disabled = true; consent.checked = false; opsConsent.checked = false;
     status.textContent = message;
     if (previous) post(root.dataset.stop, {session: previous}, true).catch(() => {});
   }
@@ -32,7 +32,7 @@
     const attempt = ++generation;
     start.disabled = true; status.textContent = "Requesting permission…";
     try {
-      const data = await post(root.dataset.start, {consent: true});
+      const data = await post(root.dataset.start, {consent: true, ops_consent: opsConsent.checked});
       if (attempt !== generation || document.hidden) {
         post(root.dataset.stop, {session: data.session}, true).catch(() => {}); return;
       }
