@@ -26,6 +26,8 @@ Targets: February 2027 private alpha, March Ghana pilot, April–May commercial 
 ## MD7 — Geospatial Intelligence, Location Management, Intelligent Delivery, Route Optimization & Live Customer Tracking
 Founder-approved revised plan (2026-12-24), seven batches of ten subtasks. See [MD7 architecture and full subtask plan](../architecture/MD7_INTELLIGENT_LOGISTICS.md).
 
+[ADR-007 — approved Mapbox and PostgreSQL/PostGIS architecture](../architecture/decisions/ADR-007-MAPBOX-GEOSPATIAL.md) governs this and future milestones. A/B retained; C local discovery/zone/quote; D Directions/Matrix/Optimization; E consent-based foreground navigation and Redis/WebSockets; F GL JS buyer/operations maps and search adapter refinements; G Ghana accuracy, coverage, costs, licensing, privacy, PostGIS and device qualification. No live credentials or provider spending in automated tests. Hetzner is preferred pending qualification.
+
 | Batch | Scope |
 |---|---|
 | MD7.A | Geospatial architecture, infrastructure and location governance foundation |
