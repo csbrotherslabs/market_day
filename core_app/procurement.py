@@ -152,6 +152,10 @@ def command(actor, task_id, action, *, revision, key, worker_id=None, reason="")
         raise ValidationError("Assignment changed or requires review.")
     if not ops and (not active or active.worker_id != fresh.pk):
         raise PermissionDenied("Task unavailable.")
+    if active and action in ("WITHDRAW", "REASSIGN"):
+        from core_app.models import ProcurementAuthorization
+        if ProcurementAuthorization.objects.filter(assignment=active, revocation__isnull=True).exists():
+            raise ValidationError("Revoke unused authorization or reconcile retained procurement evidence first.")
     now = timezone.now()
     if action in ("ASSIGN", "REASSIGN"):
         if (action == "ASSIGN" and task.status != "PENDING") or (action == "REASSIGN" and (not active or active.worker_id == worker_id)):

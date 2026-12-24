@@ -591,14 +591,14 @@ class OperationalCapability(models.Model):
     CODES = [(key, key.replace("_", " ").title()) for key in (
         "ORDER_READ", "ORDER_DISPATCH", "ORDER_CANCEL", "ORDER_DISPUTE",
         "EVIDENCE_READ", "CASE_READ", "CASE_DECIDE", "MARKET_READ",
-        "PEOPLE_READ", "CATALOG_READ", "CATALOG_REVIEW", "AUDIT_READ", "PROCUREMENT_READ", "PROCUREMENT_ASSIGN")]
+        "PEOPLE_READ", "CATALOG_READ", "CATALOG_REVIEW", "AUDIT_READ", "PROCUREMENT_READ", "PROCUREMENT_ASSIGN", "PROCUREMENT_AUTHORIZE", "PROCUREMENT_VERIFY")]
     grant = models.ForeignKey(RoleGrant, on_delete=models.PROTECT, related_name="capabilities")
     code = models.CharField(max_length=24, choices=CODES)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["grant", "code"], name="unique_operational_capability"),
-            models.CheckConstraint(condition=models.Q(code__in=("ORDER_READ","ORDER_DISPATCH","ORDER_CANCEL","ORDER_DISPUTE","EVIDENCE_READ","CASE_READ","CASE_DECIDE","MARKET_READ","PEOPLE_READ","CATALOG_READ","CATALOG_REVIEW","AUDIT_READ","PROCUREMENT_READ","PROCUREMENT_ASSIGN")), name="valid_operational_capability"),
+            models.CheckConstraint(condition=models.Q(code__in=("ORDER_READ","ORDER_DISPATCH","ORDER_CANCEL","ORDER_DISPUTE","EVIDENCE_READ","CASE_READ","CASE_DECIDE","MARKET_READ","PEOPLE_READ","CATALOG_READ","CATALOG_REVIEW","AUDIT_READ","PROCUREMENT_READ","PROCUREMENT_ASSIGN","PROCUREMENT_AUTHORIZE","PROCUREMENT_VERIFY")), name="valid_operational_capability"),
         ]
 
 
@@ -719,3 +719,90 @@ class ProcurementEvent(models.Model):
                 models.Q(action="REASSIGN", from_status__in=("ASSIGNED", "ACCEPTED"), to_status="ASSIGNED")
             ), name="procurement_event_graph"),
         ]
+
+
+class ProcurementAuthorization(models.Model):
+    """Explicit synthetic purchase ceiling for one accepted assignment; never a payment."""
+    assignment = models.OneToOneField(ProcurementAssignment, on_delete=models.PROTECT, related_name="authorization")
+    approved_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    ceiling = models.DecimalField(max_digits=10, decimal_places=2)
+    currency = models.CharField(max_length=3, default="GHS")
+    expires_at = models.DateTimeField()
+    key = models.UUIDField(unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(ceiling__gt=0, currency="GHS"), name="procurement_authorization_terms"),
+            models.CheckConstraint(condition=models.Q(expires_at__gt=models.F("created_at")), name="procurement_authorization_expiry"),
+        ]
+
+
+class ProcurementAuthorizationRevocation(models.Model):
+    authorization = models.OneToOneField(ProcurementAuthorization, on_delete=models.PROTECT, related_name="revocation")
+    actor = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    key = models.UUIDField(unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class ProcurementCommitment(models.Model):
+    """Reserved synthetic expenditure ceiling before a receipt observation."""
+    authorization = models.ForeignKey(ProcurementAuthorization, on_delete=models.PROTECT, related_name="commitments")
+    worker = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    key = models.UUIDField(unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(amount__gt=0), name="procurement_commitment_positive")]
+
+
+class ProcurementReceipt(models.Model):
+    commitment = models.OneToOneField(ProcurementCommitment, on_delete=models.PROTECT, related_name="receipt")
+    task = models.ForeignKey(ProcurementTask, on_delete=models.PROTECT, related_name="receipts")
+    submitted_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    reference = models.CharField(max_length=80)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    currency = models.CharField(max_length=3, default="GHS")
+    image_webp = models.BinaryField(editable=False)
+    image_sha256 = models.CharField(max_length=64, unique=True, editable=False)
+    payload_hash = models.CharField(max_length=64, editable=False)
+    line_count = models.PositiveSmallIntegerField()
+    key = models.UUIDField(unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["task", "reference"], name="procurement_task_receipt_reference"),
+            models.CheckConstraint(condition=models.Q(amount__gt=0, currency="GHS", line_count__gte=1, line_count__lte=100), name="procurement_receipt_terms"),
+        ]
+
+
+class ProcurementReceiptLine(models.Model):
+    receipt = models.ForeignKey(ProcurementReceipt, on_delete=models.PROTECT, related_name="lines")
+    planned_line = models.ForeignKey(ProcurementLine, on_delete=models.PROTECT, related_name="receipt_lines")
+    quantity = models.DecimalField(max_digits=13, decimal_places=3)
+    unit = models.CharField(max_length=50)
+    unit_price = models.DecimalField(max_digits=10, decimal_places=2)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["receipt", "planned_line"], name="procurement_receipt_line_unique"),
+            models.CheckConstraint(condition=models.Q(quantity__gt=0, unit_price__gte=0, amount__gte=0), name="procurement_receipt_line_values"),
+        ]
+
+
+class ProcurementReceiptReview(models.Model):
+    receipt = models.OneToOneField(ProcurementReceipt, on_delete=models.PROTECT, related_name="review")
+    reviewer = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    decision = models.CharField(max_length=10, choices=[("VERIFIED", "Verified"), ("REJECTED", "Rejected")])
+    reason = models.CharField(max_length=24, choices=[(v, v.title()) for v in ("MATCHED", "UNREADABLE", "MISMATCH", "DUPLICATE", "OTHER")])
+    key = models.UUIDField(unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=(
+            models.Q(decision="VERIFIED", reason="MATCHED") |
+            models.Q(decision="REJECTED", reason__in=("UNREADABLE", "MISMATCH", "DUPLICATE", "OTHER"))
+        ), name="procurement_receipt_review_decision")]

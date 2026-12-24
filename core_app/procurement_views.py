@@ -65,7 +65,11 @@ def detail(request, task_id, operations=False):
         "worker_id", "status").first()
     can_assign = operations and procurement.dispatcher_markets(request.user, write=True).filter(
         market_id=task["seller_order__order__market_id"]).exists()
+    from core_app import procurement_spending as spending
+    can_spend = not operations or any(spending.scoped_markets(request.user, code).filter(
+        market_id=task["seller_order__order__market_id"]).exists() for code in (spending.AUTHORIZE, spending.VERIFY))
     return render(request, "core_app/procurement_detail.html", {
+        "can_spend": can_spend,
         "task": task, "lines": lines, "assignment": assignment, "operations": operations,
         "can_assign": can_assign and task["seller_order__stage"] == "READY",
         "key": uuid4(), "reasons": procurement.REASONS})

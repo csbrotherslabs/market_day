@@ -1,7 +1,13 @@
 from django.urls import path
-from . import views, api, personnel_views, staff_mfa_views, identity_views, procurement_views
+from . import views, api, personnel_views, staff_mfa_views, identity_views, procurement_views, procurement_spending_views
 
 urlpatterns = [
+    path("errands/<int:task_id>/spending/", procurement_spending_views.detail, name="procurement_spending_worker"),
+    path("errands/<int:task_id>/spending/action/", procurement_spending_views.mutate, name="procurement_spending_worker_action"),
+    path("errands/<int:task_id>/receipts/<int:receipt_id>/photo/", procurement_spending_views.photo, name="procurement_receipt_photo_worker"),
+    path("operations/procurement/<int:task_id>/spending/", procurement_spending_views.detail, {"operations": True}, name="procurement_spending_dispatch"),
+    path("operations/procurement/<int:task_id>/spending/action/", procurement_spending_views.mutate, {"operations": True}, name="procurement_spending_dispatch_action"),
+    path("operations/procurement/<int:task_id>/receipts/<int:receipt_id>/photo/", procurement_spending_views.photo, {"operations": True}, name="procurement_receipt_photo_dispatch"),
     path("errands/", procurement_views.queue, name="procurement_my_tasks"),
     path("errands/<int:task_id>/", procurement_views.detail, name="procurement_task"),
     path("errands/<int:task_id>/action/", procurement_views.mutate, name="procurement_task_action"),

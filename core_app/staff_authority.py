@@ -59,8 +59,8 @@ def _validate(user, proposal):
             allowed = LOCAL_CODES if scope in ("MARKET", "COUNTRY") else GLOBAL_CODES if scope == "GLOBAL" else set()
             if scope != "MARKET":
                 allowed = allowed - PROCUREMENT_CODES
-            if "PROCUREMENT_ASSIGN" in codes and "PROCUREMENT_READ" not in codes:
-                raise ValidationError("Procurement assignment requires procurement read")
+            if set(codes).intersection(PROCUREMENT_CODES - {"PROCUREMENT_READ"}) and "PROCUREMENT_READ" not in codes:
+                raise ValidationError("Procurement actions require procurement read")
             if not codes or not set(codes) <= allowed:
                 raise ValidationError("Permissions do not match the chosen scope")
             if any(code in codes for code in ("ORDER_DISPATCH","ORDER_CANCEL","ORDER_DISPUTE","EVIDENCE_READ")) and "ORDER_READ" not in codes:
