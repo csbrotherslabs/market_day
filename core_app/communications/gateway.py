@@ -126,6 +126,9 @@ def _policy(user, claim, template, consent):
             and consent.decision == "opt_in" and consent.policy_version == POLICY_VERSION
             and consent.recorded_at <= timezone.now()):
         return False
+    from .languages import selected_locale
+    if selected_locale(user) != template.locale:
+        return False
     current = _latest(claim.pk, template.channel, template.purpose)
     return current is not None and current.pk == consent.pk
 

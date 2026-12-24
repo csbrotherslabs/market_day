@@ -1,4 +1,5 @@
 """Private staged and mock OTP flows, default disabled; no live delivery."""
+from datetime import timedelta
 from django import forms
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import login, logout
@@ -104,13 +105,27 @@ def _page(request, purpose):
         pending = PhoneIdentityRequest.objects.filter(
             pk=request.session[SESSION_REQUEST], session_key=_session(request.session.session_key),
             user=actor, purpose=purpose, state="PENDING", expires_at__gt=timezone.now()).only("id").first()
+    # Present only request-bound delivery state; server-side issue/verify rules remain authoritative.
+    prior = pending.otp_challenges.order_by("-sequence").first() if pending and otp else None
+    from django.db.models import Sum
+    attempts = pending.otp_challenges.aggregate(n=Sum("failures"))["n"] or 0 if prior else 0
+    now=timezone.now()
+    issue_ready = not prior or (prior.sequence<3 and prior.state not in ("UNKNOWN","CONSUMED")
+        and attempts<5 and prior.created_at+timedelta(seconds=60)<=now)
+    whatsapp_ready = bool(issue_ready and (not prior or prior.channel=="whatsapp"))
+    sms_ready = bool(issue_ready and prior and (prior.state=="FAILED" or (prior.channel=="sms" and prior.outcome=="accepted")))
+    verify_ready = bool(prior and prior.state=="OPEN" and prior.expires_at>now and attempts<5)
     try:
         display_phone = masked(current) if current else None
     except ValueError:
         raise PermissionDenied("Phone identity unavailable.") from None
     return render(request, "core_app/phone_identity.html", {
         "purpose": purpose, "form": form_type(), "error": error, "pending": bool(pending),
-        "masked_phone": display_phone, "otp_enabled": otp,
+        "masked_phone": display_phone, "otp_enabled": otp, "whatsapp_ready": whatsapp_ready,
+        "sms_ready": sms_ready, "verify_ready": verify_ready,
+        "challenge_unknown": bool(prior and prior.state=="UNKNOWN"),
+        "challenge_failed": bool(prior and prior.state=="FAILED"),
+        "challenge_present": bool(prior),
     })
 
 

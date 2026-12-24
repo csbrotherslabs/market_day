@@ -1,40 +1,40 @@
 {% extends 'core_app/identity_workspace.html' %}
 {% block title %}Notifications & preferences{% endblock %}
 {% block content %}
-<div class="identity-workspace">
-  <header class="identity-page-head"><div><h1>Notifications &amp; preferences</h1><p class="identity-subtitle">Synthetic preview. No real WhatsApp or SMS messages are sent.</p></div><a class="btn" href="{% url 'profile' %}">My account</a></header>
-  {% if ordinary %}
-  <section class="identity-panel">
-    <h2>Morning market briefing</h2>
-    <p>Choose a market for observed prices. No market is selected automatically.</p>
-    <form method="post" class="identity-form">{% csrf_token %}<input type="hidden" name="action" value="market">
-      <label>Market<select name="market"><option value="">Do not subscribe</option>{% for market in markets %}<option value="{{ market.pk }}" {% if selection.market_id == market.pk %}selected{% endif %}>{{ market.name }} — {{ market.city }}</option>{% endfor %}</select></label>
-      <button class="btn btn-primary" type="submit">Save market preference</button>
-    </form>
-    <p class="identity-subtitle">External delivery requires a separate subscription below. In-app samples are not market-wide averages or guaranteed prices.</p>
-  </section>
-  <section class="identity-panel"><h2>Message subscriptions</h2>
-    {% if claim %}
-      <p>Each channel and purpose is optional. WhatsApp is preferred if both are subscribed; SMS is used only when separately selected. No automatic notification fallback.</p>
-      {% for choice in choices %}
-      <form method="post" class="identity-form">{% csrf_token %}
-        <input type="hidden" name="action" value="consent"><input type="hidden" name="purpose" value="{{ choice.purpose }}"><input type="hidden" name="channel" value="{{ choice.channel }}">
-        <label>{{ choice.purpose|capfirst }} — {{ choice.channel|capfirst }} <span>{% if choice.subscribed %}Subscribed{% else %}Not subscribed{% endif %}</span></label>
-        {% if choice.subscribed %}<button class="btn" name="decision" value="opt_out" type="submit">Unsubscribe</button>{% else %}<button class="btn" name="decision" value="opt_in" type="submit">Subscribe</button>{% endif %}
-      </form>
-      {% endfor %}
-    {% else %}<p>Verify a synthetic phone before opting in to external delivery. <a href="{% url 'phone_account' %}">Manage phone</a></p>{% endif %}
-  </section>
-  {% else %}<section class="identity-panel"><p>Operational notifications are in-app only. Existing workspace permissions and staff MFA still apply.</p></section>{% endif %}
-  <section class="identity-panel"><h2>Recent updates</h2>
-    {% for notice in notices %}
-    <article class="identity-notice"><p>{{ notice.text }}</p><p class="identity-subtitle">{{ notice.date|date:"M j, Y H:i" }} (Ghana time)</p>
-      {% if notice.price %}<p>Observed effective price: GHS {{ notice.price.after_effective }} / {{ notice.price.unit }}{% if notice.price.before_effective != None %} (previously GHS {{ notice.price.before_effective }}){% endif %}. Only your own price observation is shown.</p>{% endif %}
-      {% if notice.briefing %}<h3>{{ notice.briefing.market.name }} — {{ notice.briefing.day }}</h3>
-      <p>Observed eligible offers in the preceding 24 hours, sampled at {{ notice.briefing.observed_until|date:"H:i" }}. Prices may have changed.</p>
-      <ul>{% for row in notice.briefing.rows %}<li>{{ row.name }}: GHS {{ row.low }}–{{ row.high }} / {{ row.unit }} ({{ row.offers }} offers, {{ row.sellers }} sellers)</li>{% endfor %}</ul>{% endif %}
-    </article>
-    {% empty %}<p>No recent updates available in your current workspace.</p>{% endfor %}
-  </section>
+<div class="identity-workspace md8-workspace">
+  <header class="identity-page-head"><div><h1>{{ role_title }}</h1><p class="identity-subtitle">Mock communication preview · No real messages are sent.</p></div><div class="identity-actions">{% if support_enabled %}<a class="btn" href="{% url 'support_center' %}">Customer support</a>{% endif %}<a class="btn" href="{% url 'profile' %}">My account</a></div></header>
+  <div class="md8-metrics"><div class="md8-stat"><span>Recent updates</span><strong>{{ recent_count }}</strong></div><div class="md8-stat"><span>Unread in recent updates</span><strong>{{ unread }}</strong></div></div>
+  <div class="md8-inbox-grid {% if not ordinary %}md8-single{% endif %}">
+    <section class="identity-panel md8-inbox"><div class="identity-row-head"><h2>Inbox</h2><nav class="md8-tabs" aria-label="Filter notifications"><a href="{% url 'communication_preferences' %}" {% if not only_unread %}aria-current="page"{% endif %}>All</a><a href="?filter=unread" {% if only_unread %}aria-current="page"{% endif %}>Unread</a></nav></div>
+      {% for notice in notices %}
+      <article class="md8-notice {% if not notice.read %}unread{% endif %}">
+        <div class="md8-notice-head"><div><strong>{{ notice.text }}</strong><p class="identity-subtitle">{{ notice.date|date:"M j, Y H:i" }} · Ghana time</p></div>{% if not notice.read %}<span class="identity-status" data-state="ACTIVE">New</span>{% endif %}</div>
+        {% if notice.price %}<p>Observed effective price: GHS {{ notice.price.after_effective }} / {{ notice.price.unit }}{% if notice.price.before_effective != None %} (previously GHS {{ notice.price.before_effective }}){% endif %}.</p>{% endif %}
+        {% if notice.briefing %}<h3>{{ notice.briefing.market.name }} — {{ notice.briefing.day }}</h3>
+        <p class="identity-subtitle">Observed eligible offers in the preceding 24 hours, sampled at {{ notice.briefing.observed_until|date:"H:i" }}. Prices may have changed.</p>
+        <div class="md8-price-list">{% for row in notice.briefing.rows %}<div><strong>{{ row.name }}</strong><span>GHS {{ row.low }}–{{ row.high }} / {{ row.unit }}</span><small>{{ row.offers }} offers · {{ row.sellers }} sellers</small></div>{% endfor %}</div>{% endif %}
+        {% if notice.kind == "support_update" and support_enabled %}<a class="identity-link" href="{% url 'support_center' %}">View support cases</a>{% endif %}
+        {% if not notice.read %}<form method="post">{% csrf_token %}<input type="hidden" name="notice" value="{{ notice.id }}"><button class="btn" name="action" value="read" type="submit">Mark as read</button></form>{% endif %}
+      </article>
+      {% empty %}<div class="md8-empty"><strong>No recent updates</strong><p class="identity-subtitle">New authorized notifications will appear here in this workspace.</p></div>{% endfor %}
+      <p class="identity-subtitle">Shows up to 50 recent candidates from the last seven days. Read status is in-app only.</p>
+    </section>
+    {% if ordinary %}<aside class="identity-stack md8-preferences">
+      <section class="identity-panel"><h2>Morning market briefing</h2>
+        <form method="post" class="identity-form">{% csrf_token %}<input type="hidden" name="action" value="market"><label>Market<select name="market"><option value="">Do not subscribe</option>{% for market in markets %}<option value="{{ market.pk }}" {% if selection.market_id == market.pk %}selected{% endif %}>{{ market.name }} — {{ market.city }}</option>{% endfor %}</select></label><button class="btn btn-primary" type="submit">Save market preference</button></form>
+        <p class="identity-subtitle">Observed samples are not guaranteed current prices. External messaging requires an independent subscription.</p>
+      </section>
+      <section class="identity-panel"><h2>Message subscriptions</h2>
+        {% if claim %}<p class="identity-subtitle">WhatsApp is preferred if both channels are subscribed. SMS is not an automatic fallback.</p>
+        {% for choice in choices %}<div class="md8-subscription"><h3>{{ choice.label }}</h3>{% for ch in choice.channels %}<form method="post" class="md8-sub-row">{% csrf_token %}<input type="hidden" name="action" value="consent"><input type="hidden" name="purpose" value="{{ ch.purpose }}"><input type="hidden" name="channel" value="{{ ch.channel }}"><div><strong>{{ ch.label }}</strong><small>{% if ch.subscribed %}Subscribed{% else %}Not subscribed{% endif %}</small></div>{% if ch.subscribed %}<button class="btn" name="decision" value="opt_out" type="submit">Unsubscribe</button>{% else %}<button class="btn" name="decision" value="opt_in" type="submit">Subscribe</button>{% endif %}</form>{% endfor %}</div>{% endfor %}
+        {% else %}<p>Verify a synthetic phone before opting in to external delivery. <a href="{% url 'phone_account' %}">Manage phone</a></p>{% endif %}
+      </section>
+      <section class="identity-panel"><h2>Message language</h2><p class="identity-subtitle">English is the only approved synthetic template language. Other languages await translation review.</p>
+        <form method="post" class="identity-form">{% csrf_token %}<input type="hidden" name="action" value="language"><label>Preferred language<select name="locale">{% for code,label in languages %}<option value="{{ code }}" {% if language.locale == code %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+        <label class="md8-check"><input type="checkbox" name="fallback" value="yes" {% if language.english_fallback %}checked{% endif %}> Allow English when my preferred language is unavailable</label><button class="btn" type="submit">Save language preference</button></form>
+      </section>
+    </aside>{% endif %}
+  </div>
+  {% if not ordinary %}<p class="identity-subtitle">Operational notifications are in-app only. Existing workspace permissions and staff MFA still apply.</p>{% endif %}
 </div>
 {% endblock %}

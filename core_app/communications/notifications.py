@@ -34,9 +34,10 @@ COPY = {
     "driver_coordination": "There is a delivery coordination update.",
     "seller_price": "A price observation was recorded for one of your offers.",
     "market_briefing": "Your selected market has a new observed-price briefing.",
+    "support_update": "There is an update to your support case.",
 }
 EXTERNAL = {"buyer_order": "order_update", "buyer_delivery": "delivery_update",
-    "buyer_coordination": "delivery_update", "market_briefing": "market_briefing"}
+    "buyer_coordination": "delivery_update", "market_briefing": "market_briefing", "support_update":"support_update"}
 DELIVERY_ACTIONS = ("QA_PACK", "DISPATCH", "DRIVER_OUT", "DRIVER_DELIVER",
     "DRIVER_DECLINE", "DRIVER_EXCEPTION")
 
@@ -178,6 +179,12 @@ def source_allowed(notice, user):
         event = OfferPriceEvent.objects.filter(pk=pk, actor_id_snapshot=user.pk).first()
         return bool(event and policies.seller_products(user).filter(pk=event.product_id,
             seller_id=event.seller_id_snapshot,seller__active=True).exists())
+    if kind == "support_update":
+        from .support import enabled as support_enabled
+        from core_app.models import SupportCaseEvent
+        event=SupportCaseEvent.objects.filter(pk=pk,case__owner=user,case__order__buyer=user,
+            action__in=("TAKE","STAFF_REPLY","ESCALATE","RESOLVE")).select_related("case").first()
+        return bool(support_enabled() and event and _buyer_order(user,event.case.order_id))
     if kind == "market_briefing":
         briefing = MarketPriceBriefing.objects.filter(pk=pk).first()
         return bool(briefing and _briefing_current(user, briefing, notice))
@@ -219,6 +226,8 @@ def project(notice_id):
             claim = PhoneIdentity.objects.filter(user=user, method="MOCK_OTP",
                 revoked_at__isnull=True, verified_at__lte=notice.observed_at).first()
             if claim:
+                from .languages import selected_locale
+                locale = selected_locale(user)
                 code = EXTERNAL[notice.kind]
                 purpose = g.CATALOG[(code, 1, "en")][0]
                 for channel in ("whatsapp", "sms"):
@@ -228,7 +237,7 @@ def project(notice_id):
                     # Preferred opted-in channel only. A paused/missing template is not a reason
                     # to switch channels or silently override the user's preferred consent.
                     template = CommunicationTemplate.objects.filter(code=code, version=1, locale="en",
-                        channel=channel, state="synthetic").first()
+                        channel=channel, state="synthetic").first() if locale=="en" else None
                     if template:
                         try:
                             g.enqueue(event_key=notice.pk, claim_id=claim.pk, template_id=template.pk,
@@ -250,12 +259,14 @@ def pending_ids(limit=50):
         .values_list("pk",flat=True)[:limit])
 
 
-def visible(user, limit=50):
+def visible(user, limit=50, kinds=None):
     """Bounded owner-only preview; no counts of hidden/unauthorized records."""
     if not enabled() or not user.is_authenticated or not user.is_active:
         return []
-    candidates = BusinessNotification.objects.filter(recipient=user, created_at__gte=timezone.now()-timedelta(days=7))\
-        .exclude(outcome="suppressed").order_by("-created_at","-pk")[:min(100, max(1, limit))]
+    candidates = BusinessNotification.objects.filter(recipient=user, created_at__gte=timezone.now()-timedelta(days=7)).exclude(outcome="suppressed")
+    if kinds is not None:
+        candidates=candidates.filter(kind__in=kinds)
+    candidates=candidates.order_by("-created_at","-pk")[:min(100,max(1,limit))]
     return [n for n in candidates if source_allowed(n,user)]
 
 

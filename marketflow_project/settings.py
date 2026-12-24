@@ -232,3 +232,12 @@ try:
     validate_md8_webhook_key(MD8_WEBHOOK_KEY, MD8_PHONE_INDEX_KEY, MD8_PHONE_ENCRYPTION_KEY, MD8_OTP_KEY)
 except ValueError as exc:
     raise ImproperlyConfigured(str(exc)) from None
+
+# MD8.F: independent encrypted support conversation key. Default disabled.
+from core_app.communications.phone_crypto import validate_support_key as validate_md8_support_key
+MD8_SUPPORT_KEY = os.environ.get("MD8_SUPPORT_KEY", "")
+try:
+    validate_md8_support_key(MD8_SUPPORT_KEY, MD8_PHONE_INDEX_KEY, MD8_PHONE_ENCRYPTION_KEY,
+                             MD8_OTP_KEY, MD8_WEBHOOK_KEY)
+except ValueError as exc:
+    raise ImproperlyConfigured(str(exc)) from None

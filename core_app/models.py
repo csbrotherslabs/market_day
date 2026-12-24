@@ -1563,7 +1563,7 @@ class BusinessNotification(models.Model):
     """Opaque scoped notification intent created with original domain evidence."""
     KINDS = ("buyer_order", "buyer_delivery", "seller_order", "errand_assignment",
         "qa_assignment", "package_release", "driver_dispatch", "buyer_coordination",
-        "driver_coordination", "seller_price", "market_briefing")
+        "driver_coordination", "seller_price", "market_briefing", "support_update")
     id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
     recipient = models.ForeignKey(User, on_delete=models.PROTECT, related_name="business_notifications")
     kind = models.CharField(max_length=24, choices=[(v, v) for v in KINDS])
@@ -1580,7 +1580,7 @@ class BusinessNotification(models.Model):
             models.CheckConstraint(condition=models.Q(kind__in=("buyer_order", "buyer_delivery",
                 "seller_order", "errand_assignment", "qa_assignment", "package_release",
                 "driver_dispatch", "buyer_coordination", "driver_coordination", "seller_price",
-                "market_briefing"), source_id__gt=0, expires_at__gt=models.F("observed_at"),
+                "market_briefing", "support_update"), source_id__gt=0, expires_at__gt=models.F("observed_at"),
                 created_at__gte=models.F("observed_at")) & (
                 models.Q(outcome="pending", processed_at__isnull=True) |
                 models.Q(outcome__in=("in_app", "queued", "suppressed"), processed_at__isnull=False, processed_at__gte=models.F("created_at"))),
@@ -1588,3 +1588,89 @@ class BusinessNotification(models.Model):
         ]
         indexes = [models.Index(fields=["outcome", "created_at"], name="md8_business_notice_due"),
             models.Index(fields=["recipient", "-created_at"], name="md8_business_notice_inbox")]
+
+
+class NotificationRead(models.Model):
+    """Owner-only acknowledgement, never a provider delivery/read receipt."""
+    notice = models.OneToOneField(BusinessNotification,on_delete=models.PROTECT,related_name="read_receipt")
+    read_at = models.DateTimeField(default=timezone.now)
+
+
+class CommunicationLanguage(models.Model):
+    """Preference is not translation approval; English fallback is explicit."""
+    user = models.OneToOneField(User,on_delete=models.CASCADE)
+    locale = models.CharField(max_length=12,default="en")
+    english_fallback = models.BooleanField(default=False)
+    updated_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(locale__in=("en","tw","ee","gaa","dag")),
+            name="md8_language_choice")]
+
+
+class SupportCase(models.Model):
+    """Order-linked communication only, not a dispute, payment or refund decision."""
+    CATEGORIES = [(v,label) for v,label in (("ORDER","Order question"),("QUALITY","Product quality"),
+        ("DELIVERY","Delivery question"),("OTHER","Other order concern"))]
+    STATES = [(v,label) for v,label in (("OPEN","Open"),("IN_REVIEW","In review"),
+        ("ESCALATED","Escalated"),("RESOLVED","Resolved"))]
+    id = models.UUIDField(primary_key=True,default=uuid4,editable=False)
+    order = models.ForeignKey(Order,on_delete=models.PROTECT,related_name="support_cases")
+    owner = models.ForeignKey(User,on_delete=models.PROTECT,related_name="support_cases")
+    market = models.ForeignKey(Market,on_delete=models.PROTECT)
+    category = models.CharField(max_length=12,choices=CATEGORIES)
+    status = models.CharField(max_length=12,choices=STATES,default="OPEN")
+    assignee = models.ForeignKey(User,null=True,on_delete=models.PROTECT,related_name="assigned_support_cases")
+    revision = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["order"],condition=~models.Q(status="RESOLVED"),name="md8_one_active_support_case"),
+            models.CheckConstraint(condition=models.Q(category__in=("ORDER","QUALITY","DELIVERY","OTHER"),
+                revision__lte=100,updated_at__gte=models.F("created_at")) & (
+                models.Q(status__in=("OPEN","ESCALATED"),assignee__isnull=True) |
+                models.Q(status__in=("IN_REVIEW","RESOLVED"),assignee__isnull=False)),name="md8_support_case_state"),
+        ]
+        indexes = [models.Index(fields=["market","status","-updated_at"],name="md8_support_case_queue"),
+                   models.Index(fields=["owner","-updated_at"],name="md8_support_case_owner")]
+
+
+class SupportCaseEvent(models.Model):
+    """Encrypted customer-visible conversation and immutable state transition evidence."""
+    case = models.ForeignKey(SupportCase,on_delete=models.PROTECT,related_name="events")
+    key = models.UUIDField(unique=True,editable=False)
+    revision = models.PositiveIntegerField()
+    actor = models.ForeignKey(User,on_delete=models.PROTECT,related_name="+")
+    action = models.CharField(max_length=16)
+    from_state = models.CharField(max_length=12)
+    to_state = models.CharField(max_length=12)
+    assignee = models.ForeignKey(User,null=True,on_delete=models.PROTECT,related_name="+")
+    ciphertext = models.TextField(editable=False,blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["case","revision"],name="md8_support_event_revision"),
+            models.CheckConstraint(condition=models.Q(revision__lte=100,action__in=("OPEN","CUSTOMER_MESSAGE",
+                "TAKE","STAFF_REPLY","ESCALATE","RESOLVE","REOPEN"),to_state__in=("OPEN","IN_REVIEW","ESCALATED","RESOLVED"),
+                from_state__in=("","OPEN","IN_REVIEW","ESCALATED","RESOLVED")) &
+                (models.Q(action="TAKE",ciphertext="") | (~models.Q(action="TAKE") & ~models.Q(ciphertext=""))),
+                name="md8_support_event_valid"),
+        ]
+
+
+class LumiInboundIntent(models.Model):
+    """Signed synthetic intent metadata; not authentication or permission to act."""
+    event_key = models.UUIDField(primary_key=True,editable=False)
+    claim = models.ForeignKey(PhoneIdentity,on_delete=models.PROTECT,related_name="+")
+    intent = models.CharField(max_length=16)
+    payload_digest = models.CharField(max_length=64,editable=False)
+    signed_at = models.DateTimeField()
+    received_at = models.DateTimeField(default=timezone.now)
+    disposition = models.CharField(max_length=16,default="PWA_REQUIRED")
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(intent__in=("ORDER_STATUS","MARKET_PRICES","SUPPORT","OTHER"),
+            disposition="PWA_REQUIRED"),name="md8_lumi_intent_valid")]

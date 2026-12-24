@@ -71,3 +71,12 @@ def validate_webhook_key(key, index, encryption, otp):
         raise ValueError("MD8 mock webhook requires a distinct key and configured phone/OTP keys")
     validate_keys(key, encryption)
     return True
+
+
+def validate_support_key(key, index, encryption, otp, webhook):
+    if not key:
+        return False
+    if not validate_webhook_key(webhook,index,encryption,otp) or key in (index,encryption,otp,webhook):
+        raise ValueError("MD8 support requires an independent key and configured mock gateway")
+    validate_keys(key,encryption)
+    return True

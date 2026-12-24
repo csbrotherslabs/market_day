@@ -1,35 +1,41 @@
 {% extends 'core_app/identity_base.html' %}
 {% block title %}Phone identity{% endblock %}
 {% block content %}
-<div class="identity-workspace narrow">
-  <section class="identity-panel">
-    <h1>{% if purpose == "REGISTER" %}Create a phone-first account{% elif purpose == "LOGIN" %}Sign in with your phone{% elif purpose == "RECOVER" %}Phone account recovery{% else %}Manage account phone{% endif %}</h1>
-    <p class="identity-subtitle">{% if otp_enabled %}Mock verification only. No real WhatsApp or SMS will be sent. Use synthetic contacts only.{% else %}Development preview only. No verification code will be sent and no account or phone identity will be activated.{% endif %}</p>
-    {% if masked_phone %}<p>Current test claim: {{ masked_phone }}</p>{% endif %}
-    {% if error %}<div class="identity-notice error" role="alert">Unable to prepare this request. Check your details or try again later.</div>{% endif %}
+<div class="identity-auth-split md8-phone">
+  <aside class="identity-auth-aside">
+    <div><span class="identity-aside-mark" aria-hidden="true">M</span><h2>Your market, connected.</h2><p>Use your Ghanaian phone number to access your Market Day account.</p></div>
+    <div class="md8-auth-steps" aria-label="Registration progress">
+      <div class="{% if not pending %}current{% endif %}"><span aria-hidden="true">1</span> Account details</div>
+      <div class="{% if pending %}current{% endif %}"><span aria-hidden="true">2</span> {% if purpose == "RECOVER" %}Recovery review{% else %}Phone verification{% endif %}</div>
+    </div>
+    <p>Existing passwords, email recovery and staff security remain available.</p>
+  </aside>
+  <section class="identity-auth-content">
+    <div><h1 class="identity-auth-title">{% if purpose == "REGISTER" %}Create a phone-first account{% elif purpose == "LOGIN" %}Sign in with your phone{% elif purpose == "RECOVER" %}Phone account recovery{% else %}Manage account phone{% endif %}</h1>
+      <p class="identity-subtitle">{% if otp_enabled %}Mock verification only. No real WhatsApp or SMS will be sent. Use synthetic contacts only.{% else %}Development preview only. No verification code will be sent and no account or phone identity will be activated.{% endif %}</p></div>
+    {% if masked_phone %}<div class="md8-state"><strong>Current test claim</strong><span>{{ masked_phone }}</span></div>{% endif %}
+    {% if error %}<div class="identity-notice error" role="alert">Unable to complete this request. Check your details or try again later.</div>{% endif %}
     {% if pending %}
-      <div class="identity-notice" role="status">{% if purpose == "RECOVER" %}Recovery request prepared. Independent account recovery review is required; this does not grant account access.{% elif otp_enabled %}Request prepared. Request a mock code; SMS is available only after a definite WhatsApp rejection.{% else %}Request prepared. Verification will be available in a later batch.{% endif %}</div>
+      <div class="identity-notice" role="status">{% if purpose == "RECOVER" %}Recovery request prepared. Independent account recovery review is required; this does not grant account access.{% elif otp_enabled %}Request prepared. {% if challenge_unknown %}Delivery outcome is unknown. No fallback or resend is permitted for this request.{% elif challenge_failed %}The mock submission was rejected. Check availability before retrying.{% elif verify_ready %}Mock submission accepted. Verification still requires the code.{% else %}Request a mock code; SMS is available only after a definite WhatsApp rejection.{% endif %}{% else %}Request prepared. Verification will be available in a later batch.{% endif %}</div>
       {% if otp_enabled and purpose != "RECOVER" %}
-      <form method="post" class="identity-form">{% csrf_token %}
-        <button class="btn btn-primary" type="submit" name="action" value="whatsapp">Request WhatsApp code</button>
-        <button class="btn" type="submit" name="action" value="sms">Request SMS fallback</button>
-      </form>
-      <form method="post" class="identity-form">{% csrf_token %}
+      {% if whatsapp_ready or sms_ready %}<form method="post" class="identity-form">{% csrf_token %}
+        {% if whatsapp_ready %}<button class="btn btn-primary" type="submit" name="action" value="whatsapp">Request WhatsApp code</button>{% endif %}
+        {% if sms_ready %}<button class="btn" type="submit" name="action" value="sms">Request SMS fallback</button>{% endif %}
+      </form>{% elif not challenge_unknown %}<a class="identity-link" href="{{ request.path }}">Refresh code availability</a>{% endif %}
+      {% if verify_ready %}<form method="post" class="identity-form">{% csrf_token %}
         <label>Verification code<input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required></label>
         <button class="btn btn-primary" type="submit" name="action" value="verify">Verify code</button>
-      </form>
+      </form>{% endif %}
       {% endif %}
       <form method="post">{% csrf_token %}<button class="btn" type="submit" name="action" value="cancel">Cancel request</button></form>
     {% else %}
       <form method="post" class="identity-form">{% csrf_token %}
-        <div class="identity-fields">
-          {% for field in form %}<label>{{ field.label }}{% if not field.field.required %} (optional){% endif %}{{ field }}</label>{% endfor %}
-        </div>
-        <p class="identity-subtitle">Use a Ghanaian mobile number, for example the local 0-number format or +233 format.</p>
+        <div class="identity-fields">{% for field in form %}<label class="{% if field.name == 'phone' or field.name == 'password' or field.name == 'email' %}full-span{% endif %}">{{ field.label }}{% if not field.field.required %} (optional){% endif %}{{ field }}</label>{% endfor %}</div>
+        <p class="identity-subtitle">Use a Ghanaian mobile number in local or +233 format.</p>
         <button class="btn btn-primary identity-submit" type="submit">Prepare request</button>
       </form>
     {% endif %}
-    <p class="identity-footnote">{% if request.user.is_authenticated %}<a href="{% url 'profile' %}">Back to account</a>{% else %}<a href="{% url 'login' %}">Sign in with existing credentials</a> · <a href="{% url 'password_reset' %}">Existing email recovery</a>{% if purpose != "RECOVER" %} · <a href="{% url 'phone_recover' %}">Phone recovery preview</a>{% endif %}{% endif %}</p>
+    <div class="md8-auth-links">{% if request.user.is_authenticated %}<a class="identity-link" href="{% url 'profile' %}">Back to account</a>{% else %}<a class="identity-link" href="{% url 'login' %}">Sign in with existing credentials</a><a class="identity-link" href="{% url 'password_reset' %}">Existing email recovery</a>{% if purpose != "RECOVER" %}<a class="identity-link" href="{% url 'phone_recover' %}">Phone recovery preview</a>{% endif %}{% endif %}</div>
   </section>
 </div>
 {% endblock %}

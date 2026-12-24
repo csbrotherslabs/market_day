@@ -58,6 +58,16 @@ def global_ui_context(request):
             workspace_links += (("dispatch_workspace","Dispatch planning","route"),("logistics_command","Logistics command center","truck-fast"),)
         elif active_role == "DRIVER":
             workspace_links += (("driver_dispatch_capacity","Delivery capacity","truck-fast"),)
+    from core_app.communications.gateway import enabled as communication_enabled
+    from core_app.communications.support import enabled as support_enabled
+    communication_preview = communication_enabled()
+    support_preview = communication_preview and support_enabled()
+    if communication_preview and active_role in ("SELLER","QA","ERRAND","DRIVER"):
+        workspace_links += (("communication_preferences","Notifications","bell"),)
+    if support_preview and active_role=="ADMIN_STAFF" and "CASE_READ" in ops_permissions:
+        from core_app.communications.support import staff_markets
+        if staff_markets(request.user).exists():
+            workspace_links += (("communication_command","Communications","comments"),)
     can_shop = "BUYER" in roles
     workspace_home = workspace_links[0][0] if workspace_links else ("buyer_dashboard" if can_shop else "profile")
     cart_count = 0
@@ -66,5 +76,5 @@ def global_ui_context(request):
         cart_count = len(read_cart(request).items)
     return {'global_markets': markets, 'cart_count': cart_count, 'workspace_links': workspace_links, 'workspace_home': workspace_home, 'active_role': active_role,
             'md7_locations_enabled': settings.DJANGO_ENV in ('development', 'test'), 'ops_permissions': ops_permissions, 'active_role_label': labels.get(active_role, 'No active workspace'), 'can_shop': can_shop,
-            'workspace_options': [(key, label) for key, label in Profile.ROLE_CHOICES if key in roles], **location}
+            'communication_preview':communication_preview, 'support_preview':support_preview, 'workspace_options': [(key, label) for key, label in Profile.ROLE_CHOICES if key in roles], **location}
 
