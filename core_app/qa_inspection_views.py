@@ -8,7 +8,7 @@ from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_GET
-from core_app import qa_inspection as inspection
+from core_app import qa_inspection as inspection, quality_exceptions as exceptions
 from core_app.grants import actor_role
 from core_app.staff_mfa import mfa_satisfied
 from core_app.auth_security import email_verified
@@ -34,7 +34,7 @@ def queue(request, operations=False):
         return denied
     rows=inspection.visible_plans(request.user,operations=operations).select_related("order__market").order_by("-pk")
     page=Paginator(rows,20).get_page(request.GET.get("page"))
-    return render(request,"core_app/inspection_queue.html",{"page":page,"operations":operations})
+    return render(request,"core_app/inspection_queue.html",{"page":page,"operations":operations,"can_review":operations and exceptions.review_markets(request.user).exists()})
 
 
 @login_required
@@ -51,7 +51,7 @@ def detail(request,plan_id,operations=False):
     if request.method=="POST":
         action=request.POST.get("action")
         try:
-            if action not in (("ASSIGN","WITHDRAW") if operations else ("ACCEPT","SUBMIT")) or request.FILES:
+            if action not in (("ASSIGN","WITHDRAW") if operations else ("ACCEPT","SUBMIT")) or (request.FILES and action!="SUBMIT"):
                 raise PermissionDenied("Action unavailable.")
             revision=int(request.POST.get("revision",""))
             key=request.POST.get("key")
@@ -59,7 +59,13 @@ def detail(request,plan_id,operations=False):
                 rows=[(line.pk,line.unit,request.POST.get(f"observed_{line.pk}"),request.POST.get(f"accepted_{line.pk}"),
                     request.POST.get(f"condition_{line.pk}"),request.POST.get(f"identity_{line.pk}")=="yes",
                     request.POST.get(f"packaging_{line.pk}")=="yes") for line in lines]
-                inspection.submit(request.user,plan.pk,revision=revision,key=key,rows=rows,notes=request.POST.get("notes",""))
+                reasons={line.pk:request.POST[f"reason_{line.pk}"] for line in lines
+                         if request.POST.get(f"reason_{line.pk}") not in (None,"","UNSPECIFIED")}
+                allowed={f"photo_{line.pk}":line.pk for line in lines}
+                if set(request.FILES)-set(allowed) or any(len(v)!=1 for _,v in request.FILES.lists()):
+                    raise ValidationError("Unexpected or duplicate photo.")
+                photos={allowed[name]:upload for name,upload in request.FILES.items()}
+                inspection.submit(request.user,plan.pk,revision=revision,key=key,rows=rows,notes=request.POST.get("notes",""),reasons=reasons,photos=photos)
             else:
                 worker=int(request.POST.get("worker","")) if action=="ASSIGN" else None
                 inspection.command(request.user,plan.pk,action,revision=revision,key=key,worker_id=worker)
@@ -75,5 +81,5 @@ def detail(request,plan_id,operations=False):
         workers=[u for u in candidates if u.pk!=request.user.pk and inspection.worker_eligible(u,plan.order)]
     submission=getattr(plan,"submission",None)
     return render(request,"core_app/inspection_detail.html",{"plan":plan,"lines":lines,"latest":latest,"operations":operations,
-        "can_write":can_write,"workers":workers,"submission":submission,"observations":submission.observations.select_related("line__order_item") if submission else [],
-        "key":uuid4(),"revision":latest.revision if latest else 0})
+        "can_write":can_write,"workers":workers,"submission":submission,"observations":submission.observations.select_related("line__order_item","quality_exception") if submission else [],
+        "key":uuid4(),"revision":latest.revision if latest else 0,"can_review":operations and exceptions.review_markets(request.user).filter(market_id=plan.order.market_id).exists()})

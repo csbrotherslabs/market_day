@@ -1,0 +1,28 @@
+{% extends "core_app/procurement_base.html" %}
+{% block title %}Quality exception{% endblock %}
+{% block procurement_content %}
+<a class="shop-secondary" href="{% if operations %}{% url 'qa_exception_ops_queue' %}{% else %}{% url 'qa_exception_queue' %}{% endif %}">Back to exceptions</a>
+<header class="shop-heading"><div><h1>{{ line.order_item.product_name_snapshot }}</h1><p>Order #{{ order.pk }} · {{ order.market.name }}</p></div><span class="proc-pill">Fulfillment hold</span></header>
+<section class="shop-panel proc-panel"><h2>Original observation</h2>
+<p>Requested {{ line.requested }} {{ line.unit }} · Observed {{ case.observation.observed }} {{ line.unit }} · Accepted {{ case.observation.accepted }} {{ line.unit }}</p>
+<p>{{ case.codes|join:", " }} · {{ case.get_reason_display }}</p><p>{{ case.observation.submission.notes }}</p>
+{% if has_photo %}<a class="shop-secondary" href="{% if operations %}{% url 'qa_exception_ops_photo' case.pk %}{% else %}{% url 'qa_exception_photo' case.pk %}{% endif %}">View private photo</a>{% endif %}
+</section>
+<section class="shop-panel proc-panel"><h2>Independent review</h2>
+{% if review %}<p>{{ review.get_decision_display }} · {{ review.reviewer.username }}</p><p>{{ review.notes }}</p>{% if review.inspector %}<p>Reinspection assigned to {{ review.inspector.username }}</p>{% endif %}
+{% elif operations %}<form class="proc-form" method="post">{% csrf_token %}<input type="hidden" name="key" value="{{ key }}">
+<label>Decision<select name="decision" required><option value="HOLD">Continue hold</option>{% if workers %}<option value="REINSPECT">Authorize independent reinspection</option>{% endif %}</select></label>
+{% if workers %}<label>Inspector (for reinspection only)<select name="worker"><option value="">Select inspector</option>{% for worker in workers %}<option value="{{ worker.pk }}">{{ worker.username }}</option>{% endfor %}</select></label>{% endif %}
+<label>Review notes<textarea name="notes" required maxlength="2000"></textarea></label><button class="shop-primary">Record review</button></form>
+{% else %}<p>Awaiting independent review.</p>{% endif %}
+</section>
+{% if review.reinspection %}<section class="shop-panel proc-panel"><h2>Follow-up observation</h2><p>{{ review.reinspection.observed }} {{ line.unit }} observed · {{ review.reinspection.accepted }} {{ line.unit }} accepted · {{ review.reinspection.get_condition_display }}</p><p>{{ review.reinspection.notes }}</p></section>
+{% elif can_reinspect %}<section class="shop-panel proc-panel"><h2>Independent reinspection</h2><form method="post" class="proc-form">{% csrf_token %}<input type="hidden" name="key" value="{{ key }}">
+<label>Observed ({{ line.unit }})<input name="observed" type="number" min="0" step="{% if line.unit == 'piece' %}1{% else %}0.001{% endif %}" required></label>
+<label>Accepted ({{ line.unit }})<input name="accepted" type="number" min="0" step="{% if line.unit == 'piece' %}1{% else %}0.001{% endif %}" required></label>
+<label>Condition<select name="condition" required><option value="">Choose condition</option><option value="PASS">Acceptable</option><option value="PARTIAL">Partial</option><option value="FAIL">Unacceptable</option><option value="MISSING">Missing</option></select></label>
+<label><input name="identity" type="checkbox" value="yes"> Product identity verified</label><label><input name="packaging" type="checkbox" value="yes"> Packaging acceptable</label>
+<label>Additional defect<select name="reason">{% for value,label in reasons %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+<label>Notes<textarea name="notes" maxlength="2000" required></textarea></label><button class="shop-primary">Record follow-up</button></form></section>{% endif %}
+<p>Review and reinspection do not release the hold, modify the original report, or authorize a refund, replacement or payment.</p>
+{% endblock %}

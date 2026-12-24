@@ -593,14 +593,14 @@ class OperationalCapability(models.Model):
     CODES = [(key, key.replace("_", " ").title()) for key in (
         "ORDER_READ", "ORDER_DISPATCH", "ORDER_CANCEL", "ORDER_DISPUTE",
         "EVIDENCE_READ", "CASE_READ", "CASE_DECIDE", "MARKET_READ",
-        "PEOPLE_READ", "CATALOG_READ", "CATALOG_REVIEW", "AUDIT_READ", "PROCUREMENT_READ", "PROCUREMENT_ASSIGN", "PROCUREMENT_AUTHORIZE", "PROCUREMENT_VERIFY", "PROCUREMENT_EXCEPTION", "PROCUREMENT_RECEIVE", "QA_READ", "QA_ASSIGN")]
+        "PEOPLE_READ", "CATALOG_READ", "CATALOG_REVIEW", "AUDIT_READ", "PROCUREMENT_READ", "PROCUREMENT_ASSIGN", "PROCUREMENT_AUTHORIZE", "PROCUREMENT_VERIFY", "PROCUREMENT_EXCEPTION", "PROCUREMENT_RECEIVE", "QA_READ", "QA_ASSIGN", "QA_EXCEPTION_REVIEW")]
     grant = models.ForeignKey(RoleGrant, on_delete=models.PROTECT, related_name="capabilities")
     code = models.CharField(max_length=24, choices=CODES)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["grant", "code"], name="unique_operational_capability"),
-            models.CheckConstraint(condition=models.Q(code__in=("ORDER_READ","ORDER_DISPATCH","ORDER_CANCEL","ORDER_DISPUTE","EVIDENCE_READ","CASE_READ","CASE_DECIDE","MARKET_READ","PEOPLE_READ","CATALOG_READ","CATALOG_REVIEW","AUDIT_READ","PROCUREMENT_READ","PROCUREMENT_ASSIGN","PROCUREMENT_AUTHORIZE","PROCUREMENT_VERIFY","PROCUREMENT_EXCEPTION","PROCUREMENT_RECEIVE","QA_READ","QA_ASSIGN")), name="valid_operational_capability"),
+            models.CheckConstraint(condition=models.Q(code__in=("ORDER_READ","ORDER_DISPATCH","ORDER_CANCEL","ORDER_DISPUTE","EVIDENCE_READ","CASE_READ","CASE_DECIDE","MARKET_READ","PEOPLE_READ","CATALOG_READ","CATALOG_REVIEW","AUDIT_READ","PROCUREMENT_READ","PROCUREMENT_ASSIGN","PROCUREMENT_AUTHORIZE","PROCUREMENT_VERIFY","PROCUREMENT_EXCEPTION","PROCUREMENT_RECEIVE","QA_READ","QA_ASSIGN","QA_EXCEPTION_REVIEW")), name="valid_operational_capability"),
         ]
 
 
@@ -971,3 +971,63 @@ class InspectionObservation(models.Model):
 
     class Meta:
         constraints = [models.CheckConstraint(condition=models.Q(observed__gte=0, accepted__gte=0, accepted__lte=models.F("observed"), condition__in=("PASS","PARTIAL","MISSING","FAIL")), name="md6_observation_values")]
+
+
+class QualityException(models.Model):
+    """Retained hold on one non-passing original observation; never a release authorization."""
+    REASONS = [(v, label) for v, label in (
+        ("UNSPECIFIED", "No additional defect classification"),
+        ("DAMAGE", "Observed product damage"),
+        ("SUSPECTED_CONTAMINATION", "Suspected contamination"),
+        ("OTHER", "Other observed condition"),
+    )]
+    observation = models.OneToOneField(InspectionObservation, on_delete=models.PROTECT, related_name="quality_exception")
+    codes = models.JSONField()
+    reason = models.CharField(max_length=32, choices=REASONS, default="UNSPECIFIED")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class QualityExceptionPhoto(models.Model):
+    exception = models.OneToOneField(QualityException, on_delete=models.PROTECT, related_name="photo")
+    image_webp = models.BinaryField(max_length=1048576, editable=False)
+    sha256 = models.CharField(max_length=64, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class QualityExceptionReview(models.Model):
+    DECISIONS = [("HOLD", "Continue hold"), ("REINSPECT", "Authorize independent reinspection")]
+    exception = models.OneToOneField(QualityException, on_delete=models.PROTECT, related_name="review")
+    reviewer = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    inspector = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+", null=True, blank=True)
+    decision = models.CharField(max_length=12, choices=DECISIONS)
+    notes = models.CharField(max_length=2000)
+    key = models.UUIDField(unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=(
+            models.Q(decision="HOLD", inspector__isnull=True) |
+            (models.Q(decision="REINSPECT", inspector__isnull=False) & ~models.Q(inspector=models.F("reviewer")))
+        ), name="md6_review_decision_valid")]
+
+
+class QualityReinspection(models.Model):
+    """A later independent observation, not a replacement QA report or resolution."""
+    review = models.OneToOneField(QualityExceptionReview, on_delete=models.PROTECT, related_name="reinspection")
+    inspector = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    observed = models.DecimalField(max_digits=13, decimal_places=3)
+    accepted = models.DecimalField(max_digits=13, decimal_places=3)
+    condition = models.CharField(max_length=12, choices=OrderItem.QA_CONDITIONS)
+    identity_ok = models.BooleanField()
+    packaging_ok = models.BooleanField()
+    reason = models.CharField(max_length=32, choices=QualityException.REASONS, default="UNSPECIFIED")
+    codes = models.JSONField()
+    notes = models.CharField(max_length=2000)
+    key = models.UUIDField(unique=True)
+    payload_hash = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(
+            observed__gte=0, accepted__gte=0, accepted__lte=models.F("observed"),
+            condition__in=("PASS","PARTIAL","MISSING","FAIL")), name="md6_reinspection_values")]

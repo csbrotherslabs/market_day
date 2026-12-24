@@ -14,18 +14,20 @@
 </section>
 <section class="shop-panel proc-panel"><h2>Original inspection checklist</h2><p>Policy {{ plan.policy_version }}. Record observations only; no food safety certification.</p>
 {% if submission %}<p>Recorded result: <strong>{{ submission.get_result_display }}</strong> · {{ submission.created_at }}</p>
-{% for item in observations %}<article class="proc-task-row"><div>{{ item.line.order_item.product_name_snapshot }}</div><div>{{ item.observed }} {{ item.line.unit }} observed · {{ item.accepted }} {{ item.line.unit }} accepted</div><div>{{ item.get_condition_display }}</div></article>{% endfor %}
+{% for item in observations %}<article class="proc-task-row"><div>{{ item.line.order_item.product_name_snapshot }}</div><div>{{ item.observed }} {{ item.line.unit }} observed · {{ item.accepted }} {{ item.line.unit }} accepted</div><div>{{ item.get_condition_display }}</div>{% if item.quality_exception %}<div>Hold: {{ item.quality_exception.codes|join:", " }}</div>{% if not operations %}<a class="shop-secondary" href="{% url 'qa_exception_detail' item.quality_exception.pk %}">View exception</a>{% elif can_review %}<a class="shop-secondary" href="{% url 'qa_exception_ops_detail' item.quality_exception.pk %}">Review exception</a>{% endif %}{% endif %}</article>{% endfor %}
 <p>Packaging is not yet enabled for this version.</p>
 {% elif not operations and latest.action == "ACCEPT" and plan.order.status == "QA_PENDING" %}
-<form method="post" class="proc-form">{% csrf_token %}<input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="revision" value="{{ revision }}">
+<form method="post" enctype="multipart/form-data" class="proc-form">{% csrf_token %}<input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="revision" value="{{ revision }}">
 {% for line in lines %}<fieldset class="shop-panel proc-panel"><legend>{{ line.order_item.product_name_snapshot }}</legend><p>Catalog: {{ line.catalog_code }} · Requested {{ line.requested }} {{ line.unit }}</p><p>{{ line.criteria.quantity }}</p>
 <label>Observed quantity ({{ line.unit }})<input name="observed_{{ line.pk }}" type="number" step="{% if line.unit == 'piece' %}1{% else %}0.001{% endif %}" min="0" required></label>
 <label>Accepted quantity ({{ line.unit }})<input name="accepted_{{ line.pk }}" type="number" step="{% if line.unit == 'piece' %}1{% else %}0.001{% endif %}" min="0" required></label>
 <label>Condition<select name="condition_{{ line.pk }}" required><option value="">Select condition</option><option value="PASS">Acceptable</option><option value="PARTIAL">Partly acceptable</option><option value="FAIL">Unacceptable</option><option value="MISSING">Missing</option></select></label>
 <label><input type="checkbox" name="identity_{{ line.pk }}" value="yes"> Original product identity verified</label>
 <label><input type="checkbox" name="packaging_{{ line.pk }}" value="yes"> Observed packaging condition acceptable</label>
+<label>Additional defect (non-passing lines only)<select name="reason_{{ line.pk }}"><option value="UNSPECIFIED">None specified</option><option value="DAMAGE">Observed damage</option><option value="SUSPECTED_CONTAMINATION">Suspected contamination — accept zero</option><option value="OTHER">Other observed defect</option></select></label>
+<label>Optional private exception photo<input type="file" name="photo_{{ line.pk }}" accept="image/jpeg,image/png,image/webp"></label>
 </fieldset>{% endfor %}
-<label>Exception notes (required for non-full acceptance)<textarea name="notes" maxlength="2000"></textarea></label><button class="shop-primary" name="action" value="SUBMIT">Finalize inspection</button></form>
+<p>At most five exception photos, 5 MB each. Avoid faces, addresses and identity documents. Excess quantities must not increase acceptance.</p><label>Exception notes (required for non-full acceptance)<textarea name="notes" maxlength="2000"></textarea></label><button class="shop-primary" name="action" value="SUBMIT">Finalize inspection</button></form>
 {% else %}{% for line in lines %}<article class="proc-task-row"><strong>{{ line.order_item.product_name_snapshot }}</strong><div>{{ line.requested }} {{ line.unit }}</div><div>{{ line.criteria.quantity }}</div></article>{% endfor %}{% endif %}
 </section>
 {% endblock %}

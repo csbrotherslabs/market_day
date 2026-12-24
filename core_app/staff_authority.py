@@ -61,8 +61,8 @@ def _validate(user, proposal):
                 allowed = allowed - PROCUREMENT_CODES - QA_CODES
             if set(codes).intersection(PROCUREMENT_CODES - {"PROCUREMENT_READ"}) and "PROCUREMENT_READ" not in codes:
                 raise ValidationError("Procurement actions require procurement read")
-            if "QA_ASSIGN" in codes and "QA_READ" not in codes:
-                raise ValidationError("QA assignment requires QA read")
+            if set(codes).intersection(QA_CODES - {"QA_READ"}) and "QA_READ" not in codes:
+                raise ValidationError("QA actions require QA read")
             if not codes or not set(codes) <= allowed:
                 raise ValidationError("Permissions do not match the chosen scope")
             if any(code in codes for code in ("ORDER_DISPATCH","ORDER_CANCEL","ORDER_DISPUTE","EVIDENCE_READ")) and "ORDER_READ" not in codes:

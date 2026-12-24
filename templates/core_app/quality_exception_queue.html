@@ -1,0 +1,12 @@
+{% extends "core_app/procurement_base.html" %}
+{% block title %}Quality exceptions{% endblock %}
+{% block procurement_content %}
+<header class="shop-heading"><div><h1>Quality exceptions</h1><p>Independent review and retained fulfillment holds</p></div></header>
+<a class="shop-secondary" href="{% if operations %}{% url 'qa_inspection_ops_queue' %}{% else %}{% url 'qa_inspection_queue' %}{% endif %}">Back to inspections</a>
+<section class="shop-panel proc-panel">
+{% for case in page %}
+<article class="proc-task-row"><div><h2>{{ case.observation.line.order_item.product_name_snapshot }}</h2><p>Order #{{ case.observation.submission.plan.order_id }} · {{ case.codes|join:", " }}</p><span>{% if case.review.reinspection %}Reinspection recorded{% elif case.review %}{{ case.review.get_decision_display }}{% else %}Awaiting review{% endif %} · Hold remains</span></div><a class="shop-secondary" href="{% if operations %}{% url 'qa_exception_ops_detail' case.pk %}{% else %}{% url 'qa_exception_detail' case.pk %}{% endif %}">Open exception</a></article>
+{% empty %}<p>No quality exceptions in your scope.</p>{% endfor %}
+{% if page.has_other_pages %}<nav class="proc-pagination" aria-label="Pagination">{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">Previous</a>{% endif %}<span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a href="?page={{ page.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
+</section>
+{% endblock %}

@@ -164,6 +164,26 @@ def command(actor,plan_id,action,*,revision,key,worker_id=None):
     return event,True
 
 
+def _measure_row(lines, raw):
+    pk,unit,observed,accepted,condition,identity_ok,packaging_ok=raw
+    if type(pk) is not int or pk not in lines:
+        raise ValueError()
+    line=lines[pk]
+    if unit!=line.unit or line.criteria!=criteria_for(line.catalog_code,line.unit) or line.policy_hash!=_hash(line.criteria):
+        raise ValueError()
+    if type(identity_ok) is not bool or type(packaging_ok) is not bool:
+        raise ValueError()
+    actual=quantity(observed,measurement(unit),inventory=True)
+    approved=quantity(accepted,measurement(unit),inventory=True)
+    if approved>actual or approved>line.requested:
+        raise ValueError()
+    expected=("MISSING" if actual==0 else "FAIL" if approved==0 else
+              "PASS" if approved==actual==line.requested else "PARTIAL")
+    if condition!=expected or (approved>0 and not (identity_ok and packaging_ok)):
+        raise ValueError()
+    return line,actual,approved,condition,identity_ok,packaging_ok
+
+
 def _observations(plan, rows):
     if not isinstance(rows,list) or not 0<len(rows)<=100:
         raise ValidationError("Measure every original inspection line.")
@@ -172,34 +192,21 @@ def _observations(plan, rows):
     result=[]
     for raw in rows:
         try:
-            pk,unit,observed,accepted,condition,identity_ok,packaging_ok=raw
-            if type(pk) is not int or pk in seen or pk not in lines:
-                raise ValueError()
-            line=lines[pk]
-            if unit!=line.unit or line.criteria!=criteria_for(line.catalog_code,line.unit) or line.policy_hash!=_hash(line.criteria):
-                raise ValueError()
-            if type(identity_ok) is not bool or type(packaging_ok) is not bool:
-                raise ValueError()
-            actual=quantity(observed,measurement(unit),inventory=True)
-            approved=quantity(accepted,measurement(unit),inventory=True)
-            if approved>actual or approved>line.requested or actual>line.requested:
-                # Excess observations enter typed discrepancy handling in C, not B approval.
-                raise ValueError()
-            expected=("MISSING" if actual==0 else "FAIL" if approved==0 else
-                      "PASS" if approved==actual==line.requested else "PARTIAL")
-            if condition!=expected or (approved>0 and not (identity_ok and packaging_ok)):
+            measured=_measure_row(lines,raw)
+            pk=measured[0].pk
+            if pk in seen:
                 raise ValueError()
         except (ValueError,TypeError,ArithmeticError,KeyError) as exc:
             raise ValidationError("Invalid measurement, checklist condition or original identity.") from exc
         seen.add(pk)
-        result.append((line,actual,approved,condition,identity_ok,packaging_ok))
+        result.append(measured)
     if seen!=set(lines):
         raise ValidationError("All original lines are required.")
     return sorted(result,key=lambda v:v[0].pk)
 
 
 @transaction.atomic
-def submit(actor,plan_id,*,revision,key,rows,notes=""):
+def submit(actor,plan_id,*,revision,key,rows,notes="",reasons=None,photos=None):
     key=_key(key)
     fresh,order,plan,_=_lock(actor,plan_id)
     if not qa_actor(fresh,order):
@@ -216,10 +223,14 @@ def submit(actor,plan_id,*,revision,key,rows,notes=""):
     result=("APPROVED" if all(v[3]=="PASS" for v in measured) else "REJECTED" if all(v[2]==0 for v in measured) else "PARTIAL")
     if result!="APPROVED" and not notes:
         raise ValidationError("Explain unacceptable or missing quantities.")
-    payload=_hash([revision,notes,[(p.pk,format(a,".3f"),format(q,".3f"),c,i,k) for p,a,q,c,i,k in measured]])
+    from core_app import quality_exceptions as exceptions
+    meta=exceptions.metadata(measured,reasons,photos)
+    old_payload=_hash([revision,notes,[(p.pk,format(a,".3f"),format(q,".3f"),c,i,k) for p,a,q,c,i,k in measured]])
+    payload=(_hash([old_payload,[(pk,codes,reason,digest) for pk,(codes,reason,_,digest) in sorted(meta.items())]])
+             if meta else old_payload)
     prior=InspectionSubmission.objects.filter(key=key).first()
     if prior:
-        if prior.plan_id!=plan.pk or prior.inspector_id!=fresh.pk or prior.payload_hash!=payload:
+        if prior.plan_id!=plan.pk or prior.inspector_id!=fresh.pk or (prior.payload_hash!=payload and not (prior.payload_hash==old_payload and not reasons and not photos and not prior.observations.filter(quality_exception__isnull=False).exists())):
             raise ValidationError("Request key already used.")
         return prior,False
     if order.status!="QA_PENDING" or hasattr(plan,"submission") or QAReport.objects.filter(order=order).exists():
@@ -227,6 +238,7 @@ def submit(actor,plan_id,*,revision,key,rows,notes=""):
     submitted=InspectionSubmission.objects.create(plan=plan,assignment=last,inspector=fresh,result=result,notes=notes,key=key,payload_hash=payload)
     InspectionObservation.objects.bulk_create([InspectionObservation(submission=submitted,line=p,observed=a,accepted=q,
         condition=c,identity_ok=i,packaging_ok=k) for p,a,q,c,i,k in measured])
+    exceptions.retain(submitted,meta)
     items=[]
     for p,_,q,c,_,_ in measured:
         item=p.order_item

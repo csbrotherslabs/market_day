@@ -2,6 +2,7 @@
 {% block title %}Inspection workspace{% endblock %}
 {% block procurement_content %}
 <header class="shop-heading"><div><h1>{% if operations %}Inspection operations{% else %}Assigned inspections{% endif %}</h1><p>Verified procurement intake · synthetic workflow only</p></div></header>
+{% if not operations %}<a class="shop-secondary" href="{% url 'qa_exception_queue' %}">Quality exceptions &amp; reinspections</a>{% elif can_review %}<a class="shop-secondary" href="{% url 'qa_exception_ops_queue' %}">Quality exception review</a>{% endif %}
 <section class="shop-panel proc-panel">
 {% for plan in page %}
 <article class="proc-task-row"><div><h2>Order #{{ plan.order_id }}</h2><p>{{ plan.order.market.name }}</p><span>{{ plan.order.get_status_display }}</span></div><div>{% if plan.latest_action == "ACCEPT" %}Accepted{% elif plan.latest_action == "ASSIGN" %}Assigned{% else %}Awaiting assignment{% endif %}</div><a class="shop-secondary" href="{% if operations %}{% url 'qa_inspection_ops_detail' plan.pk %}{% else %}{% url 'qa_inspection_detail' plan.pk %}{% endif %}">Open inspection</a></article>
