@@ -206,3 +206,12 @@ try:
     MD8_COMMUNICATION = load_md8_config(DJANGO_ENV, os.environ)
 except ValueError as exc:
     raise ImproperlyConfigured(str(exc)) from None
+
+# MD8.B: distinct secret keys, optional while staged enrollment is disabled.
+from core_app.communications.phone_crypto import validate_keys as validate_md8_phone_keys
+MD8_PHONE_INDEX_KEY = os.environ.get("MD8_PHONE_INDEX_KEY", "")
+MD8_PHONE_ENCRYPTION_KEY = os.environ.get("MD8_PHONE_ENCRYPTION_KEY", "")
+try:
+    validate_md8_phone_keys(MD8_PHONE_INDEX_KEY, MD8_PHONE_ENCRYPTION_KEY)
+except ValueError as exc:
+    raise ImproperlyConfigured(str(exc)) from None

@@ -22,6 +22,7 @@
       <p class="identity-subtitle" id="password-guidance">Use at least 12 characters and avoid common passwords.</p>
       <button class="btn btn-primary identity-submit" type="submit">Create account</button>
     </form>
+    {% if phone_preview %}<p><a class="identity-link" href="{% url 'phone_register' %}">Phone-first registration preview</a></p>{% endif %}
     <p class="identity-footnote">Already registered? <a class="identity-link" href="{% url 'login' %}">Sign in</a></p>
   </section>
 </div>

@@ -5,6 +5,7 @@ from django.contrib.auth import views as auth_views
 from django.urls import include, path, reverse_lazy
 from core_app.account_forms import UniqueEmailPasswordResetForm
 from core_app import views as core_views, pwa, security_views
+from core_app.communications import phone_views
 
 urlpatterns = [
     path('manifest.webmanifest', pwa.manifest, name='pwa_manifest'),
@@ -14,6 +15,9 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('', core_views.home, name='home'),
     path('accounts/login/', core_views.login_view, name='login'),
+    path('accounts/phone/register/', phone_views.phone_register, name='phone_register'),
+    path('accounts/phone/recovery/', phone_views.phone_recover, name='phone_recover'),
+    path('accounts/phone/', phone_views.phone_account, name='phone_account'),
     path('accounts/register/', core_views.register_view, name='register'),
     path('accounts/logout/', core_views.logout_view, name='logout'),
     path('accounts/profile/', core_views.profile_view, name='profile'),

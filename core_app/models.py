@@ -1321,3 +1321,59 @@ class DeliveryCommunication(models.Model):
             models.Q(role="DRIVER", code__in=("ON_WAY","NEAR_LANDMARK","RECIPIENT_CHECK","CONTACT_SUPPORT"))
         ), name="md7_communication_role_code")]
         indexes = [models.Index(fields=["dispatch","-created_at"], name="md7_communication_recent")]
+
+
+class PhoneIdentityRequest(models.Model):
+    """Staged, session-bound request; never itself evidence of phone ownership."""
+    PURPOSES = [(v, v.title()) for v in ("REGISTER", "LINK", "CHANGE", "RECOVER")]
+    STATES = [(v, v.title()) for v in ("PENDING", "COMPLETED", "CANCELLED")]
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    user = models.ForeignKey(User, null=True, on_delete=models.PROTECT, related_name="+")
+    purpose = models.CharField(max_length=8, choices=PURPOSES)
+    state = models.CharField(max_length=9, choices=STATES, default="PENDING")
+    phone_key = models.CharField(max_length=64, editable=False)
+    payload = models.TextField(editable=False)
+    session_key = models.CharField(max_length=64, editable=False)
+    generation = models.PositiveBigIntegerField(null=True)
+    expected_claim = models.ForeignKey("PhoneIdentity", null=True, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(db_index=True)
+    closed_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=(
+                models.Q(purpose__in=("REGISTER", "RECOVER"), user__isnull=True, generation__isnull=True, expected_claim__isnull=True) |
+                models.Q(purpose="LINK", user__isnull=False, generation__isnull=False, expected_claim__isnull=True) |
+                models.Q(purpose="CHANGE", user__isnull=False, generation__isnull=False, expected_claim__isnull=False)
+            ), name="md8_phone_request_scope"),
+            models.CheckConstraint(condition=(
+                (models.Q(state="PENDING", closed_at__isnull=True) & ~models.Q(payload="")) |
+                models.Q(state__in=("COMPLETED", "CANCELLED"), closed_at__isnull=False, payload="")
+            ), name="md8_phone_request_state"),
+            models.CheckConstraint(condition=models.Q(expires_at__gt=models.F("created_at")), name="md8_phone_request_expiry"),
+            models.UniqueConstraint(fields=["session_key"], condition=models.Q(state="PENDING"), name="md8_phone_pending_session"),
+        ]
+        indexes = [models.Index(fields=["user", "state"], name="md8_phone_request_owner")]
+
+
+class PhoneIdentity(models.Model):
+    """Retained verified claim, independent of mutable Profile.phone."""
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.PROTECT, related_name="phone_identities")
+    # Retired numbers are held until a separately governed recycling policy exists.
+    phone_key = models.CharField(max_length=64, unique=True, editable=False)
+    encrypted_phone = models.TextField(editable=False)
+    request = models.OneToOneField(PhoneIdentityRequest, on_delete=models.PROTECT, related_name="claim")
+    method = models.CharField(max_length=12, choices=[("SYNTHETIC", "Synthetic test")])
+    revision = models.PositiveIntegerField()
+    verified_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user"], condition=models.Q(revoked_at__isnull=True), name="md8_phone_one_current"),
+            models.UniqueConstraint(fields=["user", "revision"], name="md8_phone_revision_unique"),
+            models.CheckConstraint(condition=models.Q(revision__gte=1, method="SYNTHETIC") & ~models.Q(encrypted_phone=""), name="md8_phone_claim_valid"),
+            models.CheckConstraint(condition=models.Q(revoked_at__isnull=True) | models.Q(revoked_at__gte=models.F("verified_at")), name="md8_phone_revoke_time"),
+        ]

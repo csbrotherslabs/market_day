@@ -214,7 +214,8 @@ def register_view(request):
             login(request, user)
             messages.success(request, "Account created. Check your email to verify your address.")
             return _redirect_authenticated_user(user)
-    return render(request, "core_app/register.html", {"form": form, "errors": form.errors})
+    from core_app.communications.phone_identity import enabled as phone_enabled
+    return render(request, "core_app/register.html", {"form": form, "errors": form.errors, "phone_preview": phone_enabled()})
 
 
 @login_required
@@ -283,8 +284,10 @@ def profile_view(request):
     from core_app.models import StaffMFA
     from core_app.grants import grants_for
     eligible = staff_mfa_eligible(request.user)
+    from core_app.communications.phone_identity import enabled as phone_enabled, eligible as phone_eligible
     return render(request, 'core_app/profile.html', {
         'profile': profile,
+        'phone_preview': phone_enabled() and phone_eligible(request.user),
         'settings_view': request.GET.get('view') == 'settings',
         'email_verified': email_verified(request.user, profile),
         'staff_mfa_eligible': eligible,

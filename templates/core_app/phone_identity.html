@@ -1,0 +1,25 @@
+{% extends 'core_app/identity_base.html' %}
+{% block title %}Phone identity{% endblock %}
+{% block content %}
+<div class="identity-workspace narrow">
+  <section class="identity-panel">
+    <h1>{% if purpose == "REGISTER" %}Create a phone-first account{% elif purpose == "RECOVER" %}Phone account recovery{% else %}Manage account phone{% endif %}</h1>
+    <p class="identity-subtitle">Development preview only. No verification code will be sent and no account or phone identity will be activated.</p>
+    {% if masked_phone %}<p>Current test claim: {{ masked_phone }}</p>{% endif %}
+    {% if error %}<div class="identity-notice error" role="alert">Unable to prepare this request. Check your details or try again later.</div>{% endif %}
+    {% if pending %}
+      <div class="identity-notice" role="status">{% if purpose == "RECOVER" %}Recovery request prepared. Independent account recovery review is required; this does not grant account access.{% else %}Request prepared. Verification will be available in a later batch.{% endif %}</div>
+      <form method="post">{% csrf_token %}<button class="btn" type="submit" name="action" value="cancel">Cancel request</button></form>
+    {% else %}
+      <form method="post" class="identity-form">{% csrf_token %}
+        <div class="identity-fields">
+          {% for field in form %}<label>{{ field.label }}{% if not field.field.required %} (optional){% endif %}{{ field }}</label>{% endfor %}
+        </div>
+        <p class="identity-subtitle">Use a Ghanaian mobile number, for example the local 0-number format or +233 format.</p>
+        <button class="btn btn-primary identity-submit" type="submit">Prepare request</button>
+      </form>
+    {% endif %}
+    <p class="identity-footnote">{% if request.user.is_authenticated %}<a href="{% url 'profile' %}">Back to account</a>{% else %}<a href="{% url 'login' %}">Sign in with existing credentials</a> · <a href="{% url 'password_reset' %}">Existing email recovery</a>{% if purpose != "RECOVER" %} · <a href="{% url 'phone_recover' %}">Phone recovery preview</a>{% endif %}{% endif %}</p>
+  </section>
+</div>
+{% endblock %}
