@@ -186,3 +186,10 @@ MD7_LOCAL_MAP_ATTRIBUTION = os.environ.get("MD7_LOCAL_MAP_ATTRIBUTION", "").stri
 MD7_LOCAL_MAP_TILES = (DJANGO_ENV == "development" and
                       os.environ.get("MD7_LOCAL_MAP_TILES", "") == "1" and
                       bool(MD7_LOCAL_MAP_ATTRIBUTION))
+
+# PostGIS is opt-in after local extension/index qualification. No paid provider calls by default.
+MD7_POSTGIS_ENABLED = DJANGO_ENV in ("development", "test") and os.environ.get("MD7_POSTGIS_ENABLED") == "1"
+MD7_MAPBOX_SERVER_TOKEN = os.environ.get("MD7_MAPBOX_SERVER_TOKEN", "")
+MD7_MAPBOX_PUBLIC_TOKEN = os.environ.get("MD7_MAPBOX_PUBLIC_TOKEN", "")
+MD7_MAPBOX_LIVE = DJANGO_ENV == "development" and os.environ.get("MD7_MAPBOX_LIVE") == "1"
+MD7_MAPBOX_DAILY_LIMIT = int(os.environ.get("MD7_MAPBOX_DAILY_LIMIT", "0"))
