@@ -1,11 +1,13 @@
 """Measured cart, quoted orders and stock reservation (no payment settlement)."""
 from decimal import Decimal
-from uuid import uuid4
+from uuid import UUID
 import re
 from django.core import signing
 from django.db import transaction
+from django.utils import timezone
+from core_app.quotations import QUOTE_SALT, QUOTE_SECONDS, QUOTE_VERSION, quote_snapshot, quote_token, store_quote, snapshot_valid
 from django.db.models import F, Q
-from core_app.models import Order, OrderItem, Product, SellerStore
+from core_app.models import CheckoutQuote, Order, OrderItem, Product, SellerStore
 from core_app.inventory import reserve_item, release_item
 from core_app.grants import lock_actor, shopper_grants
 from core_app.policies import scoped_grants
@@ -16,7 +18,6 @@ from core_app.measurements import (
     offer_measurement, quantity, MAX_QUANTITY,
 )
 
-QUOTE_SALT = "md1-c16-checkout"
 DELIVERY_FEE = Decimal("15.00")
 MAX_CART_ITEMS = 100
 _CART_QUANTITY = re.compile(r"[0-9]{1,10}(?:\.[0-9]{1,3})?\Z")
@@ -83,53 +84,70 @@ def cart_lines(cart, *, lock=False):
         # Coordinate store market changes with checkout before acquiring offers.
         locked_store_ids = set(SellerStore.objects.filter(pk__in=products.values("store_id")).order_by("pk")
                                .select_for_update(of=("self",), no_key=True).values_list("pk", flat=True))
-        products = products.select_for_update(of=("self",))
+        locked_offer_ids = list(products.select_for_update(of=("self",)).values_list("pk", flat=True))
+        products = purchasable_products().filter(pk__in=locked_offer_ids).order_by("pk")
     items = [priced_line(product, cart[str(product.pk)]) for product in products]
     if len(items) != len(cart) or (locked_store_ids is not None and any(item["product"].store_id not in locked_store_ids for item in items)):
         raise ValueError("One or more cart products are no longer available.")
     return items, *cart_totals(items)
 
 
-def quote_snapshot(items, total):
-    return {"lines": [[item["product"].pk, item["product"].store_id,
-                       item["product"].seller_id, item["product"].store.market_id,
-                       item["product"].unit, decimal_text(item["qty"]),
-                       decimal_text(item["unit_price"])] for item in items],
-            "total": decimal_text(total)}
+def prepare_quote(user, items, total, *, cart_context=None):
+    subtotal, fee, calculated = cart_totals(items)
+    if calculated != total or not items or len(items) > MAX_CART_ITEMS:
+        raise ValueError("Invalid checkout total. Review your cart.")
+    if len({item["product"].store.market_id for item in items}) != 1:
+        raise ValueError("Please check out products from one market at a time.")
+    return store_quote(user, quote_snapshot(items, subtotal, fee, calculated), cart_context=cart_context)
 
 
 def issue_quote(user, items, total, *, cart_context=None):
-    return signing.dumps({"buyer": user.pk, "key": str(uuid4()),
-                          **quote_snapshot(items, total), "cart_context": cart_context}, salt=QUOTE_SALT)
+    return quote_token(prepare_quote(user, items, total, cart_context=cart_context))
 
 
 @transaction.atomic
 def place_order(user, cart, token, address, landmark, phone, *, cart_context=None):
     try:
-        quote = signing.loads(token, salt=QUOTE_SALT, max_age=900)
-    except signing.BadSignature as exc:
-        raise ValueError("Checkout quote expired. Review the current cart and try again.") from exc
-    if quote["buyer"] != user.pk:
-        raise ValueError("Invalid checkout quote.")
-    # Serializes concurrent attempts by the same buyer; unique key is a second guard.
+        if not isinstance(token, str) or len(token) > 64000:
+            raise ValueError("Invalid checkout quote.")
+        signed = signing.loads(token, salt=QUOTE_SALT, max_age=QUOTE_SECONDS)
+        if not isinstance(signed, dict) or signed.get("buyer") != user.pk:
+            raise ValueError("Invalid checkout quote.")
+        key = UUID(signed["key"])
+    except (signing.BadSignature, KeyError, ValueError, TypeError, AttributeError) as exc:
+        raise ValueError("Checkout quote expired or invalid. Review the current cart and try again.") from exc
     lock_actor(user)
     if not shopper_grants(user).exists():
         raise PermissionDenied("Shopping access is not granted")
-    previous = Order.objects.filter(buyer=user, checkout_key=quote["key"]).first()
+    previous = Order.objects.filter(buyer=user, checkout_key=key).first()
+    if signed.get("version") != QUOTE_VERSION:
+        # Pre-MD4.C tokens can acknowledge an existing historical order but never create one.
+        if signed.get("version") is None and previous and previous.checkout_quote_id is None:
+            return previous, False
+        raise ValueError("Checkout quote expired or invalid. Review the current cart.")
+    record = CheckoutQuote.objects.filter(pk=key, buyer=user).first()
+    if (not record or record.expires_at <= timezone.now() or
+            signed.get("fingerprint") != record.fingerprint or not snapshot_valid(record)):
+        raise ValueError("Checkout quote expired or invalid. Review the current cart.")
     if previous:
+        if previous.checkout_quote_id != record.pk:
+            raise ValueError("Checkout quote is inconsistent. Contact support.")
         return previous, False
-    if cart_context is not None and quote.get("cart_context") != cart_context:
+    if record.cart_context != cart_context:
         raise ValueError("Your cart changed. Review the current quote.")
-    if not address or not phone or len(address) > 255 or len(landmark) > 255 or len(phone) > 30:
+    if (not all(isinstance(value, str) for value in (address, landmark, phone)) or
+            not address.strip() or not phone.strip() or len(address) > 255 or len(landmark) > 255 or len(phone) > 30):
         raise ValueError("Enter valid delivery address and phone.")
     items, subtotal, fee, total = cart_lines(cart, lock=True)
-    if quote_snapshot(items, total) != {"lines": quote["lines"], "total": quote["total"]}:
+    if record.expires_at <= timezone.now():
+        raise ValueError("Checkout quote expired. Review the current cart.")
+    if quote_snapshot(items, subtotal, fee, total) != record.snapshot:
         raise ValueError("Cart, price or availability changed. Review the current quote.")
     markets = {item["product"].store.market_id for item in items}
     if len(markets) != 1:
         raise ValueError("Please check out products from one market at a time.")
     order = Order.objects.create(buyer=user, market_id=markets.pop(), status="CREATED",
-        checkout_key=quote["key"], delivery_address=address, delivery_landmark=landmark,
+        checkout_key=record.pk, checkout_quote=record, delivery_address=address, delivery_landmark=landmark,
         delivery_phone=phone, subtotal=subtotal, delivery_fee=fee, total=total)
     record_order_created(order)
     for item in items:

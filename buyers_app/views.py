@@ -4,7 +4,8 @@ from decimal import Decimal
 from django.views.decorators.http import require_POST
 from django.utils.http import url_has_allowed_host_and_scheme
 from core_app.measurements import decimal_text, offer_measurement
-from core_app.ordering import MAX_CART_ITEMS, purchasable_products, purchase_quantity, cart_lines, issue_quote, place_order
+from core_app.ordering import MAX_CART_ITEMS, purchasable_products, purchase_quantity, cart_lines, prepare_quote, place_order
+from core_app.quotations import quote_token
 from core_app.cart import read_cart, write_cart, expected_revision, quote_context
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -184,11 +185,12 @@ def checkout(request):
         items, subtotal, fee, total = cart_lines(cart)
         if len({item["product"].store.market_id for item in items}) != 1:
             raise ValueError("Please check out products from one market at a time.")
+        record = prepare_quote(request.user, items, total, cart_context=quote_context(request, state))
     except ValueError as exc:
         messages.error(request, error or str(exc))
         return redirect("buyer_cart")
     context = checkout_context(items, subtotal, fee, total)
-    context.update({"quote": issue_quote(request.user, items, total, cart_context=quote_context(request, state)), "delivery_form": form,
+    context.update({"quote": quote_token(record), "quote_expires_at": record.expires_at, "delivery_form": form,
                     "checkout_error": error})
     return render(request, "buyers_app/checkout.html", context)
 

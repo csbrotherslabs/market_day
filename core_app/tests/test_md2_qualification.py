@@ -142,8 +142,9 @@ class MD2MigrationQualificationTests(TransactionTestCase):
             MigrationExecutor(connection).migrate([after])
             self.assertEqual(User.objects.get(pk=buyer.pk).password,"historical-hash")
             self.assertEqual(Profile.objects.get(user_id=buyer.pk).verified_email,"")
-            self.assertEqual(Order.objects.get(pk=order.pk).total,Decimal("8.17"))
-            self.assertEqual(Order.objects.get(pk=order.pk).status,"DELIVERED")
+            MigratedOrder = MigrationExecutor(connection).loader.project_state([after]).apps.get_model("core_app", "Order")
+            self.assertEqual(MigratedOrder.objects.get(pk=order.pk).total,Decimal("8.17"))
+            self.assertEqual(MigratedOrder.objects.get(pk=order.pk).status,"DELIVERED")
             self.assertEqual(OrderItem.objects.get(pk=item.pk).qty_requested,Decimal("0.500"))
             self.assertEqual(Product.objects.get(pk=product.pk).price,Decimal("12.34"))
             self.assertEqual(Product.objects.get(pk=product.pk).available_qty,Decimal("8.125"))
@@ -155,4 +156,5 @@ class MD2MigrationQualificationTests(TransactionTestCase):
             with self.assertRaisesMessage(RuntimeError,"Role grant rollback blocked"):
                 MigrationExecutor(connection).migrate([("core_app","0016_auth_security")])
         finally:
-            MigrationExecutor(connection).migrate([("core_app", "0023_shopping_cart")])
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())

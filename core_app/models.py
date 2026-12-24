@@ -2,6 +2,7 @@ from django.contrib.auth.models import User
 from django.db import models
 from django.core.validators import MinValueValidator, MaxValueValidator
 from decimal import Decimal
+from uuid import uuid4
 from core_app.measurements import offer_measurement, decimal_text
 from core_app.utils.uploads import delivery_proof_image_path, profile_image_upload_path, qa_inspection_image_path, review_image_path, seller_product_image_path, seller_profile_image_path, seller_store_image_path
 
@@ -190,10 +191,32 @@ class OfferPriceEvent(models.Model):
             models.Index(fields=("catalog_code", "unit", "market_id_snapshot", "-created_at"), name="offer_price_market_obs_idx"),
         ]
 
+class CheckoutQuote(models.Model):
+    """Versioned, observed quote terms; no payment or inventory reservation."""
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    buyer = models.ForeignKey(User, on_delete=models.CASCADE)
+    fingerprint = models.CharField(max_length=64)
+    snapshot = models.JSONField()
+    cart_context = models.JSONField(null=True)
+    issued_at = models.DateTimeField()
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        indexes = [models.Index(fields=["buyer", "fingerprint", "-issued_at"], name="checkout_quote_lookup_idx")]
+        constraints = [models.CheckConstraint(condition=models.Q(expires_at__gt=models.F("issued_at")), name="checkout_quote_valid_window")]
+
+
 class Order(models.Model):
+    checkout_quote = models.OneToOneField(CheckoutQuote, null=True, blank=True, on_delete=models.RESTRICT, related_name="placed_order", editable=False)
     checkout_key = models.UUIDField(null=True, blank=True, unique=True, editable=False)
     STATUS_CHOICES=[('CREATED','Created'),('SELLER_CONFIRMED','Seller Confirmed'),('QA_PENDING','QA Pending'),('QA_APPROVED','QA Approved'),('QA_PARTIAL','QA Partial'),('QA_REJECTED','QA Rejected'),('DRIVER_PENDING_ASSIGNMENT','Driver Pending Assignment'),('DRIVER_ASSIGNED','Driver Assigned'),('OUT_FOR_DELIVERY','Out For Delivery'),('DELIVERED','Delivered'),('CANCELLED','Cancelled'),('DISPUTED','Disputed')]
     buyer=models.ForeignKey(User,on_delete=models.CASCADE,related_name='buyer_orders'); market=models.ForeignKey(Market,on_delete=models.SET_NULL,blank=True,null=True); status=models.CharField(max_length=40,choices=STATUS_CHOICES,default='CREATED'); delivery_address=models.CharField(max_length=255); delivery_landmark=models.CharField(max_length=255,blank=True); delivery_phone=models.CharField(max_length=30); subtotal=models.DecimalField(max_digits=10, decimal_places=2, default=0); delivery_fee=models.DecimalField(max_digits=10, decimal_places=2, default=0); total=models.DecimalField(max_digits=10, decimal_places=2, default=0); created_at=models.DateTimeField(auto_now_add=True); updated_at=models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(checkout_quote__isnull=True) | (
+            models.Q(checkout_key__isnull=False) & models.Q(checkout_key=models.F("checkout_quote_id"))),
+            name="order_checkout_quote_key_match")]
+
 
 class OrderTrackingEvent(models.Model):
     """Customer-safe status history; no fabricated backfill or private actor data."""

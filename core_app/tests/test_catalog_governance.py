@@ -133,4 +133,5 @@ class CatalogMigrationTests(TransactionTestCase):
             MigrationExecutor(connection).migrate([before])
             self.assertEqual(catalog.objects.get(pk=record.pk).code, "historical-test")
         finally:
-            MigrationExecutor(connection).migrate([("core_app", "0023_shopping_cart")])
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())

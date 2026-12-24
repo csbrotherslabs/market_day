@@ -61,7 +61,7 @@ class ProductAdmin(admin.ModelAdmin):
         return False
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
-    readonly_fields = ("status", "buyer", "market", "subtotal", "delivery_fee", "total", "checkout_key")
+    readonly_fields = ("status", "buyer", "market", "subtotal", "delivery_fee", "total", "checkout_key", "checkout_quote")
     def has_add_permission(self, request):
         return False
     def has_delete_permission(self, request, obj=None):

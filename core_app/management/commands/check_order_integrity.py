@@ -4,7 +4,8 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.db.models import Count, Exists, F, OuterRef, Subquery
 
-from core_app.models import Order, OrderItem, OrderTrackingEvent
+from core_app.models import CheckoutQuote, Order, OrderItem, OrderTrackingEvent
+from core_app.quotations import quote_matches_order, snapshot_valid
 
 
 class Command(BaseCommand):
@@ -44,6 +45,32 @@ class Command(BaseCommand):
             "lines with approved quantity above requested": OrderItem.objects.filter(qty_approved__gt=F("qty_requested")).count(),
             "quoted lines with current seller drift": lines.exclude(seller_id=F("product__seller_id")).count(),
         }
+        observed = invalid_quotes = order_mismatches = 0
+        for record in CheckoutQuote.objects.select_related("placed_order").prefetch_related(
+                "placed_order__items").iterator(chunk_size=250):
+            observed += 1
+            if not snapshot_valid(record):
+                invalid_quotes += 1
+            order = getattr(record, "placed_order", None)
+            if order is not None and not quote_matches_order(record, order):
+                order_mismatches += 1
+        errors["invalid durable quote snapshots"] = invalid_quotes
+        errors["orders differing from durable quotes"] = order_mismatches
+        unlinked = keyed.filter(checkout_quote__isnull=True).annotate(
+            has_durable_quote=Exists(CheckoutQuote.objects.filter(pk=OuterRef("checkout_key"))))
+        errors["keyed orders missing existing durable quote link"] = unlinked.filter(has_durable_quote=True).count()
+        reviews["pre-durable keyed orders without quote evidence"] = unlinked.filter(has_durable_quote=False).count()
+        if connection.vendor == "postgresql":
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT COUNT(*) FROM pg_trigger
+                    WHERE NOT tgisinternal AND tgenabled IN ('O','A') AND tgtype = 19
+                    AND tgrelid='core_app_checkoutquote'::regclass AND tgname='md4_checkout_quote_immutable'
+                """)
+                errors["missing durable quote immutability trigger"] = 1 - cursor.fetchone()[0]
+        else:
+            self.stdout.write("PostgreSQL quote immutability not certified on this backend.")
+        self.stdout.write(f"Durable quotes checked: {observed}")
         self.stdout.write(f"Quoted orders: {keyed.count()}; quoted lines: {lines.count()}")
         for label, count in errors.items():
             self.stdout.write(f"{label}: {count}")

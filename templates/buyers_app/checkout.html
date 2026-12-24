@@ -33,7 +33,7 @@
         {% endfor %}
       </section>
     </div>
-    <aside class="shop-panel shop-summary"><h2>Order summary</h2>{% include 'buyers_app/includes/summary_amounts.html' %}<p class="shop-muted">Placing an order reserves the available products. No online payment is collected here.</p><div class="shop-checkout-action"><span><small>Order total</small><strong>GH₵{{ total|floatformat:2 }}</strong></span><button type="submit" class="shop-primary" data-place-order>Place order <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button></div></aside>
+    <aside class="shop-panel shop-summary"><h2>Order summary</h2>{% include 'buyers_app/includes/summary_amounts.html' %}<p class="shop-muted">Quote valid until <time datetime="{{ quote_expires_at|date:'c' }}">{{ quote_expires_at|date:"H:i:s" }}</time> Ghana time. Prices and stock are checked again before placement.</p><p class="shop-muted">Placing an order reserves the available products. No online payment is collected here.</p><div class="shop-checkout-action"><span><small>Order total</small><strong>GH₵{{ total|floatformat:2 }}</strong></span><button type="submit" class="shop-primary" data-place-order>Place order <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button></div></aside>
   </form>
 </section>
 {% endblock %}

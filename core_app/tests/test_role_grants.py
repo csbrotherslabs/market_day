@@ -207,7 +207,8 @@ class GrantMigrationTests(TransactionTestCase):
             order = OldOrder.objects.create(buyer_id=buyer.pk, status="CREATED")
             MigrationExecutor(connection).migrate([after])
             self.assertEqual(User.objects.get(pk=seller.pk).password, "historical-hash")
-            self.assertEqual(Order.objects.get(pk=order.pk).buyer_id, buyer.pk)
+            MigratedOrder = MigrationExecutor(connection).loader.project_state([after]).apps.get_model("core_app", "Order")
+            self.assertEqual(MigratedOrder.objects.get(pk=order.pk).buyer_id, buyer.pk)
             self.assertEqual(workspace_roles(User.objects.get(pk=seller.pk)), {"SELLER","BUYER"})
             self.assertEqual(workspace_roles(User.objects.get(pk=staff.pk)), {"BUYER"})
             self.assertTrue(RoleGrant.objects.filter(user_id=staff.pk, role="DJANGO_ADMIN").exists())
@@ -217,7 +218,8 @@ class GrantMigrationTests(TransactionTestCase):
                 MigrationExecutor(connection).migrate([before])
             self.assertTrue(RoleGrant.objects.filter(user_id=seller.pk, role="SELLER").exists())
         finally:
-            MigrationExecutor(connection).migrate([("core_app", "0023_shopping_cart")])
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())
 
 
 class GrantConcurrencyTests(TransactionTestCase):
