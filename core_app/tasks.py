@@ -29,3 +29,16 @@ def process_recovery_request(request_id, origin):
                   token_generator=reset_token_generator,
                   email_template_name="core_app/password_reset_email.txt",
                   subject_template_name="core_app/password_reset_subject.txt")
+
+
+@shared_task(ignore_result=True, acks_late=True, reject_on_worker_lost=True)
+def process_communication_outbox(message_id):
+    """Single opaque UUID only; no result body, raw payload, automatic retries or schedule."""
+    from .communications.gateway import enabled, process
+    from .communications.mock import CommunicationDenied
+    if not enabled():
+        return
+    try:
+        process(message_id)
+    except CommunicationDenied:
+        return

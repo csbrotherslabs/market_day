@@ -19,7 +19,8 @@ from core_app.models import AuditEvent, PhoneIdentity, PhoneIdentityRequest, Pho
 from core_app.services import record_audit
 from .contracts import (Channel, ConsentDecision, ConsentEvidence, DeliveryIntent, Purpose,
                         SubmissionOutcome, TemplateApproval, TemplateVersion)
-from .mock import MockGateway, MockTransport
+from .adapters import adapter_for
+from .budget import reserve_daily_attempt
 from .phone_crypto import fingerprint, normalize_phone, open_seal, validate_otp_key
 from .phone_identity import (_apply_verified_request, _close, _key, _session, eligible, enabled, hmac_compare)
 
@@ -77,8 +78,7 @@ def mock_submit(intent, code, now):
     if len(code) != 6 or not code.isascii() or not code.isdecimal():
         raise ValueError("Invalid synthetic credential")
     channel = intent.template.channel
-    gateway = MockGateway(settings.MD8_COMMUNICATION, (MockTransport(channel),))
-    return gateway.submit(intent, now=now).outcome
+    return adapter_for(channel).submit(intent, now=now).outcome
 
 
 def _rate(action, binding, phone_key, ip):
@@ -134,7 +134,7 @@ def issue(*, request_id, session_id, user_id=None, ip="unknown", sms=False):
         return False
     # Reservation is durable and serialized on existing MD2 throttle table,
     # one UTC-day counter across processes, no paid calls.
-    if not _consume("otp-delivery", "daily", "all", 86400, settings.MD8_COMMUNICATION.daily_attempt_limit):
+    if not reserve_daily_attempt():
         _audit("budget_exhausted", request)
         return False
     claim, generation = None, None

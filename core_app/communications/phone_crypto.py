@@ -62,3 +62,12 @@ def validate_otp_key(key, index, encryption):
         raise ValueError("MD8 OTP key must be distinct")
     validate_keys(key, encryption)
     return True
+
+
+def validate_webhook_key(key, index, encryption, otp):
+    if not key:
+        return False
+    if not validate_otp_key(otp, index, encryption) or key in (index, encryption, otp):
+        raise ValueError("MD8 mock webhook requires a distinct key and configured phone/OTP keys")
+    validate_keys(key, encryption)
+    return True

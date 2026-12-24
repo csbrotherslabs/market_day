@@ -1415,3 +1415,121 @@ class PhoneOTPChallenge(models.Model):
                 models.Q(outcome="unknown", state="UNKNOWN", closed_at__isnull=False, digest="")
             ), name="md8_otp_state"),
         ]
+
+
+COMMUNICATION_CHANNELS = [("whatsapp", "WhatsApp"), ("sms", "SMS")]
+COMMUNICATION_PURPOSES = [(v, v) for v in ("transactional", "support", "market_briefing", "marketing")]
+
+
+class CommunicationTemplate(models.Model):
+    """Immutable static copy and explicit synthetic approval, never customer input."""
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    code = models.CharField(max_length=40)
+    version = models.PositiveIntegerField()
+    channel = models.CharField(max_length=8, choices=COMMUNICATION_CHANNELS)
+    purpose = models.CharField(max_length=20, choices=COMMUNICATION_PURPOSES)
+    locale = models.CharField(max_length=12)
+    body = models.CharField(max_length=320)
+    state = models.CharField(max_length=10, choices=[("synthetic", "Synthetic approved"), ("paused", "Paused")])
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["code", "channel", "locale", "version"], name="md8_template_version"),
+            models.CheckConstraint(condition=models.Q(version__gte=1, channel__in=("whatsapp", "sms"),
+                purpose__in=("transactional", "support", "market_briefing", "marketing"),
+                state__in=("synthetic", "paused")) & ~models.Q(body=""), name="md8_template_valid"),
+        ]
+
+
+class CommunicationConsent(models.Model):
+    """Append-only, purpose/channel/claim-specific decision by account owner."""
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    claim = models.ForeignKey(PhoneIdentity, on_delete=models.PROTECT, related_name="+")
+    channel = models.CharField(max_length=8, choices=COMMUNICATION_CHANNELS)
+    purpose = models.CharField(max_length=20, choices=COMMUNICATION_PURPOSES)
+    decision = models.CharField(max_length=7, choices=[("opt_in", "Opt in"), ("opt_out", "Opt out")])
+    revision = models.PositiveIntegerField()
+    policy_version = models.PositiveIntegerField()
+    recorded_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["claim", "channel", "purpose", "revision"], name="md8_consent_revision"),
+            models.CheckConstraint(condition=models.Q(revision__gte=1, policy_version__gte=1,
+                channel__in=("whatsapp", "sms"), purpose__in=("transactional", "support", "market_briefing", "marketing"),
+                decision__in=("opt_in", "opt_out")), name="md8_consent_valid"),
+        ]
+
+
+class CommunicationOutbox(models.Model):
+    """One logical message per committed event/claim/channel/purpose. No PII payload."""
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    event_key = models.UUIDField()
+    claim = models.ForeignKey(PhoneIdentity, on_delete=models.PROTECT, related_name="+")
+    template = models.ForeignKey(CommunicationTemplate, on_delete=models.PROTECT, related_name="+")
+    consent = models.ForeignKey(CommunicationConsent, on_delete=models.PROTECT, related_name="+")
+    channel = models.CharField(max_length=8, choices=COMMUNICATION_CHANNELS)
+    purpose = models.CharField(max_length=20, choices=COMMUNICATION_PURPOSES)
+    state = models.CharField(max_length=12, default="queued")
+    attempts = models.PositiveSmallIntegerField(default=0)
+    reason = models.CharField(max_length=24, default="")
+    created_at = models.DateTimeField(default=timezone.now)
+    next_at = models.DateTimeField()
+    expires_at = models.DateTimeField()
+    updated_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["event_key", "claim", "channel", "purpose"], name="md8_outbox_idempotency"),
+            models.CheckConstraint(condition=models.Q(attempts__lte=3, channel__in=("whatsapp", "sms"),
+                purpose__in=("transactional", "support", "market_briefing", "marketing"),
+                state__in=("queued", "submitting", "accepted", "delivered", "read", "failed", "unknown", "expired", "cancelled"),
+                expires_at__gt=models.F("created_at"), next_at__gte=models.F("created_at"),
+                updated_at__gte=models.F("created_at"), reason__in=("", "policy", "expiry", "budget", "retryable",
+                    "rejected", "retry_exhausted", "ambiguous", "delivery_failed")), name="md8_outbox_valid"),
+        ]
+        indexes = [models.Index(fields=["state", "next_at"], name="md8_outbox_due")]
+
+
+class CommunicationAttempt(models.Model):
+    """A durable reservation preceding submission; immutable terminal outcome."""
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    message = models.ForeignKey(CommunicationOutbox, on_delete=models.PROTECT, related_name="delivery_attempts")
+    number = models.PositiveSmallIntegerField()
+    provider = models.CharField(max_length=12, choices=[("mock_meta", "Mock Meta"), ("mock_sms", "Mock SMS")])
+    reference = models.CharField(max_length=64, unique=True)
+    outcome = models.CharField(max_length=24, default="reserved")
+    reserved_at = models.DateTimeField(default=timezone.now)
+    finished_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["message", "number"], name="md8_attempt_sequence"),
+            models.UniqueConstraint(fields=["message"], condition=models.Q(outcome="reserved"), name="md8_attempt_one_reserved"),
+            models.CheckConstraint(condition=models.Q(number__gte=1, number__lte=3, provider__in=("mock_meta", "mock_sms")) & (
+                models.Q(outcome="reserved", finished_at__isnull=True) |
+                models.Q(outcome__in=("accepted", "retryable_rejection", "permanent_rejection", "unknown", "cancelled"),
+                         finished_at__isnull=False, finished_at__gte=models.F("reserved_at"))), name="md8_attempt_valid"),
+        ]
+        indexes = [models.Index(fields=["outcome", "reserved_at"], name="md8_attempt_stale")]
+
+
+class CommunicationEvent(models.Model):
+    """Verified mock provider observation. Raw request and signature never stored."""
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    provider = models.CharField(max_length=12)
+    event_key = models.UUIDField()
+    attempt = models.ForeignKey(CommunicationAttempt, on_delete=models.PROTECT, related_name="+")
+    state = models.CharField(max_length=10)
+    applied = models.BooleanField()
+    signed_at = models.DateTimeField()
+    payload_digest = models.CharField(max_length=64, editable=False)
+    received_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["provider", "event_key"], name="md8_event_unique"),
+            models.CheckConstraint(condition=models.Q(provider__in=("mock_meta", "mock_sms"),
+                state__in=("accepted", "delivered", "read", "failed")), name="md8_event_valid"),
+        ]

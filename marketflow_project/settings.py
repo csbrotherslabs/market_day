@@ -224,3 +224,11 @@ try:
 except ValueError as exc:
     raise ImproperlyConfigured(str(exc)) from None
 AUTHENTICATION_BACKENDS += ["core_app.communications.otp.PhoneOTPBackend"]
+
+# MD8.D synthetic callback authentication, independent of OTP and contact secrets.
+from core_app.communications.phone_crypto import validate_webhook_key as validate_md8_webhook_key
+MD8_WEBHOOK_KEY = os.environ.get("MD8_WEBHOOK_KEY", "")
+try:
+    validate_md8_webhook_key(MD8_WEBHOOK_KEY, MD8_PHONE_INDEX_KEY, MD8_PHONE_ENCRYPTION_KEY, MD8_OTP_KEY)
+except ValueError as exc:
+    raise ImproperlyConfigured(str(exc)) from None
