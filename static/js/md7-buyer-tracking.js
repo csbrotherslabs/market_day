@@ -9,17 +9,18 @@
     NEARBY: "Driver may be near your destination.", LIVE: "Live driver update received."};
   function show(data) {
     clearTimeout(expiry);
+    window.md7BuyerMap?.update(data);
     status.textContent = labels[data.state] || "Live tracking unavailable.";
     if (Array.isArray(data.coarse_position) && data.state === "LIVE") status.textContent += " Driver reported in your area.";
     if (Number.isInteger(data.age_seconds)) status.textContent += " Updated " + data.age_seconds + " seconds ago.";
     estimate.textContent = Array.isArray(data.eta_minutes) ? "Approximate closing-rate projection: " +
       data.eta_minutes.join("–") + " minutes. Not a road ETA." : "No reliable arrival estimate available.";
     if (["NEARBY", "LIVE"].includes(data.state)) expiry = setTimeout(() => {
-      status.textContent = "Last update is no longer fresh."; estimate.textContent = "";
+      status.textContent = "Last update is no longer fresh."; estimate.textContent = ""; window.md7BuyerMap?.update(null);
     }, Math.max(1000, (35 - (data.age_seconds || 0)) * 1000));
   }
   function cleanup() {
-    epoch++; clearTimeout(timer); clearTimeout(expiry);
+    epoch++; clearTimeout(timer); clearTimeout(expiry); window.md7BuyerMap?.update(null);
     if (socket) {socket.onclose = null; socket.close(); socket = null;}
   }
   async function poll(id) {
@@ -29,13 +30,13 @@
       const response = await fetch(root.dataset.status, {cache: "no-store", credentials: "same-origin", redirect: "error", signal: controller.signal});
       if (epoch !== id) return;
       if (response.status === 403 || response.status === 401) {
-        status.textContent = "Tracking is no longer available for this order."; estimate.textContent = ""; return;
+        status.textContent = "Tracking is no longer available for this order."; estimate.textContent = ""; window.md7BuyerMap?.update(null); return;
       }
       if (!response.ok) throw new Error();
-      show(await response.json());
+      const data = await response.json(); if(epoch === id) show(data);
     } catch (_) {
       if (epoch !== id) return;
-      status.textContent = "Connection interrupted. Retrying…"; estimate.textContent = "";
+      status.textContent = "Connection interrupted. Retrying…"; estimate.textContent = ""; window.md7BuyerMap?.update(null);
     } finally {clearTimeout(deadline);}
     if (epoch === id) timer = setTimeout(() => poll(id), 12000);
   }
