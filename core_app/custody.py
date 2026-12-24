@@ -78,7 +78,7 @@ def _replay(model,key,**fields):
 
 
 @transaction.atomic
-def dispatch(actor,order_id,*,driver_id,revision,key):
+def dispatch(actor,order_id,*,driver_id,revision,key,route_run_id=None):
     key=qa._key(key)
     if type(driver_id) is not int or not 0<driver_id<2**63 or type(revision) is not int or revision<0:
         raise ValidationError("Invalid dispatch request.")
@@ -101,6 +101,17 @@ def dispatch(actor,order_id,*,driver_id,revision,key):
         or not driver_applications().filter(user=driver,market_id=order.market_id).exists()
         or not DriverProfile.objects.select_for_update().filter(user=driver,available=True,active=True).exists()):
         raise ValidationError("Released order and eligible independent market driver required.")
+    from core_app.dispatch_capacity import check_capacity, ACTIVE
+    from core_app.models import DispatchRun, DispatchJob
+    active_routes=DispatchJob.objects.filter(dispatch__driver_id=driver_id,
+        dispatch__assignment__driver_id=driver_id,dispatch__assignment__status__in=ACTIVE,
+        dispatch__version=F("dispatch__assignment__dispatch_version"))
+    if route_run_id is not None and not DispatchRun.objects.filter(pk=route_run_id,driver_id=driver_id,
+        dispatcher=actor,market_id=order.market_id,routes__isnull=True).exists():
+        raise ValidationError("Route assignment unavailable.")
+    if active_routes.exclude(run_id=route_run_id).exists():
+        raise ValidationError("Driver already has an active route.")
+    check_capacity(driver_id, release.manifest.packages.count())
     assignment=DeliveryAssignment.objects.select_for_update().filter(order=order).first()
     if assignment:
         old=current(order)
