@@ -47,6 +47,8 @@ def global_ui_context(request):
                        "admin_audit":"AUDIT_READ","admin_user_list":"PEOPLE_READ"}
         workspace_links = tuple(link for link in workspace_links if link[0] == "admin_dashboard" or
             route_codes.get(link[0]) in ops_permissions or (link[0]=="admin_marketplace" and "CATALOG_READ" in ops_permissions))
+        if settings.DJANGO_ENV in ("development", "test") and "LOCATION_MANAGE" in ops_permissions and "MARKET_READ" in ops_permissions:
+            workspace_links += (("delivery_zones", "Delivery coverage", "location-dot"),)
         if "QA_READ" in ops_permissions:
             workspace_links += (("qa_inspection_ops_queue", "Inspection operations", "clipboard-check"),)
         if "PROCUREMENT_READ" in ops_permissions:
