@@ -1,5 +1,5 @@
 from core_app.catalog_policy import eligible_offers, ghana_markets
-from core_app.discovery import filters, filter_context, paginate, category_options, store_options
+from core_app.discovery import bounded_id, filters, filter_context, paginate, category_options, store_options
 from decimal import Decimal
 from django.views.decorators.http import require_POST
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -164,16 +164,37 @@ def cart_view(request):
 @role_required(SHOPPER_ROLES, shopping=True)
 @never_cache
 def checkout(request):
+    from core_app.delivery_zones import enabled, requires_destination
+    from core_app.models import GeoLocation
+    from core_app.geo import Coordinate
+    from core_app.mapbox_adapter import road_estimate, GeocodingUnavailable
     state = read_cart(request)
     cart = state.items if not state.needs_reset else {}
-    form = DeliveryForm(request.POST if request.method == "POST" else None,
-                        initial={"delivery_phone": request.user.profile.phone})
+    saved = GeoLocation.objects.filter(owner=request.user, kind="BUYER", country_id="GH", country__active=True).order_by("-is_default","label","pk") if enabled() else GeoLocation.objects.none()
+    raw = request.POST.get("destination_id", "") if request.method == "POST" else ""
+    destination_id = bounded_id(raw) if raw else None
+    action = request.POST.get("action", "place") if request.method == "POST" else ""
     error = ""
-    if request.method == "POST" and form.is_valid():
+    if raw and destination_id is None:
+        error = "Select a valid saved address."
+    selected = saved.filter(pk=destination_id).first() if destination_id is not None else None
+    if destination_id is not None and selected is None:
+        error = "Saved address unavailable."
+    initial = {"delivery_phone": request.user.profile.phone}
+    if selected:
+        initial.update(delivery_address=selected.address or selected.digital_address,
+                       delivery_landmark=selected.landmark, delivery_area="")
+    if action in ("preview","estimate"):
+        initial["delivery_phone"] = request.POST.get("delivery_phone","")[:30] or initial["delivery_phone"]
+    form = DeliveryForm(request.POST if request.method == "POST" and action == "place" else None, initial=initial)
+    if selected:
+        for key in ("delivery_address", "delivery_area", "delivery_landmark"):
+            form.fields[key].disabled = True
+    if request.method == "POST" and action == "place" and not error and form.is_valid():
         try:
             order, created = place_order(request.user, cart, request.POST.get("quote", ""),
                 form.cleaned_data["full_address"], form.cleaned_data["delivery_landmark"],
-                form.cleaned_data["delivery_phone"], cart_context=quote_context(request, state))
+                form.cleaned_data["delivery_phone"], cart_context=quote_context(request, state), destination_id=destination_id)
         except ValueError as exc:
             error = str(exc)
         else:
@@ -185,13 +206,34 @@ def checkout(request):
         items, subtotal, fee, total = cart_lines(cart)
         if len({item["product"].store.market_id for item in items}) != 1:
             raise ValueError("Please check out products from one market at a time.")
-        record = prepare_quote(request.user, items, total, cart_context=quote_context(request, state))
     except ValueError as exc:
         messages.error(request, error or str(exc))
         return redirect("buyer_cart")
+    market_id = items[0]["product"].store.market_id
+    required = requires_destination(market_id)
+    record = None
+    if not error or action == "place":
+        try:
+            record = prepare_quote(request.user, items, total, cart_context=quote_context(request, state), destination_id=destination_id)
+        except ValueError as exc:
+            error = str(exc)
+    terms = record.snapshot.get("destination") if record else None
+    estimate = None
+    if action == "estimate" and terms and request.POST.get("route_consent") == "on":
+        from django.core.cache import cache
+        try:
+            if not cache.add(f"md7-road-cooldown:{request.user.pk}",1,timeout=10):
+                raise GeocodingUnavailable("Wait before requesting another estimate.")
+            origin = GeoLocation.objects.get(kind="MARKET", market_id=market_id, country_id="GH")
+            estimate = road_estimate(Coordinate(origin.latitude,origin.longitude),
+                                     Coordinate(terms["latitude"],terms["longitude"]))
+        except (GeoLocation.DoesNotExist, GeocodingUnavailable):
+            error = "Road estimate unavailable. Coverage and order total are unchanged."
     context = checkout_context(items, subtotal, fee, total)
-    context.update({"quote": quote_token(record), "quote_expires_at": record.expires_at, "delivery_form": form,
-                    "checkout_error": error})
+    context.update({"quote": quote_token(record) if record else "", "quote_expires_at": record.expires_at if record else None,
+                    "delivery_form": form, "checkout_error": error, "saved_addresses": saved[:100],
+                    "selected_destination": destination_id, "geo_checkout": enabled(),
+                    "destination_required": required, "destination_terms": terms, "road_estimate": estimate})
     return render(request, "buyers_app/checkout.html", context)
 
 
