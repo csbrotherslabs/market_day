@@ -241,3 +241,10 @@ try:
                              MD8_OTP_KEY, MD8_WEBHOOK_KEY)
 except ValueError as exc:
     raise ImproperlyConfigured(str(exc)) from None
+
+# MD9.A: no live payment configuration, credentials, routes, or provider calls.
+from core_app.payments.config import load_config as load_md9_config
+try:
+    MD9_PAYMENT = load_md9_config(DJANGO_ENV, os.environ)
+except ValueError as exc:
+    raise ImproperlyConfigured(str(exc)) from None

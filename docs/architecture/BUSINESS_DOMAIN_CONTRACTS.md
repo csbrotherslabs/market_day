@@ -37,6 +37,8 @@ Deny by default, least privilege, explicit role grants and object/market scope; 
 Use atomic transactions, row locking or optimistic versions, unique constraints, idempotency and transactional outbox for durable events; retries bounded, dead-letter and reconciliation paths. External calls outside long DB transactions. Test cross-role access, IDOR, replay, races, rollback, partial failure and recovery.
 
 ## Acceptance and open decisions
-MD0 design acceptance requires consistent workflow, ownership and state boundaries; runtime acceptance deferred to relevant milestones. MD1 secure configuration and test foundation; MD2 access; MD3 seller autonomy; MD4 checkout; MD5 procurement; MD6 QA; MD7 delivery; MD8 payments; MD9 operations; MD10 intelligence; MD11/12 assistant.
+MD0 design acceptance requires consistent workflow, ownership and state boundaries; runtime acceptance deferred to relevant milestones. MD1 secure configuration and test foundation; MD2 access; MD3 seller autonomy; MD4 checkout; MD5 procurement; MD6 QA; MD7 delivery; MD8 phone-first identity and communications; MD9 payments and financial governance; remaining operations scope retained pending numbering review; MD10 intelligence; MD11/12 assistant.
 Founder decisions pending: pilot city/market, vendor contract and procurement funding model, pricing/fee and substitution tolerances, cancellation/refund policy, payment provider and settlement terms, local food safety and privacy/compliance, staffing and operating hours. No commercial commitments implied.
 
+
+MD9: [ADR-009](decisions/ADR-009-PAYMENTS-FINANCIAL-GOVERNANCE.md) and [financial architecture](MD9_PAYMENTS_FINANCIAL_GOVERNANCE.md) are authoritative for payment/settlement boundaries. No historical payment inferred, no actual money moved until provider/funds-flow/commercial qualification.

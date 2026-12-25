@@ -11,8 +11,8 @@ Ghana-first traditional market commerce: independent seller pricing, coordinated
 | MD6 | QA, packaging and custody; verified release gates |
 | MD7 | Geospatial intelligence, location management, intelligent delivery and live tracking; geographic addressing, driver navigation, buyer live tracking, multi-stop routing, dispatch command center, assignment, evidence and recovery; scoped end-to-end acceptance |
 | MD8 | Phone-number-first identity and WhatsApp-first communications; WhatsApp OTP, SMS fallback, email optional for ordinary accounts, verified consent and provider-independent messaging gateway |
-| Payments (milestone numbering to be reconciled) | Payments, settlements and ledger; sandbox reconciliation and replay tests |
-| MD9 | Operations, support and notifications; scoped workflows and reliable delivery |
+| MD9 | Payments, Mobile Money, ledger, financial governance, seller settlement and reconciliation; sandbox integrity and replay tests |
+| Operations / support (legacy MD9 numbering pending review) | Remaining scoped operational and support workflows; MD8 delivered communication/support foundation; no scope removed |
 | MD10 | Market intelligence; validated observations and daily briefings |
 | MD11 | Unified assistant; scoped orchestration and policy tests |
 | MD12 | Role-specific assistant tools; confirmation and injection tests |
@@ -90,3 +90,7 @@ Founder-approved MD6.A design initiation from MD5.G candidate. See [MD6 architec
 | MD6.G | Integrated QA acceptance, integrity and release readiness |
 
 Operational food handling, labeling, cold-chain, storage/retention, custody staffing, partial fulfillment/recovery and financial policy remain approval gates. MD7 geography/tracking and financial settlement remains separate. No production activation, paid services, merge, or real handling authorized.
+
+## MD9 — Payments, Mobile Money, Financial Governance, Seller Settlements & Reconciliation
+Founder-approved 2026-12-24, seven batches of ten subtasks on `feature/md9-payments-financial-governance`. See [ADR-009](../architecture/decisions/ADR-009-PAYMENTS-FINANCIAL-GOVERNANCE.md) and [MD9 full implementation contract](../architecture/MD9_PAYMENTS_FINANCIAL_GOVERNANCE.md).
+A architecture/governance; B ledger and financial integrity; C Mobile Money checkout/verification; D refunds and financial exceptions; E settlements/procurement/compensation; F reconciliation and premium financial experience; G integrated financial readiness. No fees or provider selection, custody of actual funds, live transactions or dev merge authorized. Remaining legacy operations scope and later milestone numbering pending founder review; no silent deletion or renumbering. A–F targeted checks only, G full regression and mandatory CI.

@@ -12,7 +12,8 @@ GLOBAL_CODES = frozenset(("CATALOG_READ", "CATALOG_REVIEW", "AUDIT_READ"))
 PROCUREMENT_CODES = frozenset(("PROCUREMENT_READ", "PROCUREMENT_ASSIGN", "PROCUREMENT_AUTHORIZE", "PROCUREMENT_VERIFY", "PROCUREMENT_EXCEPTION", "PROCUREMENT_RECEIVE"))
 QA_CODES = frozenset(("QA_READ", "QA_ASSIGN", "QA_EXCEPTION_REVIEW"))
 LOCATION_CODES = frozenset(("LOCATION_MANAGE",))
-MARKET_ONLY_CODES = PROCUREMENT_CODES | QA_CODES | LOCATION_CODES
+FINANCE_CODES = frozenset(("FINANCE_READ", "FINANCE_PREPARE", "FINANCE_REVIEW", "FINANCE_AUTHORIZE", "FINANCE_RECONCILE"))
+MARKET_ONLY_CODES = PROCUREMENT_CODES | QA_CODES | LOCATION_CODES | FINANCE_CODES
 LOCAL_CODES = MARKET_ONLY_CODES | frozenset(("ORDER_READ","ORDER_DISPATCH","ORDER_CANCEL","ORDER_DISPUTE","EVIDENCE_READ",
                          "CASE_READ","CASE_DECIDE","MARKET_READ","PEOPLE_READ"))
 
@@ -23,6 +24,10 @@ def legacy(user):
 
 
 def capability_grants(user, code):
+    # Financial actions must use the dedicated fresh-MFA, verified-identity
+    # and segregation gate; legacy operational helpers cannot authorize them.
+    if code in FINANCE_CODES:
+        return RoleGrant.objects.none()
     rows = approved_staff(user, "ADMIN_STAFF").filter(capabilities__code=code)
     if code in MARKET_ONLY_CODES:
         rows = rows.filter(scope="MARKET", source="APPROVED")
@@ -86,7 +91,7 @@ def at_market(user, code, market_id):
 def navigation(user):
     # One scoped projection for presentation; scoped write checks remain independent.
     grants = approved_staff(user, "ADMIN_STAFF")
-    market_codes = set(grants.filter(scope="MARKET", source="APPROVED", capabilities__code__in=MARKET_ONLY_CODES)
+    market_codes = set(grants.filter(scope="MARKET", source="APPROVED", capabilities__code__in=MARKET_ONLY_CODES - FINANCE_CODES)
                        .values_list("capabilities__code", flat=True))
     if settings.DJANGO_ENV != "production" and grants.filter(scope="LEGACY_OPS", source="DEVELOPMENT").exists():
         return GLOBAL_CODES | (LOCAL_CODES - MARKET_ONLY_CODES) | market_codes
