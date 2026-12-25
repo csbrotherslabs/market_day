@@ -23,7 +23,25 @@
 {% elif retry_allowed and intent.state != 'verified' %}<button name="action" value="retry" class="shop-primary">Start new test attempt</button>{% endif %}
 </form>{% endif %}
 <p class="shop-muted">No real money, phone number, PIN or OTP is requested. Test records do not prove actual funds or provider settlement.</p>
-</section></div>
-<aside class="shop-panel shop-summary"><h2>{% if funded %}Synthetic receipt{% else %}Amount due{% endif %}</h2><p><strong>GH₵{{ amount|floatformat:2 }}</strong></p>{% if funded %}<p>Receipt reference: {{ intent.journal_id }}</p><p>Recorded: {{ intent.journal.created_at|date:"j M Y, H:i" }}</p>{% endif %}<p class="shop-muted">Amount comes from the confirmed order, not from the payment form.</p></aside>
+</section>
+{% if funded %}<section class="shop-panel shop-section">
+<h2>Refunds &amp; financial exceptions</h2>
+<p class="shop-muted">A request does not authorize a refund, stock release, substitution or cancellation. All amounts are synthetic.</p>
+{% for case in adjustments %}<div class="shop-section payment-case">
+<strong>{{ case.display_kind }}</strong> · {{ case.get_state_display|capfirst }}
+{% if case.amount_minor %}<p>GH₵{{ case.display_amount|floatformat:2 }} {% if case.state == "confirmed" %} — Test refund recorded{% else %} — Proposed refund{% endif %}</p>{% else %}<p>Review only — no additional charge or refund authorized.</p>{% endif %}
+<small>{{ case.created_at|date:"j M Y, H:i" }}</small>
+{% if case.state == "uncertain" or case.state == "submitted" %}<p>Awaiting independent provider verification. Do not submit again.</p>{% endif %}
+</div>{% empty %}<p>No financial exceptions recorded.</p>{% endfor %}
+{% if cancel_refund_resolved %}<p>Full test refund recorded. The order and stock are not cancelled automatically.</p><a class="shop-secondary" href="{% url 'request_cancellation' order.pk %}">Continue to operations cancellation</a>{% endif %}
+{% if adjustment_allowed %}
+<form method="post" class="shop-stack">{% csrf_token %}<input type="hidden" name="action" value="adjustment"><input type="hidden" name="key" value="{{ adjustment_key }}">
+{% if cancel_request_allowed %}<button class="shop-secondary" name="kind" value="cancellation">Request cancellation refund</button>{% endif %}
+<button class="shop-secondary" name="kind" value="dispute">Request financial review</button>
+{% if qa_observations %}<div class="shop-field"><label for="observation">Original inspection line</label><select id="observation" name="observation">{% for ob in qa_observations %}<option value="{{ ob.pk }}">{{ ob.line.order_item.product_name_snapshot }}</option>{% endfor %}</select></div><button class="shop-secondary" name="kind" value="qa">Request inspection adjustment</button>{% endif %}
+</form>{% endif %}
+</section>{% endif %}
+</div>
+<aside class="shop-panel shop-summary"><h2>{% if funded %}Synthetic receipt{% else %}Amount due{% endif %}</h2><p><strong>GH₵{{ amount|floatformat:2 }}</strong></p>{% if funded %}<p>Receipt reference: {{ intent.journal_id }}</p><p>Recorded: {{ intent.journal.created_at|date:"j M Y, H:i" }}</p><p>Recorded test refunds: <strong>GH₵{{ refunded|floatformat:2 }}</strong></p>{% endif %}<p class="shop-muted">Amount comes from the confirmed order, not from the payment form.</p></aside>
 </div></section>
 {% endblock %}

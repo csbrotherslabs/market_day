@@ -1735,7 +1735,7 @@ class LedgerJournal(models.Model):
                 ~models.Q(reviewed_by=models.F("authorized_by")), name="md9_journal_distinct_actors"),
             models.CheckConstraint(condition=(
                 models.Q(kind="collection", source__isnull=True, reversal_of__isnull=True, collection_channel__in=("mobile_money","card","bank")) |
-                models.Q(kind="allocation", source__isnull=False, reversal_of__isnull=True, collection_channel="") |
+                models.Q(kind__in=("allocation", "refund"), source__isnull=False, reversal_of__isnull=True, collection_channel="") |
                 models.Q(kind="reversal", source__isnull=True, reversal_of__isnull=False, collection_channel="")) &
                 ~models.Q(source=models.F("id")) & ~models.Q(reversal_of=models.F("id")),
                 name="md9_journal_kind_valid"),
@@ -1807,3 +1807,64 @@ class PaymentCallback(models.Model):
     class Meta:
         constraints = [models.CheckConstraint(condition=models.Q(status__in=("pending","unknown","succeeded","failed")),
                                               name="md9_callback_status")]
+
+
+class FinancialAdjustment(models.Model):
+    """Retained order exception, evidence and separate financial approval projection."""
+    KINDS = ("cancellation", "qa", "dispute", "price_variance", "substitution")
+    STATES = ("requested", "prepared", "reviewed", "approved", "submitted", "uncertain",
+              "confirmed", "failed", "rejected", "closed")
+    ACTIVE = ("requested", "prepared", "reviewed", "approved", "submitted", "uncertain", "failed")
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    key = models.UUIDField(unique=True, editable=False)
+    intent = models.ForeignKey(PaymentIntent, on_delete=models.PROTECT, related_name="adjustments")
+    kind = models.CharField(max_length=20, choices=[(x,x) for x in KINDS], editable=False)
+    state = models.CharField(max_length=12, choices=[(x,x) for x in STATES], default="requested", editable=False)
+    requester = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    observation = models.ForeignKey(InspectionObservation, null=True, on_delete=models.PROTECT, related_name="+")
+    procurement_case = models.ForeignKey(ProcurementException, null=True, on_delete=models.PROTECT, related_name="+")
+    proposal = models.ForeignKey(ProcurementSubstitutionProposal, null=True, on_delete=models.PROTECT, related_name="+")
+    amount_minor = models.PositiveBigIntegerField(editable=False)
+    indicative_delta_minor = models.BigIntegerField(default=0, editable=False)
+    prepared_by = models.ForeignKey(User, null=True, on_delete=models.PROTECT, related_name="+")
+    reviewed_by = models.ForeignKey(User, null=True, on_delete=models.PROTECT, related_name="+")
+    authorized_by = models.ForeignKey(User, null=True, on_delete=models.PROTECT, related_name="+")
+    prepared_at = models.DateTimeField(null=True, editable=False)
+    reviewed_at = models.DateTimeField(null=True, editable=False)
+    authorized_at = models.DateTimeField(null=True, editable=False)
+    journal = models.OneToOneField(LedgerJournal, null=True, on_delete=models.PROTECT, related_name="refund_adjustment")
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+    updated_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(kind__in=("cancellation","qa","dispute","price_variance","substitution"), state__in=("requested","prepared","reviewed","approved","submitted","uncertain","confirmed","failed","rejected","closed"),
+                amount_minor__lte=MAX_PESEWAS, indicative_delta_minor__gte=-MAX_PESEWAS,
+                indicative_delta_minor__lte=MAX_PESEWAS) & ~models.Q(key=SHARED), name="md9_adjustment_values"),
+            models.CheckConstraint(condition=(
+                models.Q(kind="cancellation", observation__isnull=True, procurement_case__isnull=True, proposal__isnull=True, amount_minor__gt=0, indicative_delta_minor=0) |
+                models.Q(kind="qa", observation__isnull=False, procurement_case__isnull=True, proposal__isnull=True, amount_minor__gt=0, indicative_delta_minor=0) |
+                models.Q(kind="dispute", observation__isnull=True, procurement_case__isnull=True, proposal__isnull=True, amount_minor=0, indicative_delta_minor=0) |
+                models.Q(kind="price_variance", observation__isnull=True, procurement_case__isnull=False, proposal__isnull=True, amount_minor=0) |
+                models.Q(kind="substitution", observation__isnull=True, procurement_case__isnull=True, proposal__isnull=False, amount_minor=0)
+            ), name="md9_adjustment_evidence_shape"),
+            models.CheckConstraint(condition=(models.Q(state="confirmed", journal__isnull=False) |
+                (~models.Q(state="confirmed") & models.Q(journal__isnull=True))), name="md9_refund_journal_state"),
+            models.UniqueConstraint(fields=["intent"], condition=models.Q(state__in=("requested","prepared","reviewed","approved","submitted","uncertain","failed")), name="md9_one_active_adjustment"),
+            models.UniqueConstraint(fields=["observation"], condition=models.Q(kind="qa", state__in=("requested","prepared","reviewed","approved","submitted","uncertain","failed","confirmed")), name="md9_one_qa_refund"),
+        ]
+
+
+class MockRefund(models.Model):
+    """Durable synthetic provider book, strictly linked to the original collection."""
+    adjustment = models.OneToOneField(FinancialAdjustment, primary_key=True, on_delete=models.PROTECT, related_name="mock_refund")
+    reference = models.CharField(max_length=44, unique=True, editable=False)
+    collection_reference = models.CharField(max_length=40, editable=False)
+    amount_minor = models.PositiveBigIntegerField(editable=False)
+    currency = models.CharField(max_length=3, default="GHS", editable=False)
+    status = models.CharField(max_length=12, editable=False)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(currency="GHS", amount_minor__gte=1,
+            amount_minor__lte=MAX_PESEWAS, status__in=("pending","unknown","succeeded","failed")), name="md9_mock_refund_values")]

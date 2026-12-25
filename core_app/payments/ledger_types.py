@@ -32,6 +32,7 @@ class Kind(StrEnum):
     COLLECTION = "collection"
     ALLOCATION = "allocation"
     REVERSAL = "reversal"
+    REFUND = "refund"
 
 
 SHARED_CODES = frozenset((Code.PROVIDER_CLEARING, Code.SETTLEMENT_CLEARING,

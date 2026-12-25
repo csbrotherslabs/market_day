@@ -35,11 +35,17 @@ def funded(order):
 def require_funding(order):
     if order.financial_version and (not enabled() or not funded(order)):
         raise ValueError("Payment must be verified and posted before fulfillment.")
+    if order.financial_version:
+        from .adjustments import cancellation_hold
+        if cancellation_hold(order):
+            raise ValueError("A cancellation refund is under financial review.")
 
 
 def require_cancellable(order):
     if order.financial_version and order.payment_intents.filter(state__in=ACTIVE).exists():
-        raise ValueError("Resolve the payment before cancelling this order. Funded orders require financial exception review.")
+        from .adjustments import cancellation_resolved
+        if not enabled() or not cancellation_resolved(order):
+            raise ValueError("Resolve the payment before cancelling this order. Funded orders require financial exception review.")
 
 
 def create_intent_locked(order):
@@ -118,7 +124,8 @@ def submit(actor, order_id, intent_id, network, *, scenario="succeeded"):
     # Shared synthetic retained-attempt ceiling, not a provider billing budget.
     with connection.cursor() as cursor:
         cursor.execute("SELECT pg_advisory_xact_lock(9030047)")
-    if MockCollection.objects.count() >= settings.MD9_PAYMENT.attempt_limit:
+    from core_app.models import MockRefund
+    if MockCollection.objects.count()+MockRefund.objects.count() >= settings.MD9_PAYMENT.attempt_limit:
         raise PaymentDenied("Synthetic provider attempt ceiling reached")
     MockCollection.objects.create(intent=intent, reference=f"mock-{intent.pk.hex}", network=network,
         amount_minor=intent.amount_minor, currency=intent.currency, status=scenario)

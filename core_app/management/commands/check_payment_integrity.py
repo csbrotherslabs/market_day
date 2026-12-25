@@ -31,7 +31,7 @@ class Command(BaseCommand):
               (o.status NOT IN ('CREATED','CANCELLED','DISPUTED') OR EXISTS(SELECT 1 FROM core_app_sellerorder s
               WHERE s.order_id=o.id AND s.stage IN ('CONFIRMED','READY'))) AND NOT md9_payment_funded(o.id)""",
             "Cancelled orders retaining active attempts": """SELECT count(*) FROM core_app_order o JOIN core_app_paymentintent p
-             ON p.order_id=o.id WHERE o.status='CANCELLED' AND p.state IN ('initiated','pending','uncertain','verified')""",
+             ON p.order_id=o.id WHERE o.status='CANCELLED' AND p.state IN ('initiated','pending','uncertain','verified') AND NOT md9_d_cancel_resolved(o.id)""",
         }
         with connection.cursor() as cursor:
             absent=0

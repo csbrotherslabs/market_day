@@ -136,6 +136,10 @@ def command(actor, task_id, action, *, revision, key, worker_id=None, reason="")
         if prior.payload_hash != payload:
             raise ValidationError("Request key already used.")
         return prior, False
+    if order.financial_version:
+        from core_app.payments.adjustments import cancellation_hold
+        if cancellation_hold(order) and action in ("ASSIGN","REASSIGN","ACCEPT"):
+            raise ValidationError("Cancellation refund holds procurement assignment.")
     if not ops and not task.assignments.filter(worker=fresh, closed_at__isnull=True).exists():
         raise PermissionDenied("Task unavailable.")
     if task.revision != revision:

@@ -276,6 +276,10 @@ def order_detail(request, order_id):
 
 def _support_request(request, order_id, *, cancellation=False):
     order = get_object_or_404(own_orders(request.user), pk=order_id)
+    if cancellation and order.financial_version:
+        from core_app.payments import checkout, adjustments
+        if checkout.enabled() and checkout.funded(order) and not adjustments.cancellation_resolved(order):
+            return redirect("buyer_payment",order_id=order.pk)
     form_type = CancellationRequestForm if cancellation else SupportForm
     form = form_type(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
