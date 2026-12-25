@@ -1,0 +1,90 @@
+"""Private MD10 evidence. Only trusted transactional services originate records."""
+
+from uuid import uuid4
+from django.db import models
+from django.db.models import F, Q
+from django.core.exceptions import PermissionDenied
+
+
+class Evidence(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    actor = models.ForeignKey("auth.User", on_delete=models.PROTECT)
+    recorded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        abstract = True
+        default_permissions = ()
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding or args or kwargs.get("force_update"):
+            raise PermissionDenied
+        kwargs["force_insert"] = True
+        return super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionDenied
+
+
+class PriceObservation(Evidence):
+    class Source(models.TextChoices):
+        OFFER = "offer"
+        FIELD = "field"
+        EXTERNAL = "external"  # reserved, denied by constraint
+
+    source = models.CharField(max_length=12, choices=Source.choices)
+    event = models.OneToOneField(
+        "core_app.OfferPriceEvent", null=True, on_delete=models.PROTECT
+    )
+    corrects = models.OneToOneField(
+        "self", null=True, on_delete=models.PROTECT, related_name="replacement"
+    )
+    market = models.ForeignKey("core_app.Market", on_delete=models.PROTECT)
+    seller = models.ForeignKey("core_app.SellerProfile", on_delete=models.PROTECT)
+    catalog = models.ForeignKey("core_app.CatalogProduct", on_delete=models.PROTECT)
+    catalog_code = models.CharField(max_length=80)
+    unit = models.CharField(max_length=8)
+    currency = models.CharField(max_length=3, default="GHS")
+    price = models.DecimalField(max_digits=10, decimal_places=2)
+    observed_at = models.DateTimeField()
+
+    class Meta(Evidence.Meta):
+        indexes = [
+            models.Index(fields=["-recorded_at", "id"], name="md10_recent"),
+            models.Index(
+                fields=["market", "catalog", "source", "-observed_at"],
+                name="md10_cohort_time",
+            ),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(source="offer", event__isnull=False, corrects__isnull=True)
+                | Q(source="field", event__isnull=True),
+                name="md10_source",
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    price__gt=0,
+                    currency="GHS",
+                    unit__in=("kg", "litre", "piece"),
+                    observed_at__lte=F("recorded_at"),
+                )
+                & ~Q(catalog_code="")
+                & ~Q(corrects=F("id")),
+                name="md10_comparable",
+            ),
+        ]
+
+
+class PriceReview(Evidence):
+    observation = models.OneToOneField(
+        PriceObservation, on_delete=models.PROTECT, related_name="review"
+    )
+    outcome = models.CharField(max_length=10)
+
+    class Meta(Evidence.Meta):
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(outcome__in=("verified", "rejected", "outlier")),
+                name="md10_outcome",
+            )
+        ]

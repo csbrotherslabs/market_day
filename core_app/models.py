@@ -596,14 +596,14 @@ class OperationalCapability(models.Model):
     CODES = [(key, key.replace("_", " ").title()) for key in (
         "ORDER_READ", "ORDER_DISPATCH", "ORDER_CANCEL", "ORDER_DISPUTE",
         "EVIDENCE_READ", "CASE_READ", "CASE_DECIDE", "MARKET_READ",
-        "PEOPLE_READ", "CATALOG_READ", "CATALOG_REVIEW", "AUDIT_READ", "PROCUREMENT_READ", "PROCUREMENT_ASSIGN", "PROCUREMENT_AUTHORIZE", "PROCUREMENT_VERIFY", "PROCUREMENT_EXCEPTION", "PROCUREMENT_RECEIVE", "QA_READ", "QA_ASSIGN", "QA_EXCEPTION_REVIEW", "LOCATION_MANAGE", "FINANCE_READ", "FINANCE_PREPARE", "FINANCE_REVIEW", "FINANCE_AUTHORIZE", "FINANCE_RECONCILE")]
+        "PEOPLE_READ", "CATALOG_READ", "CATALOG_REVIEW", "AUDIT_READ", "PROCUREMENT_READ", "PROCUREMENT_ASSIGN", "PROCUREMENT_AUTHORIZE", "PROCUREMENT_VERIFY", "PROCUREMENT_EXCEPTION", "PROCUREMENT_RECEIVE", "QA_READ", "QA_ASSIGN", "QA_EXCEPTION_REVIEW", "LOCATION_MANAGE", "FINANCE_READ", "FINANCE_PREPARE", "FINANCE_REVIEW", "FINANCE_AUTHORIZE", "FINANCE_RECONCILE", "PRICE_COLLECT", "PRICE_VERIFY", "PRICE_PUBLISH", "PRICE_ADMIN")]
     grant = models.ForeignKey(RoleGrant, on_delete=models.PROTECT, related_name="capabilities")
     code = models.CharField(max_length=24, choices=CODES)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["grant", "code"], name="unique_operational_capability"),
-            models.CheckConstraint(condition=models.Q(code__in=("ORDER_READ","ORDER_DISPATCH","ORDER_CANCEL","ORDER_DISPUTE","EVIDENCE_READ","CASE_READ","CASE_DECIDE","MARKET_READ","PEOPLE_READ","CATALOG_READ","CATALOG_REVIEW","AUDIT_READ","PROCUREMENT_READ","PROCUREMENT_ASSIGN","PROCUREMENT_AUTHORIZE","PROCUREMENT_VERIFY","PROCUREMENT_EXCEPTION","PROCUREMENT_RECEIVE","QA_READ","QA_ASSIGN","QA_EXCEPTION_REVIEW", "LOCATION_MANAGE", "FINANCE_READ", "FINANCE_PREPARE", "FINANCE_REVIEW", "FINANCE_AUTHORIZE", "FINANCE_RECONCILE")), name="valid_operational_capability"),
+            models.CheckConstraint(condition=models.Q(code__in=("ORDER_READ","ORDER_DISPATCH","ORDER_CANCEL","ORDER_DISPUTE","EVIDENCE_READ","CASE_READ","CASE_DECIDE","MARKET_READ","PEOPLE_READ","CATALOG_READ","CATALOG_REVIEW","AUDIT_READ","PROCUREMENT_READ","PROCUREMENT_ASSIGN","PROCUREMENT_AUTHORIZE","PROCUREMENT_VERIFY","PROCUREMENT_EXCEPTION","PROCUREMENT_RECEIVE","QA_READ","QA_ASSIGN","QA_EXCEPTION_REVIEW", "LOCATION_MANAGE", "FINANCE_READ", "FINANCE_PREPARE", "FINANCE_REVIEW", "FINANCE_AUTHORIZE", "FINANCE_RECONCILE", "PRICE_COLLECT", "PRICE_VERIFY", "PRICE_PUBLISH", "PRICE_ADMIN")), name="valid_operational_capability"),
         ]
 
 
@@ -2018,3 +2018,5 @@ class ReconciliationDecision(models.Model):
     class Meta:
         constraints = [models.CheckConstraint(condition=models.Q(decision="closed",reason="exact_match") |
             models.Q(decision="investigate",reason__in=("discrepancy","manual_review")), name="md9_recon_decision")]
+
+from core_app.intelligence.evidence import PriceObservation, PriceReview  # noqa: E402,F401

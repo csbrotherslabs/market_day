@@ -56,3 +56,5 @@ def project_mock_business_notice(notice_id):
     except (ValueError, TypeError, AttributeError):
         return
     project(identifier)
+
+from core_app.intelligence.jobs import check_recent  # noqa: E402,F401

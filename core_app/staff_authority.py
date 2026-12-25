@@ -8,7 +8,7 @@ from core_app.auth_security import email_verified, revoke_sessions
 from core_app.grants import grants_for
 from core_app.models import (RoleGrant, Market, Country, OperationalCapability, StaffAuthorityChange,
                              PersonnelApplication, StaffMFA, Profile)
-from core_app.operations_policy import GLOBAL_CODES, LOCAL_CODES, PROCUREMENT_CODES, QA_CODES, LOCATION_CODES, FINANCE_CODES
+from core_app.operations_policy import GLOBAL_CODES, LOCAL_CODES, PROCUREMENT_CODES, QA_CODES, LOCATION_CODES, FINANCE_CODES, PRICE_CODES
 from core_app.staff_mfa import mfa_satisfied
 from core_app.services import record_audit
 
@@ -58,13 +58,15 @@ def _validate(user, proposal):
         if role == "ADMIN_STAFF":
             allowed = LOCAL_CODES if scope in ("MARKET", "COUNTRY") else GLOBAL_CODES if scope == "GLOBAL" else set()
             if scope != "MARKET":
-                allowed = allowed - PROCUREMENT_CODES - QA_CODES - LOCATION_CODES - FINANCE_CODES
+                allowed = allowed - PROCUREMENT_CODES - QA_CODES - LOCATION_CODES - FINANCE_CODES - PRICE_CODES
             if set(codes).intersection(PROCUREMENT_CODES - {"PROCUREMENT_READ"}) and "PROCUREMENT_READ" not in codes:
                 raise ValidationError("Procurement actions require procurement read")
             if set(codes).intersection(QA_CODES - {"QA_READ"}) and "QA_READ" not in codes:
                 raise ValidationError("QA actions require QA read")
             if "LOCATION_MANAGE" in codes and "MARKET_READ" not in codes:
                 raise ValidationError("Location management requires market read")
+            if len(set(codes) & PRICE_CODES) > 1:
+                raise ValidationError("Separate market intelligence duties")
             finance_actions = set(codes).intersection(FINANCE_CODES - {"FINANCE_READ"})
             if finance_actions and ("FINANCE_READ" not in codes or len(finance_actions) != 1):
                 raise ValidationError("Financial duties require read and one independent action")
