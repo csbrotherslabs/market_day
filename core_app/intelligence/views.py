@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from django import forms
 from django.conf import settings
 from django.db.models import Count, Min
@@ -214,7 +214,7 @@ def markets(request):
         .annotate(
             n=Count("capabilities__code", distinct=True), duty=Min("capabilities__code")
         )
-        .filter(n=1, duty__in=("PRICE_ADMIN", "PRICE_COLLECT"))
+        .filter(n=1, duty__in=("PRICE_ADMIN", "PRICE_COLLECT", "PRICE_VERIFY"))
         .order_by("market_id")
     )
     page_obj = Paginator(duties, 50).get_page(request.GET.get("page"))
@@ -227,7 +227,11 @@ def markets(request):
             (
                 "price_assignments"
                 if codes[market.pk] == "PRICE_ADMIN"
-                else "price_collection"
+                else (
+                    "price_verification"
+                    if codes[market.pk] == "PRICE_VERIFY"
+                    else "price_collection"
+                )
             ),
         )
         for market in Market.objects.filter(pk__in=codes).order_by("pk")
@@ -235,3 +239,129 @@ def markets(request):
     return render(
         request, "intelligence/markets.html", {"links": links, "queue": page_obj}
     )
+
+
+def quality_context(request, market_id, duty):
+    if actor_role(request.user) != "ADMIN_STAFF":
+        raise PermissionDenied
+    authorize(request.user, market_id, duty)
+    return {"market": Market.objects.get(pk=market_id), "day": today()}
+
+
+@private
+def source_quality(request, market_id):
+    from .quality import monitor
+
+    data = quality_context(request, market_id, "PRICE_ADMIN")
+    data.update(
+        summary=monitor(request.user, market_id),
+        title="Source quality",
+        management=True,
+    )
+    return render(request, "intelligence/quality.html", data)
+
+
+def selected(request, rows):
+    key = (
+        request.POST.get("item")
+        if request.method == "POST"
+        else request.GET.get("item")
+    )
+    if key is None and request.method == "GET":
+        return None
+    try:
+        return rows.get(pk=forms.UUIDField().clean(key))
+    except (forms.ValidationError, ObjectDoesNotExist):
+        raise Http404
+
+
+@private
+def verification(request, market_id):
+    from core_app.models import PriceObservation
+    from .quality import independent, screen
+    from .verification import review
+
+    data = quality_context(request, market_id, "PRICE_VERIFY")
+    held = request.GET.get("queue") == "held"
+    rows = (
+        PriceObservation.objects.filter(market_id=market_id, replacement__isnull=True)
+        .select_related("catalog", "review__quality")
+        .order_by("-recorded_at", "pk")
+    )
+    if held:
+        rows = rows.filter(review__outcome__in=("outlier", "rejected"))
+    else:
+        rows = rows.filter(review__isnull=True)
+    row = selected(request, rows)
+    if row:
+        independent(request.user, row)
+        if request.method == "POST":
+            if held:
+                raise Http404
+            reason = request.POST.get("reason", "")
+            outcome = {"confirmed": "verified", "quarantine": "outlier"}.get(
+                reason, "rejected"
+            )
+            try:
+                review(request.user, market_id, row.pk, outcome, reason=reason)
+                return HttpResponseRedirect(request.path)
+            except ValueError:
+                data["error"] = (
+                    "Decision unavailable. Check the current evidence and choose a permitted outcome."
+                )
+        if not held:
+            finding = screen(row)
+            data.update(
+                finding=finding,
+                can_return=row.source == "field"
+                and not row.corrects_id
+                and finding.code in ("clear", "limited", "anomaly"),
+            )
+    data.update(
+        title="Held evidence" if held else "Independent review",
+        held=held,
+        row=row,
+        queue=Paginator(rows, 20).get_page(request.GET.get("page")),
+    )
+    return render(request, "intelligence/quality.html", data)
+
+
+@private
+def corrections(request, market_id):
+    from core_app.models import PriceObservation
+    from .observations import correct
+
+    data = quality_context(request, market_id, "PRICE_COLLECT")
+    rows = (
+        PriceObservation.objects.filter(
+            market_id=market_id,
+            actor=request.user,
+            source="field",
+            replacement__isnull=True,
+            observed_at__gte=timezone.now() - timedelta(hours=24),
+            review__outcome="rejected",
+            review__quality__reason="wrong_price",
+        )
+        .select_related("catalog", "receipt")
+        .order_by("-observed_at", "pk")
+    )
+    row = selected(request, rows)
+    if request.method == "POST":
+        try:
+            if request.POST.get("attest") != "yes":
+                raise ValueError
+            correct(
+                request.user, market_id, row.pk, price=request.POST.get("amount", "")
+            )
+            return HttpResponseRedirect(request.path)
+        except (ObjectDoesNotExist, ValueError):
+            data["error"] = (
+                "Confirm a changed public total with an exact unit price. Expired quotes require a new visit."
+            )
+    data.update(
+        title="Requested corrections",
+        correction=True,
+        row=row,
+        queue=Paginator(rows, 20).get_page(request.GET.get("page")),
+    )
+    return render(request, "intelligence/quality.html", data)

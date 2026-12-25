@@ -116,21 +116,44 @@ def offer(actor, market_id, event_id):
 
 @transaction.atomic
 def correct(actor, market_id, observation_id, *, price):
-    require(actor, market_id, "PRICE_COLLECT")
+    """Replace the original quoted total once, retaining the assigned quantity."""
+    from .collection import authorize, normalize
+    from core_app.models import QuoteCorrection
+
+    authorize(actor, market_id, "PRICE_COLLECT")
     old = PriceObservation.objects.select_for_update().get(
         pk=observation_id, market_id=market_id, source="field"
     )
-    if hasattr(old, "replacement") or money(price) == old.price:
-        raise ValueError("Invalid correction")
-    catalog = eligible_catalog().get(pk=old.catalog_id, code=old.catalog_code)
-    return _append(
+    if old.actor_id != actor.pk:
+        raise PermissionDenied
+    if (
+        old.corrects_id
+        or hasattr(old, "replacement")
+        or not hasattr(old, "receipt")
+        or not hasattr(old, "review")
+        or old.review.outcome != "rejected"
+        or not hasattr(old.review, "quality")
+        or old.review.quality.reason != "wrong_price"
+    ):
+        raise ValueError("No correction requested")
+    catalog = eligible_catalog().get(
+        pk=old.catalog_id, code=old.catalog_code, unit=old.unit
+    )
+    receipt = old.receipt
+    amount = money(price)
+    normalized = normalize(catalog, receipt.quantity, receipt.unit, amount)
+    if normalized == old.price:
+        raise ValueError("No change")
+    row = _append(
         actor,
         market_id,
         catalog,
         old.seller,
         old.unit,
-        price,
+        normalized,
         old.currency,
         old.observed_at,
         corrects=old,
     )
+    QuoteCorrection.objects.create(actor=actor, observation=row, amount=amount)
+    return row

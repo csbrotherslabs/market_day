@@ -1,29 +1,47 @@
-from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from core_app.models import PriceObservation, PriceReview
+from core_app.models import PriceObservation, PriceReview, QualityDecision, Market
 from core_app.services import record_audit
-from .access import require
+from .collection import authorize
+from .quality import independent, screen
+
+REASONS = {
+    "verified": ("confirmed",),
+    "outlier": ("quarantine",),
+    "rejected": ("unconfirmed", "wrong_measure", "wrong_price", "suspected_abuse"),
+}
 
 
 @transaction.atomic
-def review(actor, market_id, observation_id, outcome):
-    require(actor, market_id, "PRICE_VERIFY")
+def review(actor, market_id, observation_id, outcome, *, reason=None):
+    authorize(actor, market_id, "PRICE_VERIFY")
+    # Serialize same-market decisions so simultaneous approvals see prior peers.
+    Market.objects.select_for_update().get(pk=market_id)
     row = PriceObservation.objects.select_for_update().get(
         pk=observation_id, market_id=market_id
     )
-    if (
-        hasattr(row, "replacement")
-        or hasattr(row, "review")
-        or outcome not in ("verified", "outlier", "rejected")
-    ):
+    if hasattr(row, "replacement") or hasattr(row, "review") or outcome not in REASONS:
         raise ValueError("Invalid review")
-    if row.event_id and row.event.actor_id_snapshot == actor.pk:
-        raise PermissionDenied
-    ancestor = row
-    while ancestor:
-        if actor.pk in (ancestor.actor_id, row.seller.user_id):
-            raise PermissionDenied
-        ancestor = ancestor.corrects
+    independent(actor, row)
+    finding = screen(row)
+    if reason is None:
+        reason = REASONS[outcome][0]
+    if reason not in REASONS[outcome] or (outcome == "verified" and finding.blocked):
+        raise ValueError("Review conflicts with evidence")
+    if reason == "wrong_price" and (
+        row.source != "field"
+        or row.corrects_id
+        or finding.code not in ("clear", "limited", "anomaly")
+    ):
+        raise ValueError("New collection required")
     result = PriceReview.objects.create(actor=actor, observation=row, outcome=outcome)
-    record_audit(actor, "price." + outcome, result, correlation_id=row.pk)
+    QualityDecision.objects.create(
+        actor=actor,
+        review=result,
+        finding=finding.code,
+        peer_count=finding.peers,
+        reason=reason,
+    )
+    record_audit(
+        actor, "price." + outcome, result, reason=reason, correlation_id=row.pk
+    )
     return result

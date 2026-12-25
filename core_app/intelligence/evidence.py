@@ -145,3 +145,58 @@ class CollectionReceipt(Evidence):
                 name="md10_public_quote",
             )
         ]
+
+
+class QualityDecision(Evidence):
+    """Versioned machine finding plus the human disposition in PriceReview."""
+
+    review = models.OneToOneField(
+        PriceReview, on_delete=models.PROTECT, related_name="quality"
+    )
+    rule_version = models.CharField(max_length=12, default="retail-v1")
+    finding = models.CharField(max_length=20)
+    peer_count = models.PositiveSmallIntegerField()
+    reason = models.CharField(max_length=20)
+
+    class Meta(Evidence.Meta):
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(
+                    rule_version="retail-v1",
+                    peer_count__lte=500,
+                    finding__in=(
+                        "clear",
+                        "limited",
+                        "structure",
+                        "stale",
+                        "provenance",
+                        "inconsistent",
+                        "duplicate",
+                        "anomaly",
+                        "capacity",
+                        "burst",
+                    ),
+                    reason__in=(
+                        "confirmed",
+                        "unconfirmed",
+                        "wrong_measure",
+                        "wrong_price",
+                        "suspected_abuse",
+                        "quarantine",
+                    ),
+                ),
+                name="md10_decision_domain",
+            )
+        ]
+
+
+class QuoteCorrection(Evidence):
+    observation = models.OneToOneField(
+        PriceObservation, on_delete=models.PROTECT, related_name="amendment"
+    )
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+
+    class Meta(Evidence.Meta):
+        constraints = [
+            models.CheckConstraint(condition=Q(amount__gt=0), name="md10_amended_total")
+        ]

@@ -254,6 +254,8 @@ class CollectionTests(TestCase):
         self.assertContains(response, "View visits")
         self.assertNotContains(response, "Manage assignments")
         self.login(self.verifier)
-        self.assertEqual(
-            self.client.get(reverse("collection_markets")).status_code, 403
-        )
+        response = self.client.get(reverse("collection_markets"))
+        self.assertContains(response, "Review evidence")
+        self.assertNotContains(response, "View visits")
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.assertEqual(self.client.get(self.manage).status_code, 403)

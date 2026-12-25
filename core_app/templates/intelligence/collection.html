@@ -13,6 +13,7 @@
 <div class="progress"><b>{{ done }} of {{ total }} collected</b><progress value="{{ done }}" max="{{ total|default:1 }}" aria-label="Collection progress"></progress></div>
 {% if saved %}<p role="status">Quote saved for independent review.</p>{% endif %}
 {% if sampled %}<p role="status">Offer check finished. Only eligible current revisions enter review.</p>{% endif %}
+{% if management %}<a href="{% url "price_monitor" market.pk %}">Source quality</a>{% else %}<a href="{% url "price_corrections" market.pk %}">Requested corrections</a>{% endif %}
 <div class="layout">
 {% if management %}
 <section><h2>Assign a visit</h2>

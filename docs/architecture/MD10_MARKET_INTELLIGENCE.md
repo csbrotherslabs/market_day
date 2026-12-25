@@ -1,6 +1,6 @@
 # MD10 | Market intelligence
 
-Approved sequence, ten subtasks per batch (70 total). A covers architecture, governance and infrastructure. B covers field collection and personnel UX. C covers validation and independent verification. D covers reference prices, analytics and comparison. E covers daily briefings and notification orchestration. F covers premium buyer and internal workspaces. G covers integrated acceptance, integrity and release readiness. A and B are implemented here. Prediction remains MD16 and Lumi orchestration remains MD11–12.
+Approved sequence, ten subtasks per batch (70 total). A covers architecture, governance and infrastructure. B covers field collection and personnel UX. C covers validation and independent verification. D covers reference prices, analytics and comparison. E covers daily briefings and notification orchestration. F covers premium buyer and internal workspaces. G covers integrated acceptance, integrity and release readiness. A through C are implemented here. Prediction remains MD16 and Lumi orchestration remains MD11–12.
 
 ## A.1–A.2 | Integration map
 
@@ -53,3 +53,26 @@ Development and test only. Open /adminops/market-intelligence/ in an approved AD
 ### Migration and recovery
 
 Apply core_app.0052_collection after 0051. Adds CollectionAssignment and CollectionReceipt, queue index, uniqueness, constraints and PostgreSQL/SQLite guards. PostgreSQL reuses the 0051 preservation function. No seeds, new grants, dependency changes or backfill. Reverse only with empty assignment history. Roll forward otherwise. Keep the service boundary trusted and database writers restricted as in A. Use the assignment receipt to reconcile retries. Never delete a visit to force replay. The collection screens do not approve evidence or publish results.
+
+## C | Validation, evidence review and exceptions
+
+Development and test only. Enter /adminops/market-intelligence/ with an approved market duty in ADMIN_STAFF and current MFA. Reviewers inspect one submission at a time. Collectors see their requested corrections. Administrators see source-level activity. The screens use server-side forms with CSRF and no-store responses. No provider, public API, estimate, seller mutation or worker schedule is introduced.
+
+| Step | Implementation and boundaries |
+|---|---|
+| C.1 Structural validation | Recheck active catalog identity, unit and category, GHS, positive amount, active seller and 24-hour freshness. Verify the capture audit link. Missing or mismatched evidence blocks confirmation. |
+| C.2 Duplicate detection | Preserve event and assignment uniqueness. A second matching seller, amount and source within 15 minutes of a verified observation in the same comparable group cannot be confirmed. Same-market review decisions lock the market and target row. |
+| C.3 Anomaly detection | For a given market, catalog, canonical unit, currency and source, take the latest current-window verified observation per other active seller profile. At least five peers are required for the check. Flag absolute deviation above the larger of 25% of the peer median and six median absolute deviations. The relative floor handles zero MAD. No peer prices are returned. |
+| C.4 Consistency | Recheck MD3 eligible offer, revision, store, actor separation, current price, discount and timestamp. For field evidence reconcile assignment, collector, seller, Ghana day, original measure, exact normalized total, attestation and linked audit records. Legacy field records without receipts cannot be verified. |
+| C.5 Independent review | PRICE_VERIFY only. Exclude seller, offer actor, assignment creator and every collector in the chain. Recompute at decision time. A clear or limited finding permits human confirmation. Limited means there were too few peers to run anomaly detection. Confirmation does not establish publication eligibility. |
+| C.6 Correction | A verifier may return an original field quote for wrong price. Only the original collector can append one changed public total within the original window. Keep original quantity, measure, timestamp and receipt. Recalculate canonical price and require new independent review. Wrong measure, expired evidence and additional mistakes require fresh collection. MD3 owns offer changes. |
+| C.7 Monitoring | PRICE_ADMIN sees rolling 24-hour counts by recording time for non-replaced submissions, pending, confirmed under current rules and held. Older approvals without C evidence are retained but excluded from current confirmations. No personal rankings or seller prices. |
+| C.8 Exceptions | Pending and held queues use 20 rows per page. Inspect the finding and choose confirmation, rejection with controlled reason, return for correction or outlier quarantine. Held decisions are final for that row. Superseded evidence remains in the database. No free-text competitor data. |
+| C.9 Manipulation | Six distinct seller profiles with an identical field price from one collector in a rolling two-minute span trigger a group hold. Recheck even after prior approvals. A suspected-abuse rejection also blocks its group. These holds age out with the 24-hour cohort. Preserve existing decisions. Bound scans at 500 rows and fail closed on overflow. |
+| C.10 Acceptance | Run python manage.py test core_app.test_md10_foundation core_app.test_md10_collection core_app.test_md10_quality and python manage.py makemigrations --check --dry-run. Exercise screen changes between display and POST, actor conflicts, audit failure, duplicate offers, late bursts, immutable outcomes, corrections, role separation and inaccessible production routes. |
+
+### Persistence and qualification
+
+Apply 0053_quality_decisions after 0052_collection. QualityDecision stores the retail-v1 rule, finding, peer count and reason alongside the immutable PriceReview. QuoteCorrection preserves the amended total separately from the original receipt. Both use the existing PostgreSQL preservation function or SQLite triggers. No backfill or historical rewrite. Reverse only with both tables empty. Otherwise roll forward.
+
+Thresholds are provisional engineering controls, not calibrated Ghanaian market statistics. Repeated legitimate round prices may trigger holds. Limited samples and seller-profile independence require additional D validation. D must recheck current eligibility, grade and economic independence, late risks, freshness and minimum coverage before producing any estimate. Avoid treating a historical confirmation as automatic clearance. Prediction remains MD16. Full application, migration history, race, device and performance acceptance remain G gates.

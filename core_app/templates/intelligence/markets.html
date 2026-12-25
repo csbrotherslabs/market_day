@@ -8,5 +8,5 @@
 <main><small>Price collection</small><h1>My markets</h1>
 <section>{% for market,route in links %}
 <article><div><b>{{ market.name }}</b><br>{{ market.city }} · {{ market.region }}</div>
-<a href="{% url route market.pk %}">{% if route == 'price_assignments' %}Manage assignments{% else %}View visits{% endif %}</a></article>
+<a href="{% url route market.pk %}">{% if route == 'price_assignments' %}Manage assignments{% elif route == "price_verification" %}Review evidence{% else %}View visits{% endif %}</a></article>
 {% endfor %}{% if queue.has_previous %}<a href="?page={{ queue.previous_page_number }}">Previous</a>{% endif %}{% if queue.has_next %}<a href="?page={{ queue.next_page_number }}">Next</a>{% endif %}</section></main></body></html>

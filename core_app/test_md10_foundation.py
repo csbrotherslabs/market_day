@@ -119,10 +119,28 @@ class Foundation(TestCase):
         with self.assertRaises(PermissionDenied):
             self.capture()
 
+    def documented(self, admin, seller):
+        from core_app.intelligence.collection import assign, submit
+
+        task = assign(admin, self.mid, self.collector.pk, seller.pk, self.catalog.pk)
+        return submit(
+            self.collector,
+            self.mid,
+            task.pk,
+            count=1,
+            unit="kg",
+            total="8.12",
+            observed_at=timezone.now(),
+            attested=True,
+        ).observation
+
     def test_correction(self):
-        row = self.capture()
+        row = self.documented(self.staff("PRICE_ADMIN"), self.seller)
         with self.assertRaises(PermissionDenied):
             review(self.collector, self.mid, row.pk, "verified")
+        with self.assertRaises(ValueError):
+            correct(self.collector, self.mid, row.pk, price="9")
+        review(self.verifier, self.mid, row.pk, "rejected", reason="wrong_price")
         new = correct(self.collector, self.mid, row.pk, price="9")
         self.assertEqual(new.observed_at, row.observed_at)
         self.assertEqual(new.corrects.price, Decimal("8.12"))
@@ -134,7 +152,7 @@ class Foundation(TestCase):
         self.assertEqual(AuditEvent.objects.filter(correlation_id=new.pk).count(), 2)
 
     def test_immutable(self):
-        row = self.capture()
+        row = self.documented(self.staff("PRICE_ADMIN"), self.seller)
         result = review(self.verifier, self.mid, row.pk, "verified")
         for obj in (row, result):
             with self.assertRaises(PermissionDenied):
@@ -155,10 +173,15 @@ class Foundation(TestCase):
     def test_privacy(self):
         admin = self.staff("PRICE_ADMIN")
         for i in range(6):
-            row = self.capture(
-                seller_id=self.seller.pk if i < 2 else self.seller_for(i).pk
-            )
-            review(self.verifier, self.mid, row.pk, "verified")
+            if i == 1:
+                # An unreceipted duplicate cannot add a seller or gain approval.
+                with self.assertRaises(ValueError):
+                    review(self.verifier, self.mid, self.capture().pk, "verified")
+            else:
+                row = self.documented(
+                    admin, self.seller if i == 0 else self.seller_for(i)
+                )
+                review(self.verifier, self.mid, row.pk, "verified")
             self.assertEqual(
                 coverage(admin, self.mid, self.catalog.pk, "field"),
                 "candidate" if i == 5 else "suppressed",
