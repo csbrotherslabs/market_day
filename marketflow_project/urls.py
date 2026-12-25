@@ -6,6 +6,7 @@ from django.urls import include, path, reverse_lazy
 from core_app.account_forms import UniqueEmailPasswordResetForm
 from core_app import views as core_views, pwa, security_views
 from core_app.payments.webhook import mock_payment_webhook
+from core_app.payments import finance_views
 from core_app.communications import phone_views, webhook, notification_views, support_views, lumi
 
 urlpatterns = [
@@ -15,6 +16,8 @@ urlpatterns = [
     path('pwa/icon/<int:size>.png', pwa.icon, name='pwa_icon'),
     path('admin/', admin.site.urls),
     path('', core_views.home, name='home'),
+    path('adminops/finance/', finance_views.command, name='finance_command'),
+    path('accounts/financial-statements/', finance_views.statements, name='financial_statements'),
     path('payments/mock/webhook/', mock_payment_webhook, name='mock_payment_webhook'),
     path('communications/mock/webhook/<str:provider>/', webhook.mock_webhook, name='mock_communication_webhook'),
     path('accounts/login/', core_views.login_view, name='login'),

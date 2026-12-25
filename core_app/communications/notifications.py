@@ -35,6 +35,7 @@ COPY = {
     "seller_price": "A price observation was recorded for one of your offers.",
     "market_briefing": "Your selected market has a new observed-price briefing.",
     "support_update": "There is an update to your support case.",
+    "finance_update": "A recorded test financial transaction is available in your account.",
 }
 EXTERNAL = {"buyer_order": "order_update", "buyer_delivery": "delivery_update",
     "buyer_coordination": "delivery_update", "market_briefing": "market_briefing", "support_update":"support_update"}
@@ -136,6 +137,9 @@ def source_allowed(notice, user):
     if not user.is_active or notice.recipient_id != user.pk:
         return False
     kind, pk = notice.kind, notice.source_id
+    if kind == "finance_update":
+        from core_app.payments.financial_notices import allowed
+        return allowed(notice,user)
     if kind in ("buyer_order", "buyer_delivery", "seller_order"):
         event = OrderLifecycleEvent.objects.filter(pk=pk, order__lifecycle_version=1).first()
         if not event:

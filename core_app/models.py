@@ -1564,7 +1564,7 @@ class BusinessNotification(models.Model):
     """Opaque scoped notification intent created with original domain evidence."""
     KINDS = ("buyer_order", "buyer_delivery", "seller_order", "errand_assignment",
         "qa_assignment", "package_release", "driver_dispatch", "buyer_coordination",
-        "driver_coordination", "seller_price", "market_briefing", "support_update")
+        "driver_coordination", "seller_price", "market_briefing", "support_update", "finance_update")
     id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
     recipient = models.ForeignKey(User, on_delete=models.PROTECT, related_name="business_notifications")
     kind = models.CharField(max_length=24, choices=[(v, v) for v in KINDS])
@@ -1581,7 +1581,7 @@ class BusinessNotification(models.Model):
             models.CheckConstraint(condition=models.Q(kind__in=("buyer_order", "buyer_delivery",
                 "seller_order", "errand_assignment", "qa_assignment", "package_release",
                 "driver_dispatch", "buyer_coordination", "driver_coordination", "seller_price",
-                "market_briefing", "support_update"), source_id__gt=0, expires_at__gt=models.F("observed_at"),
+                "market_briefing", "support_update", "finance_update"), source_id__gt=0, expires_at__gt=models.F("observed_at"),
                 created_at__gte=models.F("observed_at")) & (
                 models.Q(outcome="pending", processed_at__isnull=True) |
                 models.Q(outcome__in=("in_app", "queued", "suppressed"), processed_at__isnull=False, processed_at__gte=models.F("created_at"))),
@@ -1980,3 +1980,41 @@ class MockDisbursement(models.Model):
     class Meta:
         constraints = [models.CheckConstraint(condition=models.Q(currency="GHS",status__in=("pending","unknown","succeeded","failed"),
             amount_minor__gte=1,amount_minor__lte=MAX_PESEWAS) & (models.Q(journal__isnull=True)|models.Q(status="succeeded")),name="md9_mock_disbursement_terms")]
+
+
+class ReconciliationRun(models.Model):
+    """Immutable bounded synthetic statement, operational and ledger snapshot."""
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    market = models.ForeignKey(Market, on_delete=models.PROTECT)
+    key = models.UUIDField(unique=True, editable=False)
+    window_start = models.DateTimeField()
+    window_end = models.DateTimeField()
+    captured_at = models.DateTimeField(default=timezone.now, editable=False)
+    captured_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    predecessor = models.OneToOneField("self", null=True, on_delete=models.PROTECT, related_name="successor")
+    internal = models.JSONField(default=list, editable=False)
+    statement = models.JSONField(default=list, editable=False)
+    ledger = models.JSONField(default=list, editable=False)
+    results = models.JSONField(default=list, editable=False)
+    digest = models.CharField(max_length=64, editable=False)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(window_end__gt=models.F("window_start"),
+                captured_at__gte=models.F("window_end")) & ~models.Q(key=SHARED), name="md9_recon_window"),
+        ]
+        indexes = [models.Index(fields=["market", "-captured_at"], name="md9_recon_market_idx")]
+
+
+class ReconciliationDecision(models.Model):
+    """Independent snapshot acceptance or escalation; never movement authority."""
+    run = models.OneToOneField(ReconciliationRun, primary_key=True, on_delete=models.PROTECT, related_name="decision")
+    reviewer = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    decision = models.CharField(max_length=12, choices=[("closed","Matched snapshot"),("investigate","Investigate")])
+    reason = models.CharField(max_length=24, choices=[("exact_match","Exact match"),("discrepancy","Discrepancy"),
+        ("manual_review","Manual review")])
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(decision="closed",reason="exact_match") |
+            models.Q(decision="investigate",reason__in=("discrepancy","manual_review")), name="md9_recon_decision")]

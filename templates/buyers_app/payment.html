@@ -4,7 +4,7 @@
 {% block extra_head %}<link rel="stylesheet" href="{% static 'css/shopping.css' %}">{% endblock %}
 {% block content %}
 <section class="shop-page payment-page" aria-labelledby="payment-title">
-<header class="shop-heading"><div><h1 id="payment-title">Mobile Money payment</h1><p>Order #{{ order.pk }} · Test payment only</p></div><a class="shop-back" href="{% url 'buyer_order_detail' order.pk %}">Back to order</a></header>
+<header class="shop-heading"><div><h1 id="payment-title">Mobile Money payment</h1><p>Order #{{ order.pk }} · Test payment only · <a href="{% url 'financial_statements' %}?view=buyer">Financial statements</a></p></div><a class="shop-back" href="{% url 'buyer_order_detail' order.pk %}">Back to order</a></header>
 <div class="shop-layout">
 <div class="shop-stack"><section class="shop-panel shop-section" aria-live="polite">
 <h2>Payment status</h2>

@@ -267,7 +267,10 @@ def verify(case_id, approvals):
         source=c.intent.journal_id,entries=(
             Entry(Code.BUYER_LIABILITY,order.checkout_quote_id,Side.DEBIT,c.amount_minor),
             Entry(Code.PROVIDER_CLEARING,SHARED,Side.CREDIT,c.amount_minor)))
-    return _advance(c,"confirmed",journal=j)
+    result=_advance(c,"confirmed",journal=j)
+    from .financial_notices import capture
+    capture(j,order.buyer_id)
+    return result
 
 
 @transaction.atomic

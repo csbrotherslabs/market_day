@@ -355,6 +355,8 @@ def verify(line_id,approvals):
     row.journal=_write(market,ids,kind=kind,subject=order.checkout_quote_id,key=line.pk,evidence=line.pk,source=source,
         entries=[Entry(code,subject,debit,line.amount_minor),Entry(Code.PROVIDER_CLEARING,SHARED,credit,line.amount_minor)])
     row.save(update_fields=["journal"])
+    from .financial_notices import capture
+    capture(row.journal,line.beneficiary_id)
     return row
 
 

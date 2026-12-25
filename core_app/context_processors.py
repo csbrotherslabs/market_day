@@ -58,6 +58,24 @@ def global_ui_context(request):
             workspace_links += (("dispatch_workspace","Dispatch planning","route"),("logistics_command","Logistics command center","truck-fast"),)
         elif active_role == "DRIVER":
             workspace_links += (("driver_dispatch_capacity","Delivery capacity","truck-fast"),)
+    from core_app.payments.checkout import enabled as payment_enabled
+    finance_navigation = False
+    if payment_enabled():
+        if active_role == "ADMIN_STAFF":
+            from core_app.payments.reconciliation import allowed_markets
+            from core_app.payments.authorization import require_finance
+            from django.core.exceptions import PermissionDenied
+            market = allowed_markets(request.user).first()
+            if market:
+                try:
+                    require_finance(request.user,"FINANCE_READ",market.pk)
+                    finance_navigation = True
+                except PermissionDenied:
+                    pass
+            if finance_navigation:
+                workspace_links += (("finance_command","Finance command center","wallet"),)
+        elif active_role in ("SELLER","ERRAND","DRIVER"):
+            workspace_links += (("financial_statements","Financial statements","file-invoice"),)
     from core_app.communications.gateway import enabled as communication_enabled
     from core_app.communications.support import enabled as support_enabled
     communication_preview = communication_enabled()
@@ -76,5 +94,5 @@ def global_ui_context(request):
         cart_count = len(read_cart(request).items)
     return {'global_markets': markets, 'cart_count': cart_count, 'workspace_links': workspace_links, 'workspace_home': workspace_home, 'active_role': active_role,
             'md7_locations_enabled': settings.DJANGO_ENV in ('development', 'test'), 'ops_permissions': ops_permissions, 'active_role_label': labels.get(active_role, 'No active workspace'), 'can_shop': can_shop,
-            'communication_preview':communication_preview, 'support_preview':support_preview, 'workspace_options': [(key, label) for key, label in Profile.ROLE_CHOICES if key in roles], **location}
+            'finance_navigation':finance_navigation,'communication_preview':communication_preview, 'support_preview':support_preview, 'workspace_options': [(key, label) for key, label in Profile.ROLE_CHOICES if key in roles], **location}
 

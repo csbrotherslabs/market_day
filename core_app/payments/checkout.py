@@ -219,6 +219,8 @@ def post_verified(intent_id, approvals):
         intent.save(update_fields=["journal"])
         from core_app.communications.notifications import capture_created_sellers
         capture_created_sellers(order)
+        from .financial_notices import capture
+        capture(journal,order.buyer_id)
     elif intent.journal_id != journal.pk:
         raise PaymentDenied("Funding journal conflict")
     return journal
