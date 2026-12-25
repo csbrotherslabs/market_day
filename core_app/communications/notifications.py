@@ -23,6 +23,7 @@ from .mock import CommunicationDenied
 from .phone_identity import eligible
 
 COPY = {
+    "price_digest": "Your watched market prices are ready for review.",
     "buyer_order": "Your order has an update.",
     "buyer_delivery": "Your delivery has an update.",
     "seller_order": "One of your seller orders has an update.",
@@ -37,7 +38,7 @@ COPY = {
     "support_update": "There is an update to your support case.",
     "finance_update": "A recorded test financial transaction is available in your account.",
 }
-EXTERNAL = {"buyer_order": "order_update", "buyer_delivery": "delivery_update",
+EXTERNAL = {"price_digest": "market_briefing", "buyer_order": "order_update", "buyer_delivery": "delivery_update",
     "buyer_coordination": "delivery_update", "market_briefing": "market_briefing", "support_update":"support_update"}
 DELIVERY_ACTIONS = ("QA_PACK", "DISPATCH", "DRIVER_OUT", "DRIVER_DELIVER",
     "DRIVER_DECLINE", "DRIVER_EXCEPTION")
@@ -137,6 +138,9 @@ def source_allowed(notice, user):
     if not user.is_active or notice.recipient_id != user.pk:
         return False
     kind, pk = notice.kind, notice.source_id
+    if kind == "price_digest":
+        from core_app.intelligence.notifications import digest_lines
+        return bool(digest_lines(notice,user))
     if kind == "finance_update":
         from core_app.payments.financial_notices import allowed
         return allowed(notice,user)
@@ -206,6 +210,11 @@ def external_allowed(event_key, user, template, consent):
     notice = BusinessNotification.objects.filter(pk=event_key).first()
     if notice is None:
         return True
+    if notice.kind == "price_digest":
+        from core_app.intelligence.notifications import digest_lines
+        return (template.code == "market_briefing" and template.channel == "whatsapp"
+                and consent.recorded_at <= notice.observed_at and notice.expires_at > timezone.now()
+                and bool(digest_lines(notice,user,external=True)))
     return (EXTERNAL.get(notice.kind) == template.code and user.pk == notice.recipient_id
         and consent.recorded_at <= notice.observed_at and notice.expires_at > timezone.now()
         and source_allowed(notice, user))
@@ -238,7 +247,7 @@ def project(notice_id):
                 locale = selected_locale(user)
                 code = EXTERNAL[notice.kind]
                 purpose = g.CATALOG[(code, 1, "en")][0]
-                for channel in ("whatsapp", "sms"):
+                for channel in (("whatsapp",) if notice.kind == "price_digest" else ("whatsapp", "sms")):
                     consent = g._latest(claim.pk, channel, purpose)
                     if not consent or consent.decision != "opt_in" or consent.recorded_at > notice.observed_at:
                         continue

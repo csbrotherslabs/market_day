@@ -16,7 +16,7 @@ from .phone_identity import eligible
 from .mock import CommunicationDenied
 
 ROLE_KINDS={
-    "BUYER":("buyer_order","buyer_delivery","buyer_coordination","market_briefing","support_update"),
+    "BUYER":("price_digest","buyer_order","buyer_delivery","buyer_coordination","market_briefing","support_update"),
     "SELLER":("seller_order","seller_price"),
     "ERRAND":("errand_assignment",),
     "QA":("qa_assignment","package_release"),
@@ -88,9 +88,16 @@ def preferences(request):
         if only_unread and notice.pk in reads:continue
         briefing=MarketPriceBriefing.objects.filter(pk=notice.source_id).select_related("market").first() if notice.kind=="market_briefing" else None
         price=OfferPriceEvent.objects.filter(pk=notice.source_id).first() if notice.kind=="seller_price" else None
-        notices.append({"id":notice.pk,"text":n.COPY[notice.kind],"date":notice.observed_at,"briefing":briefing,"price":price,
+        lines=[]
+        if notice.kind=="price_digest":
+            from core_app.intelligence.notifications import digest_lines
+            lines=digest_lines(notice,user)
+            if not lines:
+                continue
+        notices.append({"digest":lines,"id":notice.pk,"text":n.COPY[notice.kind],"date":notice.observed_at,"briefing":briefing,"price":price,
             "read":notice.pk in reads,"kind":notice.kind})
-    return render(request,"core_app/communication_preferences.html",{"ordinary":ordinary,"claim":bool(claim),"role_title":ROLE_TITLE.get(role,"Notifications"),
+    from core_app.intelligence.notifications import enabled as briefing_enabled
+    return render(request,"core_app/communication_preferences.html",{"watch_enabled":briefing_enabled() and (ordinary or role=="SELLER"),"ordinary":ordinary,"claim":bool(claim),"role_title":ROLE_TITLE.get(role,"Notifications"),
         "choices":choices,"markets":ghana_markets().order_by("name","pk") if ordinary else [],
         "selection":selection,"notices":notices,"unread":unread,"recent_count":len(candidates),"only_unread":only_unread,
         "language":language,"languages":languages.LANGUAGES,"support_enabled":support.enabled() and role=="BUYER"})

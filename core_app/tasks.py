@@ -57,4 +57,4 @@ def project_mock_business_notice(notice_id):
         return
     project(identifier)
 
-from core_app.intelligence.jobs import check_recent  # noqa: E402,F401
+from core_app.intelligence.jobs import check_recent, morning_tick  # noqa: E402,F401

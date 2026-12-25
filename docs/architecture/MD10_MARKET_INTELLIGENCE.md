@@ -1,6 +1,6 @@
 # MD10 | Market intelligence
 
-Approved sequence, ten subtasks per batch (70 total). A covers architecture, governance and infrastructure. B covers field collection and personnel UX. C covers validation and independent verification. D covers reference prices, analytics and comparison. E covers daily briefings and notification orchestration. F covers premium buyer and internal workspaces. G covers integrated acceptance, integrity and release readiness. A through D are implemented here. Prediction remains MD16 and Lumi orchestration remains MD11–12.
+Approved sequence, ten subtasks per batch (70 total). A covers architecture, governance and infrastructure. B covers field collection and personnel UX. C covers validation and independent verification. D covers reference prices, analytics and comparison. E covers daily briefings and notification orchestration. F covers premium buyer and internal workspaces. G covers integrated acceptance, integrity and release readiness. A through E are implemented here. Prediction remains MD16 and Lumi orchestration remains MD11–12.
 
 ## A.1–A.2 | Integration map
 
@@ -101,3 +101,24 @@ Development and test only. The release path remains disabled. Start at /adminops
 Apply core_app.0054_reference_snapshots after 0053. ReferenceSnapshot, ReferenceMember and ReferenceDisposition use the PostgreSQL preservation function from 0051 or SQLite triggers. No seed, external data, new dependency or historical rewrite. Reverse only when all three tables are empty, otherwise roll forward. Snapshot and disposition writes are trusted-service operations. Restrict direct database writers.
 
 Before external use, validate ownership evidence, grade and sampling bias against Ghana field data, qualify time and sample thresholds, review inference risk, and measure query budgets and locking under concurrent refresh and withdrawal. E must keep delivery disabled until separately governed consent, template and channel checks. F retains premium UX. G retains full migration, regression, browser and infrastructure qualification and all inherited security gates.
+
+## E | Daily briefings and mock delivery
+
+| Scope | Decision and acceptance boundary |
+| --- | --- |
+| E.1 Generation | A scoped PRICE_PUBLISH user with MFA separately schedules the market's daily edition from their approved D previews. Freeze up to 100 per source and fail closed on overflow. Recheck eligibility before use. Exclude missing and suppressed estimates. |
+| E.2 Watchlists | At /accounts/market-watch/ a buyer can save or stop up to ten product watches for the selected market. Keep field and offer evidence separate. |
+| E.3 Preferences | Reuse MD8 market choice and channel preferences. A watch grants no channel consent. Require the same watch version and market selection from edition creation and verified identity and opt-in by event time for external simulation. |
+| E.4 Accra clock | One edition per market per Africa/Accra day. Default 06:00, selectable whole hours through 11:00. Late approval starts immediately before noon. Close generation and transport at noon. No catch-up tomorrow. |
+| E.5 WhatsApp | Reuse MD8 synthetic English market_briefing v1, generic notice only. No SMS fallback for price_digest. Keep products, prices and seller information out of the payload. |
+| E.6 Inbox | Owner-only details through MD8 notification preferences with current-day, watch, grant, source and freshness rechecks. Show market, product, GHS, unit, source, coverage and time. |
+| E.7 Movement | Compare only yesterday's approved same market, catalog identity, code, category, unit and source. Exact absolute Decimal change at or above 1–100% (default 5%) qualifies. Round for display only. Missing comparison yields no alert. |
+| E.8 Seller | Private aggregate context for eligible products the seller offers. No competitor identities, seller messages or price writes. |
+| E.9 Reliability | Lock edition and commit recipient cursor with digest evidence. At most three editions per tick and ten recipients per edition per tick. One digest per buyer/day. Reuse MD8 projection, outbox, opt-out rechecks and budget controls. |
+| E.10 Acceptance | core_app.test_md10_briefings covers mock acceptance, consent timing and withdrawal, suppression, channel isolation, cost limits, visibility, threshold, cutoff, page recovery, revocation and evidence preservation. |
+
+### Rehearsal and recovery
+
+Apply 0055_morning_digests after 0054. This creates mutable PriceWatch and five append-only evidence tables, extends the notice kind and wraps the PostgreSQL source validator, delegating previous kinds to the inherited function. No historical backfill. Reversal refuses populated watch or edition tables. Disable the flag and roll forward to repair. Keep the existing MD8 briefing workflow separate.
+
+Use synthetic fixtures only in test or development with MD10_MOCK_BRIEFINGS=1 and MD8 mock notifications configured. Default off. Schedule through the publisher preview. Invoke python manage.py shell -c "from core_app.intelligence.jobs import morning_tick; morning_tick.run()" during the window. Repeat for more pages or after an interrupted transaction. Use MD8 project on pending notice IDs and gateway.process on due mock outbox IDs. Never manually resend accepted attempts. No periodic schedule installed. Disabling the flag blocks new generation and hides digest details. Allow MD8 to suppress stale work. Verify live-server authorization, historical migration chain, concurrency, throughput, broker recovery and full regression at G before any release decision.

@@ -10,6 +10,13 @@
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
 <div class="layout">
 {% if publisher %}
+{% if briefings and not snapshot %}<section><h2>Morning digest</h2>
+{% if edition %}<p>Scheduled for {{ edition.scheduled_at|date:"H:i" }} Ghana time. Delivery status is tracked separately.</p>
+{% else %}<form method="post" action="{% url 'price_schedule' market.pk %}">{% csrf_token %}
+<label>Hour in Ghana (06–11)<input type="number" min="6" max="11" name="hour" value="6" required></label>
+<p>One edition per market per day, using only your approved snapshots. Earlier hours become due immediately before noon.</p>
+<label><input type="checkbox" name="confirmed" value="yes" required> Authorize today's synthetic edition for opted-in accounts.</label>
+<button>Schedule mock digest</button></form>{% endif %}</section>{% endif %}
 {% if snapshot %}
 <section><small>{{ snapshot.source }} · {{ snapshot.day|date:"j M Y" }}</small>
 <h2>{{ snapshot.catalog.name }} · {{ snapshot.unit }}</h2>

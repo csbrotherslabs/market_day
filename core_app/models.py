@@ -1564,7 +1564,7 @@ class BusinessNotification(models.Model):
     """Opaque scoped notification intent created with original domain evidence."""
     KINDS = ("buyer_order", "buyer_delivery", "seller_order", "errand_assignment",
         "qa_assignment", "package_release", "driver_dispatch", "buyer_coordination",
-        "driver_coordination", "seller_price", "market_briefing", "support_update", "finance_update")
+        "driver_coordination", "seller_price", "market_briefing", "support_update", "finance_update", "price_digest")
     id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
     recipient = models.ForeignKey(User, on_delete=models.PROTECT, related_name="business_notifications")
     kind = models.CharField(max_length=24, choices=[(v, v) for v in KINDS])
@@ -1581,7 +1581,7 @@ class BusinessNotification(models.Model):
             models.CheckConstraint(condition=models.Q(kind__in=("buyer_order", "buyer_delivery",
                 "seller_order", "errand_assignment", "qa_assignment", "package_release",
                 "driver_dispatch", "buyer_coordination", "driver_coordination", "seller_price",
-                "market_briefing", "support_update", "finance_update"), source_id__gt=0, expires_at__gt=models.F("observed_at"),
+                "market_briefing", "support_update", "finance_update", "price_digest"), source_id__gt=0, expires_at__gt=models.F("observed_at"),
                 created_at__gte=models.F("observed_at")) & (
                 models.Q(outcome="pending", processed_at__isnull=True) |
                 models.Q(outcome__in=("in_app", "queued", "suppressed"), processed_at__isnull=False, processed_at__gte=models.F("created_at"))),
@@ -2023,3 +2023,4 @@ from core_app.intelligence.evidence import PriceObservation, PriceReview  # noqa
 from core_app.intelligence.evidence import CollectionAssignment, CollectionReceipt  # noqa: E402,F401
 from core_app.intelligence.evidence import QualityDecision, QuoteCorrection  # noqa: E402,F401
 from core_app.intelligence.evidence import ReferenceSnapshot, ReferenceMember, ReferenceDisposition  # noqa: E402,F401
+from core_app.intelligence.briefing_models import PriceWatch, MorningEdition, EditionItem, BriefingPage, MorningDigest, DigestItem  # noqa: E402,F401

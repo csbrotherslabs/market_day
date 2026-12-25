@@ -465,6 +465,16 @@ def preview(request, market_id):
     from .publication import decide
 
     data = quality_context(request, market_id, "PRICE_PUBLISH")
+    from .notifications import enabled
+    from core_app.models import MorningEdition
+
+    if enabled():
+        data["briefings"] = True
+        data["edition"] = MorningEdition.objects.filter(
+            market_id=market_id, day=today()
+        ).first()
+        if request.GET.get("schedule") == "unavailable":
+            data["error"] = "Check the morning window and your approved snapshots."
     rows = (
         ReferenceSnapshot.objects.filter(market_id=market_id)
         .exclude(dispositions__action="withdraw")

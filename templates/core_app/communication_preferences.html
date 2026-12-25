@@ -3,12 +3,14 @@
 {% block content %}
 <div class="identity-workspace md8-workspace">
   <header class="identity-page-head"><div><h1>{{ role_title }}</h1><p class="identity-subtitle">Mock communication preview · No real messages are sent.</p></div><div class="identity-actions">{% if support_enabled %}<a class="btn" href="{% url 'support_center' %}">Customer support</a>{% endif %}<a class="btn" href="{% url 'profile' %}">My account</a></div></header>
+  {% if watch_enabled %}<a class="btn" href="{% url 'price_watches' %}">Market watch</a>{% endif %}
   <div class="md8-metrics"><div class="md8-stat"><span>Recent updates</span><strong>{{ recent_count }}</strong></div><div class="md8-stat"><span>Unread in recent updates</span><strong>{{ unread }}</strong></div></div>
   <div class="md8-inbox-grid {% if not ordinary %}md8-single{% endif %}">
     <section class="identity-panel md8-inbox"><div class="identity-row-head"><h2>Inbox</h2><nav class="md8-tabs" aria-label="Filter notifications"><a href="{% url 'communication_preferences' %}" {% if not only_unread %}aria-current="page"{% endif %}>All</a><a href="?filter=unread" {% if only_unread %}aria-current="page"{% endif %}>Unread</a></nav></div>
       {% for notice in notices %}
       <article class="md8-notice {% if not notice.read %}unread{% endif %}">
         <div class="md8-notice-head"><div><strong>{{ notice.text }}</strong><p class="identity-subtitle">{{ notice.date|date:"M j, Y H:i" }} · Ghana time</p></div>{% if not notice.read %}<span class="identity-status" data-state="ACTIVE">New</span>{% endif %}</div>
+        {% if notice.digest %}<div class="md8-price-list">{% for line in notice.digest %}{% include "intelligence/digest_line.html" %}{% endfor %}</div>{% endif %}
         {% if notice.price %}<p>Observed effective price: GHS {{ notice.price.after_effective }} / {{ notice.price.unit }}{% if notice.price.before_effective != None %} (previously GHS {{ notice.price.before_effective }}){% endif %}.</p>{% endif %}
         {% if notice.briefing %}<h3>{{ notice.briefing.market.name }} — {{ notice.briefing.day }}</h3>
         <p class="identity-subtitle">Observed eligible offers in the preceding 24 hours, sampled at {{ notice.briefing.observed_until|date:"H:i" }}. Prices may have changed.</p>
