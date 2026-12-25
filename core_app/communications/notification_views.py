@@ -2,6 +2,7 @@
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.utils import timezone
 from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import render, redirect
 from django.views.decorators.cache import never_cache
@@ -47,7 +48,7 @@ def preferences(request):
                         kind__in=kinds).exclude(outcome="suppressed").first()
                     if not notice or not n.source_allowed(notice,user):
                         raise PermissionDenied
-                    NotificationRead.objects.get_or_create(notice=notice)
+                    NotificationRead.objects.get_or_create(notice=notice, defaults={"read_at": timezone.now()})
             except (ValueError,ValidationError):
                 return HttpResponseBadRequest("Invalid notification.")
             return redirect("communication_preferences")

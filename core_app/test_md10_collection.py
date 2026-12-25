@@ -45,7 +45,13 @@ class CollectionTests(TestCase):
 
     def send(self, **kw):
         fields = dict(
-            count=500, unit="g", total="5.50", observed_at=self.clock, attested=True
+            count=500,
+            unit="g",
+            total="5.50",
+            observed_at=max(
+                self.clock, self.task.recorded_at.replace(second=0, microsecond=0)
+            ),
+            attested=True,
         )
         return submit(self.collector, self.mid, self.task.pk, **(fields | kw))
 
