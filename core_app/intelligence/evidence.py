@@ -200,3 +200,86 @@ class QuoteCorrection(Evidence):
         constraints = [
             models.CheckConstraint(condition=Q(amount__gt=0), name="md10_amended_total")
         ]
+
+
+class ReferenceSnapshot(Evidence):
+    """One fixed Ghana-day vintage per source, market and catalog identity."""
+
+    market = models.ForeignKey("core_app.Market", on_delete=models.PROTECT)
+    catalog = models.ForeignKey("core_app.CatalogProduct", on_delete=models.PROTECT)
+    category = models.ForeignKey("core_app.Category", on_delete=models.PROTECT)
+    catalog_code = models.CharField(max_length=80)
+    source = models.CharField(max_length=12)
+    unit = models.CharField(max_length=8)
+    currency = models.CharField(max_length=3, default="GHS")
+    methodology = models.CharField(max_length=24, default="standard-retail-v1")
+    day = models.DateField()
+    cutoff = models.DateTimeField()
+    expires_at = models.DateTimeField()
+    price = models.DecimalField(max_digits=10, decimal_places=2)
+    groups = models.PositiveSmallIntegerField()
+    sample_size = models.PositiveSmallIntegerField()
+
+    class Meta(Evidence.Meta):
+        constraints = [
+            models.UniqueConstraint(
+                fields=["market", "catalog", "source", "day"],
+                name="md10_single_vintage",
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    source__in=("field", "offer"),
+                    unit__in=("kg", "litre", "piece"),
+                    currency="GHS",
+                    methodology="standard-retail-v1",
+                    price__gt=0,
+                    groups__gte=5,
+                    groups__lte=F("sample_size"),
+                    sample_size__lte=500,
+                    expires_at__gt=F("cutoff"),
+                ),
+                name="md10_snapshot_bounds",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["market", "source", "day", "category"], name="md10_market_day"
+            )
+        ]
+
+
+class ReferenceMember(Evidence):
+    snapshot = models.ForeignKey(
+        ReferenceSnapshot, on_delete=models.PROTECT, related_name="members"
+    )
+    observation = models.ForeignKey(PriceObservation, on_delete=models.PROTECT)
+    group_number = models.PositiveSmallIntegerField()
+
+    class Meta(Evidence.Meta):
+        constraints = [
+            models.UniqueConstraint(
+                fields=["snapshot", "observation"], name="md10_unique_member"
+            ),
+            models.CheckConstraint(
+                condition=Q(group_number__gte=1, group_number__lte=500),
+                name="md10_group_bounds",
+            ),
+        ]
+
+
+class ReferenceDisposition(Evidence):
+    snapshot = models.ForeignKey(
+        ReferenceSnapshot, on_delete=models.PROTECT, related_name="dispositions"
+    )
+    action = models.CharField(max_length=12)
+
+    class Meta(Evidence.Meta):
+        constraints = [
+            models.UniqueConstraint(
+                fields=["snapshot", "action"], name="md10_once_per_action"
+            ),
+            models.CheckConstraint(
+                condition=Q(action__in=("preview", "withdraw")),
+                name="md10_preview_only",
+            ),
+        ]

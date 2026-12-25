@@ -1,0 +1,65 @@
+{% load static %}<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }} · Market Day</title>
+<link rel="stylesheet" href="{% static 'intelligence/collection.css' %}">
+</head><body>
+<header><div><strong>Market Day</strong><a style="color:inherit" href="{% url 'collection_markets' %}">My markets</a></div></header>
+<main><small>{{ market.name }} · {{ day|date:"j M Y" }}</small>
+<h1>{{ title }}</h1>
+<p>Private rehearsal · Standard retail · Ghana time</p>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<div class="layout">
+{% if publisher %}
+{% if snapshot %}
+<section><small>{{ snapshot.source }} · {{ snapshot.day|date:"j M Y" }}</small>
+<h2>{{ snapshot.catalog.name }} · {{ snapshot.unit }}</h2>
+<p>Check ownership against authorized records. Related stalls must share one group.</p>
+{% for seller,group in mapping %}<article>Stall #{{ seller }} <b>Group {{ group }}</b></article>{% endfor %}
+{% if can_preview %}
+<form method="post">{% csrf_token %}<input type="hidden" name="item" value="{{ snapshot.pk }}">
+<label><input type="checkbox" name="checked" value="yes" required> I independently checked the groups and standard retail grade.</label>
+<button name="action" value="preview">Approve private preview</button></form>
+{% endif %}
+<details><summary>Withdraw permanently</summary>
+<form method="post">{% csrf_token %}<input type="hidden" name="item" value="{{ snapshot.pk }}">
+<p>This stops all report access to this snapshot.</p><button class="quiet" name="action" value="withdraw">Confirm withdrawal</button></form></details>
+</section>{% endif %}
+<section><h2>Retained snapshots</h2>
+{% for item in queue %}<article><div><b>{{ item.catalog.name }}</b><br>{{ item.source|capfirst }} · {{ item.day|date:"j M Y" }}</div><a href="?item={{ item.pk }}">Inspect</a></article>
+{% empty %}<p>No snapshots awaiting action.</p>{% endfor %}
+{% if queue.has_previous %}<a href="?page={{ queue.previous_page_number }}">Previous</a>{% endif %}
+{% if queue.has_next %}<a href="?page={{ queue.next_page_number }}">Next</a>{% endif %}</section>
+{% else %}
+<section><h2>Choose a sample</h2>
+<form method="get"><label>Product<select required name="product"><option value="">Choose product</option>
+{% for p in products %}<option value="{{ p.pk }}" {% if p.pk == product.pk %}selected{% endif %}>{{ p.name }} · {{ p.unit }}</option>{% endfor %}</select></label>
+<label>Source<select name="source"><option value="field">Field quotes</option><option value="offer" {% if source == "offer" %}selected{% endif %}>Seller offers</option></select></label>
+<button>Check availability</button></form>
+{% if sellers %}
+<h2>Ownership check</h2>
+<p>Use the same group number for stalls under common control. Leave the snapshot uncreated if ownership or grade is uncertain.</p>
+<form method="post" autocomplete="off">{% csrf_token %}
+{% for seller in sellers %}<label>Stall #{{ seller }} · group number<input type="number" name="group_{{ seller }}" min="1" max="500" required></label>{% endfor %}
+<label><input type="checkbox" name="attested" value="yes" required> I checked economic ownership and confirmed that all observations are comparable standard retail grade.</label>
+<button>Freeze today's sample</button></form>
+{% endif %}</section>
+{% if product %}<section><small>{{ source|capfirst }} · {{ product.unit }}</small>
+<h2>{{ product.name }}</h2>
+{% if point %}<p><b>GHS {{ point.ghs }} / {{ point.unit }}</b></p>
+<p>{{ point.coverage|capfirst }} seller coverage · As of {{ point.as_of|date:"H:i" }} · Expires at midnight</p>
+{% else %}<p>Current reference unavailable.</p>{% endif %}
+<h2>Last 30 completed days</h2>
+{% for ref,change in history %}<article><div>{{ ref.day|date:"j M Y" }}<br>{{ ref.coverage|capfirst }} coverage</div><b>GHS {{ ref.ghs }}{% if change != None %} · {{ change }}%{% endif %}</b></article>
+{% empty %}<p>No comparable history available.</p>{% endfor %}
+<p>Only recorded dates appear. Changes require consecutive days.</p>
+<a href="?product={{ product.pk }}&amp;source={{ source }}&amp;details=category">Check category coverage</a>
+{% if catalog_size %}<p>{{ product.category.name }} · {{ available }} of {{ catalog_size }} products available.</p>
+{% if movement %}<p>Median change for {{ movement.2 }} matched products from {{ movement.0 }} to {{ movement.1 }} · {{ movement.3 }}%</p>{% else %}<p>Insufficient comparable history for category change.</p>{% endif %}{% endif %}
+{% if others %}<form method="get"><input type="hidden" name="product" value="{{ product.pk }}"><input type="hidden" name="source" value="{{ source }}">
+<label>Compare with<select name="other" required>{% for other in others %}<option value="{{ other.pk }}">{{ other.name }}</option>{% endfor %}</select></label>
+<button class="quiet">Compare markets</button></form>{% endif %}
+{% if peer %}<article><b>{{ other_market.name }}</b>GHS {{ peer.ghs }} per {{ peer.unit }} · {{ peer.coverage }} coverage at {{ peer.as_of|date:"H:i" }}</article>
+<p>Difference from {{ market.name }} · GHS {{ difference }} ({{ change }}%). Excludes delivery fees.</p>{% endif %}
+</section>{% endif %}
+{% endif %}
+</div><footer>Informational only · Seller prices remain independent</footer></main></body></html>

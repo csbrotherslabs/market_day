@@ -214,26 +214,24 @@ def markets(request):
         .annotate(
             n=Count("capabilities__code", distinct=True), duty=Min("capabilities__code")
         )
-        .filter(n=1, duty__in=("PRICE_ADMIN", "PRICE_COLLECT", "PRICE_VERIFY"))
+        .filter(
+            n=1,
+            duty__in=("PRICE_ADMIN", "PRICE_COLLECT", "PRICE_VERIFY", "PRICE_PUBLISH"),
+        )
         .order_by("market_id")
     )
     page_obj = Paginator(duties, 50).get_page(request.GET.get("page"))
     codes = {item["market_id"]: item["duty"] for item in page_obj}
     if not codes:
         raise PermissionDenied
+    destinations = {
+        "PRICE_ADMIN": "price_assignments",
+        "PRICE_COLLECT": "price_collection",
+        "PRICE_VERIFY": "price_verification",
+        "PRICE_PUBLISH": "price_preview",
+    }
     links = [
-        (
-            market,
-            (
-                "price_assignments"
-                if codes[market.pk] == "PRICE_ADMIN"
-                else (
-                    "price_verification"
-                    if codes[market.pk] == "PRICE_VERIFY"
-                    else "price_collection"
-                )
-            ),
-        )
+        (market, destinations[codes[market.pk]])
         for market in Market.objects.filter(pk__in=codes).order_by("pk")
     ]
     return render(
@@ -365,3 +363,140 @@ def corrections(request, market_id):
         queue=Paginator(rows, 20).get_page(request.GET.get("page")),
     )
     return render(request, "intelligence/quality.html", data)
+
+
+@private
+def references(request, market_id):
+    from core_app.models import ReferenceSnapshot
+    from .references import capture, _eligible, Suppressed
+    from .reports import current, history, availability, category_change, compare
+
+    data = quality_context(request, market_id, "PRICE_ADMIN")
+    data.update(
+        title="Reference prices", products=eligible_catalog().order_by("name")[:200]
+    )
+    source = request.GET.get("source", "field")
+    if source not in ("field", "offer"):
+        raise Http404
+    data["source"] = source
+    if "product" in request.GET or request.method == "POST":
+        try:
+            product = eligible_catalog().get(
+                pk=forms.IntegerField(min_value=1, max_value=2**63 - 1).clean(
+                    request.GET.get("product")
+                )
+            )
+        except (forms.ValidationError, ObjectDoesNotExist):
+            raise Http404
+        data["product"] = product
+        try:
+            if request.method == "POST":
+                groups = {
+                    int(k[6:]): int(v)
+                    for k, v in request.POST.items()
+                    if k.startswith("group_")
+                }
+                capture(
+                    request.user,
+                    market_id,
+                    product.pk,
+                    source,
+                    groups=groups,
+                    standard_retail=request.POST.get("attested") == "yes",
+                )
+                return HttpResponseRedirect(request.get_full_path())
+            data["point"] = current(request.user, market_id, product.pk, source)
+            if not ReferenceSnapshot.objects.filter(
+                market_id=market_id, catalog=product, source=source, day=today()
+            ).exists():
+                rows = _eligible(market_id, product, source, timezone.now())
+                data["sellers"] = sorted({r.seller_id for r in rows})
+        except (Suppressed, ValueError):
+            data["error"] = (
+                "No eligible reference. Check group independence, retail comparability and observation quality."
+            )
+        data["history"] = history(request.user, market_id, product.pk, source)
+        others = (
+            Market.objects.filter(
+                pk__in=scoped_duties(request.user)
+                .filter(capabilities__code="PRICE_ADMIN")
+                .values("market_id")
+            )
+            .exclude(pk=market_id)
+            .order_by("name")[:50]
+        )
+        data["others"] = others
+        if request.method == "GET" and request.GET.get("details") == "category":
+            try:
+                matrix = availability(
+                    request.user, market_id, product.category_id, source
+                )
+                data["available"] = sum(p is not None for p in matrix.values())
+                data["catalog_size"] = len(matrix)
+                data["movement"] = category_change(
+                    request.user, market_id, product.category_id, source
+                )
+            except Suppressed:
+                data["error"] = "Category unavailable."
+        if request.method == "GET" and request.GET.get("other"):
+            try:
+                other = forms.IntegerField(min_value=1, max_value=2**63 - 1).clean(
+                    request.GET["other"]
+                )
+                pair = compare(request.user, [market_id, other], product.pk, source)
+            except (forms.ValidationError, ValueError):
+                raise Http404
+            if pair:
+                data.update(
+                    other_market=Market.objects.get(pk=other),
+                    peer=pair[1][0],
+                    difference=pair[1][1],
+                    change=pair[1][2],
+                )
+            else:
+                data["error"] = "Comparable current samples are unavailable."
+
+    return render(request, "intelligence/references.html", data)
+
+
+@private
+def preview(request, market_id):
+    from core_app.models import ReferenceSnapshot
+    from .publication import decide
+
+    data = quality_context(request, market_id, "PRICE_PUBLISH")
+    rows = (
+        ReferenceSnapshot.objects.filter(market_id=market_id)
+        .exclude(dispositions__action="withdraw")
+        .select_related("catalog")
+        .order_by("-day", "pk")
+    )
+    row = selected(request, rows)
+    if row:
+        if request.method == "POST":
+            try:
+                decide(
+                    request.user,
+                    market_id,
+                    row.pk,
+                    request.POST.get("action"),
+                    checked=request.POST.get("checked") == "yes",
+                )
+                return HttpResponseRedirect(request.path)
+            except ValueError:
+                data["error"] = (
+                    "This snapshot cannot be approved. Check its age, membership and review status."
+                )
+        data["mapping"] = (
+            row.members.order_by("group_number", "observation__seller_id")
+            .values_list("observation__seller_id", "group_number")
+            .distinct()
+        )
+        data["can_preview"] = row.day == today() and not row.dispositions.exists()
+    data.update(
+        publisher=True,
+        title="Preview controls",
+        snapshot=row,
+        queue=Paginator(rows, 20).get_page(request.GET.get("page")),
+    )
+    return render(request, "intelligence/references.html", data)

@@ -21,10 +21,15 @@ def cohort_hold(rows):
         .order_by("actor_id", "price", "observed_at", "pk")
         .values_list("actor_id", "price", "observed_at", "seller_id")
     )
+    return burst_hold(samples[: MAX_ROWS + 1])
+
+
+def burst_hold(samples):
+    """Samples must be ordered by collector, amount and observation time."""
     window = deque()
     sellers = Counter()
     prior = None
-    for i, (actor, price, when, seller) in enumerate(samples[: MAX_ROWS + 1]):
+    for i, (actor, price, when, seller) in enumerate(samples):
         if i == MAX_ROWS:
             return "capacity"
         if prior != (actor, price):

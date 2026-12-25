@@ -54,7 +54,7 @@ def audited(obj, action, key):
     ).exists()
 
 
-def field_matches(row):
+def field_matches(row, *, audit_check=audited):
     original = row.corrects or row
     if not hasattr(original, "receipt") or original.corrects_id:
         return False
@@ -75,8 +75,8 @@ def field_matches(row):
         and original.observed_at == row.observed_at
         and task.day == row.observed_at.astimezone(ACCRA).date()
         and task.recorded_at.replace(second=0, microsecond=0) <= row.observed_at
-        and audited(task, "price.assign", task.pk)
-        and audited(receipt, "price.attest", task.pk)
+        and audit_check(task, "price.assign", task.pk)
+        and audit_check(receipt, "price.attest", task.pk)
     ):
         return False
     try:
@@ -91,7 +91,7 @@ def field_matches(row):
                 and row.amendment.actor_id == row.actor_id
                 and original.review.outcome == "rejected"
                 and original.review.quality.reason == "wrong_price"
-                and audited(original, "price.capture", original.pk)
+                and audit_check(original, "price.capture", original.pk)
                 and normalize(
                     row.catalog, receipt.quantity, receipt.unit, row.amendment.amount
                 )
@@ -102,30 +102,44 @@ def field_matches(row):
         return False
 
 
-def offer_matches(row):
+def offer_matches(row, *, products=None):
     event = row.event
-    return bool(
-        event
-        and event.currency == row.currency
-        and event.after_effective == row.price
-        and event.created_at == row.observed_at
-        and event.unit == row.unit
-        and event.catalog_code == row.catalog_code
-        and event.market_id_snapshot == row.market_id
-        and event.seller_id_snapshot == row.seller_id
-        and eligible_offers()
-        .filter(
-            pk=event.product_id,
-            store_id=event.store_id_snapshot,
-            store__market_id=row.market_id,
-            seller_id=row.seller_id,
-            catalog_id=row.catalog_id,
-            price_revision=event.revision,
-            price=event.after_price,
-            discount_price=event.after_discount,
-            is_wholesale=False,
+    if not event or (
+        event.currency,
+        event.after_effective,
+        event.created_at,
+        event.unit,
+        event.catalog_code,
+        event.market_id_snapshot,
+        event.seller_id_snapshot,
+    ) != (
+        row.currency,
+        row.price,
+        row.observed_at,
+        row.unit,
+        row.catalog_code,
+        row.market_id,
+        row.seller_id,
+    ):
+        return False
+    if products is None:
+        products = (
+            eligible_offers()
+            .select_related("store")
+            .filter(pk=event.product_id)
+            .in_bulk()
         )
-        .exists()
+    product = products.get(event.product_id)
+    return bool(
+        product
+        and not product.is_wholesale
+        and product.store_id == event.store_id_snapshot
+        and product.store.market_id == row.market_id
+        and product.seller_id == row.seller_id
+        and product.catalog_id == row.catalog_id
+        and product.price_revision == event.revision
+        and product.price == event.after_price
+        and product.discount_price == event.after_discount
     )
 
 

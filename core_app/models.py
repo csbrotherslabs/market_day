@@ -2022,3 +2022,4 @@ class ReconciliationDecision(models.Model):
 from core_app.intelligence.evidence import PriceObservation, PriceReview  # noqa: E402,F401
 from core_app.intelligence.evidence import CollectionAssignment, CollectionReceipt  # noqa: E402,F401
 from core_app.intelligence.evidence import QualityDecision, QuoteCorrection  # noqa: E402,F401
+from core_app.intelligence.evidence import ReferenceSnapshot, ReferenceMember, ReferenceDisposition  # noqa: E402,F401
