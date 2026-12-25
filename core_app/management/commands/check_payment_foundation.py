@@ -12,5 +12,6 @@ class Command(BaseCommand):
         self.stdout.write("Supported transaction currency: GHS (exact pesewas)")
         self.stdout.write(f"Synthetic instance attempt ceiling: {config.attempt_limit}")
         self.stdout.write(f"Future provider timeout: {config.timeout_seconds}s")
-        self.stdout.write("No approved commercial rates, live provider, collection, ledger or payout enabled.")
+        self.stdout.write("No approved commercial rates, live provider, actual collection or payout enabled.")
+        self.stdout.write("Synthetic PostgreSQL ledger only; run check_ledger_integrity for retained accounting evidence.")
         self.stdout.write("Historical orders are not certified as paid. Production readiness not asserted.")

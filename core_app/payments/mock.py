@@ -73,6 +73,16 @@ class MockPaymentProvider:
                 raise PaymentDenied("Synthetic reference unavailable")
             return record[2]
 
+    def verify_bound_request(self, request):
+        """Verify immutable simulator request; no subject/channel substitution."""
+        if type(request) is not PaymentRequest:
+            raise PaymentDenied("Invalid synthetic request")
+        with self._lock:
+            record = self._records.get(request.request_id)
+            if not record or record[0] != request:
+                raise PaymentDenied("Synthetic request binding mismatch")
+            return record[2]
+
     def statement(self, *, offset=0, limit=100):
         if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 100:
             raise PaymentDenied("Invalid synthetic statement page")

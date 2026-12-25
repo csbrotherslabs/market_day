@@ -1674,3 +1674,83 @@ class LumiInboundIntent(models.Model):
     class Meta:
         constraints = [models.CheckConstraint(condition=models.Q(intent__in=("ORDER_STATUS","MARKET_PRICES","SUPPORT","OTHER"),
             disposition="PWA_REQUIRED"),name="md8_lumi_intent_valid")]
+
+
+# MD9.B: synthetic accounting only. No live funds, historical backfill or wallet.
+from core_app.payments.ledger_types import Code, Kind, Side, SHARED, SHARED_CODES, MAX_LINES
+from core_app.payments.money import MAX_PESEWAS
+
+
+class LedgerAccount(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    market = models.ForeignKey(Market, on_delete=models.PROTECT)
+    code = models.CharField(max_length=32, choices=[(c.value, c.value) for c in Code])
+    subject_ref = models.UUIDField(editable=False)
+    currency = models.CharField(max_length=3, default="GHS", editable=False)
+    synthetic = models.BooleanField(default=True, editable=False)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["market", "code", "subject_ref", "currency"],
+                                    name="md9_chart_account_unique"),
+            models.CheckConstraint(condition=models.Q(currency="GHS", synthetic=True,
+                code__in=tuple(c.value for c in Code)) & (
+                    models.Q(code__in=tuple(sorted(c.value for c in SHARED_CODES)), subject_ref=SHARED) |
+                    (~models.Q(code__in=tuple(sorted(c.value for c in SHARED_CODES))) &
+                     ~models.Q(subject_ref=SHARED))), name="md9_chart_account_valid"),
+        ]
+
+
+class LedgerJournal(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    market = models.ForeignKey(Market, on_delete=models.PROTECT)
+    kind = models.CharField(max_length=16, choices=[(k.value, k.value) for k in Kind])
+    subject_ref = models.UUIDField(editable=False)
+    idempotency_key = models.UUIDField(unique=True, editable=False)
+    evidence_ref = models.UUIDField(unique=True, editable=False)
+    fingerprint = models.CharField(max_length=64, editable=False)
+    collection_channel = models.CharField(max_length=16, blank=True, default="", editable=False)
+    currency = models.CharField(max_length=3, default="GHS", editable=False)
+    synthetic = models.BooleanField(default=True, editable=False)
+    total_minor = models.PositiveBigIntegerField(editable=False)
+    line_count = models.PositiveSmallIntegerField(editable=False)
+    source = models.ForeignKey("self", null=True, on_delete=models.PROTECT, related_name="allocations")
+    reversal_of = models.OneToOneField("self", null=True, on_delete=models.PROTECT, related_name="reversal")
+    prepared_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    reviewed_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    authorized_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+    posted = models.BooleanField(default=False, editable=False)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(currency="GHS", synthetic=True,
+                total_minor__gte=1, total_minor__lte=MAX_PESEWAS, line_count__gte=2, line_count__lte=MAX_LINES) &
+                ~models.Q(subject_ref=SHARED) & ~models.Q(idempotency_key=SHARED) &
+                ~models.Q(evidence_ref=SHARED), name="md9_journal_amount_valid"),
+            models.CheckConstraint(condition=~models.Q(prepared_by=models.F("reviewed_by")) &
+                ~models.Q(prepared_by=models.F("authorized_by")) &
+                ~models.Q(reviewed_by=models.F("authorized_by")), name="md9_journal_distinct_actors"),
+            models.CheckConstraint(condition=(
+                models.Q(kind="collection", source__isnull=True, reversal_of__isnull=True, collection_channel__in=("mobile_money","card","bank")) |
+                models.Q(kind="allocation", source__isnull=False, reversal_of__isnull=True, collection_channel="") |
+                models.Q(kind="reversal", source__isnull=True, reversal_of__isnull=False, collection_channel="")) &
+                ~models.Q(source=models.F("id")) & ~models.Q(reversal_of=models.F("id")),
+                name="md9_journal_kind_valid"),
+        ]
+        indexes = [models.Index(fields=["market", "posted", "created_at"], name="md9_journal_market_idx")]
+
+
+class LedgerLine(models.Model):
+    journal = models.ForeignKey(LedgerJournal, on_delete=models.PROTECT, related_name="lines")
+    account = models.ForeignKey(LedgerAccount, on_delete=models.PROTECT, related_name="lines")
+    side = models.CharField(max_length=1, choices=[(s.value, s.value) for s in Side])
+    amount_minor = models.PositiveBigIntegerField(editable=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["journal", "account"], name="md9_line_account_once"),
+            models.CheckConstraint(condition=models.Q(side__in=("D", "C"), amount_minor__gte=1,
+                amount_minor__lte=MAX_PESEWAS), name="md9_line_valid"),
+        ]
