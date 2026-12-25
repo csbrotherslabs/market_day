@@ -105,7 +105,12 @@ jobs:
           python manage.py seed_marketplace_demo --confirm-demo-database
           python manage.py seed_product_catalog
           python manage.py marketplace_acceptance --enforce-demo-budget
-          python manage.py check_communication_readiness --require-postgresql
+          python manage.py check_financial_readiness --require-postgresql
+      - name: Explicit mock financial configuration integrity
+        env:
+          MD9_PAYMENT_MODE: mock
+          MD9_MOCK_ATTEMPT_LIMIT: "100"
+        run: python manage.py check_financial_integrity --require-mock-config
       - name: PostgreSQL, Redis and Celery smoke
         env:
           DJANGO_ENV: development
@@ -147,6 +152,7 @@ jobs:
           core_app.location_browser_acceptance
           core_app.logistics_browser_acceptance
           core_app.md8_communication_browser_acceptance
+          core_app.financial_browser_acceptance
           --noinput
       - name: Mocked Mapbox overlay contract
         run: node --test core_app/tests/js/test_md7_mapbox_overlay.cjs

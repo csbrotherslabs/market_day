@@ -14,6 +14,36 @@ def install(apps, schema_editor):
         schema_editor.execute(NOTICES)
 
 
+def remove(apps, schema_editor):
+    """Reverse only an unused reconciliation/finance-notice schema."""
+    alias = schema_editor.connection.alias
+    if any(apps.get_model("core_app", name).objects.using(alias).exists()
+           for name in ("ReconciliationRun", "ReconciliationDecision")) or (
+        apps.get_model("core_app", "BusinessNotification").objects.using(alias)
+        .filter(kind="finance_update").exists()
+    ):
+        raise RuntimeError("Refusing to discard retained reconciliation or finance notice evidence")
+    if schema_editor.connection.vendor == "postgresql":
+        schema_editor.execute("""
+            DROP TRIGGER md9_f_review ON core_app_reconciliationdecision;
+            DROP TRIGGER md9_f_capture ON core_app_reconciliationrun;
+            DROP FUNCTION md9_f_review_guard();
+            DROP FUNCTION md9_f_capture_guard();
+            DROP FUNCTION md8_notice_source_ok(core_app_businessnotification);
+            ALTER FUNCTION md9_f_previous_notice_source(core_app_businessnotification)
+                RENAME TO md8_notice_source_ok;
+            DROP VIEW md9_f_notice;
+            DROP FUNCTION md9_f_scope(bigint,bigint,text,timestamptz,timestamptz);
+            DROP FUNCTION md9_f_match(jsonb,jsonb,jsonb);
+            DROP FUNCTION md9_f_statement_valid(jsonb);
+            DROP FUNCTION md9_f_ledger_snapshot(bigint,timestamptz,timestamptz);
+            DROP FUNCTION md9_f_statement_snapshot(bigint,timestamptz,timestamptz);
+            DROP FUNCTION md9_f_internal_snapshot(bigint,timestamptz,timestamptz);
+            DROP VIEW md9_f_provider;
+            DROP VIEW md9_f_internal;
+        """)
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -87,5 +117,5 @@ class Migration(migrations.Migration):
             model_name='reconciliationdecision',
             constraint=models.CheckConstraint(condition=models.Q(models.Q(('decision', 'closed'), ('reason', 'exact_match')), models.Q(('decision', 'investigate'), ('reason__in', ('discrepancy', 'manual_review'))), _connector='OR'), name='md9_recon_decision'),
         ),
-        migrations.RunPython(install),
+        migrations.RunPython(install, remove),
     ]

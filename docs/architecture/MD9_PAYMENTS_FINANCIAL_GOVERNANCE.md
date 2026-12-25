@@ -141,3 +141,42 @@ This internal service is disabled outside explicit development/test mock mode an
 | F.10 Responsive/PWA/privacy and audit | Reuse Market Day light/dark design tokens, mobile stacking, accessible labelled filter/action controls, paginated snapshots/queues/statement records, private never-cache routes and existing network-only PWA navigation. Migration 0050 retains snapshot and decision guards plus exact MD8 source link. Read-only check_reconciliation_integrity checks retained digest, deterministic match, independently recorded review/lineage and guard presence. Full browser/device/performance, concurrency, full regression and readiness in G. |
 
 Capture is explicitly mock dev/test PostgreSQL only. The financial ledger and order/quote snapshots remain unchanged by capture or review. Each immutable observation retains its original evidence; the successor does not rewrite it. A review cannot repair a mismatch or waive a financial hold. Existing authorized business services must independently establish any permissible missing journal or terminal outcome; fresh re-capture and independent review are then required. An unreconciled amount remains a ledger liability or asset and is not revenue, available cash or proof of real cash movement. Snapshot fingerprint covers evidence, results, period, capture actor/time and lineage. Direct DB capture guard independently verifies canonical internal/ledger snapshots and match calculation; signed real PSP statement authenticity, actual bank settlement, statement completeness, production operating policy, historical backfill and financial-period accounting controls remain unqualified. No new provider, production credentials, live transfers, actual fees or commercial policy decisions.
+
+## G — Integrated financial integrity, reconciliation and release qualification (2026-12-25)
+
+No new monetary behavior, commercial terms, production provider activation, historical inference, model/schema migration or authority grant. The final candidate retains migrations through 0050. G is a qualification boundary, not a live launch.
+
+| Workstream | Qualification implementation |
+|---|---|
+| G.1 Ledger | `check_financial_integrity` composes foundation, ledger, payment, adjustment, settlement and reconciliation audits; additional reverse evidence links and nonnegative order-bound buyer-liability checks; exact E/F trigger table, function, events and deferred timing. Fail closed on missing migrations, non-PostgreSQL or inconsistent evidence. |
+| G.2 Multi-seller payment | Two seller groups, three original fractional lines, one exact GHS 31.55 collection, concurrent duplicate finance posting; independent synthetic 3-way match. Multi-seller delivery/settlement exercises original seller groups, per-group fee rounding and driver compensation, never buyer-supplied amounts. |
+| G.3 Financial exceptions | Same original collection, uncertain refund has no journal, retained escalation and independent successor after verified refund; exact clearing/liability reversal and idempotence. Inherited D tests cover QA, substitution, financial holds, failed refunds and cancellation. |
+| G.4 Settlement | Nonempty direct multi-seller delivery proof, exact obligations and payouts; retained procurement advance/return, reimbursement and driver evidence covered by E/F. Check reverse links from posted journals to confirmed transfers/batch without inferring historical earnings. |
+| G.5 Reconciliation | Nonempty matched and held snapshots, immutable digests, independent closure and successor; missing/uncertain/review-only counts distinct from corruption. No synthetic closure represents bank settlement. |
+| G.6 Security/concurrency | Direct missing-trigger fault injection fails without repair; independent actors/market scope, concurrent posting, provider callback signature/replay and cross-owner isolation retained. No real credentials or provider access. |
+| G.7 Ghana/provider gates | ADR-009 remains authoritative. Mock-only; no provider selection, actual fee or disbursement terms, licensing or Ghana network qualification inferred. See operator qualification checklist below. |
+| G.8 Premium/PWA | Responsive real Chromium financial pages at 320/390/768/1440, both themes and owner/finance roles; private response headers, separate capture/review actions. Verify real service worker stores only anonymous offline page and payment/statement navigation cannot disclose cached transaction content when offline. |
+| G.9 Regression/performance | PostgreSQL full inherited regression, focused nonempty MD9 acceptance, browser and seeded 69-image demo qualification; record actual run results separately in progress checkpoint. |
+| G.10 Release | Standard qualification workflow upgraded to integrated MD1–MD9 check, explicit mock-config audit and MD9 browser module. No merge, deployment, real transfer or policy approval. Required CI, vulnerability and infrastructure/operations gates remain independent. |
+
+### Operator acceptance
+
+Run on a quiescent, backed-up **local development candidate**, never against a shared active user database while writes are in flight. The component checks own separate read transactions; the cross-evidence checks use a read-only repeatable-read transaction, not a database-wide as-of snapshot. No check repairs data, issues a provider request or moves money.
+
+```sh
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py migrate --check
+python manage.py check_financial_readiness --require-postgresql --require-complete-images
+python manage.py marketplace_acceptance --enforce-demo-budget
+python manage.py test core_app.tests --noinput
+python manage.py test core_app.financial_browser_acceptance --noinput
+python -m pip check
+python -m pip_audit --progress-spinner off
+```
+
+Use `--require-postgis` for strict infrastructure qualification (no bypass if unavailable); `check_financial_integrity --require-mock-config` additionally requires an explicit matching test/development MD9 mock configuration, and aggregate readiness with that flag requires complete MD8 mock configuration as well. Leave actual activation disabled by default. Review-only findings require investigation and appropriate governance; a passing empty demo does not certify historical collections, actual provider completeness or commercial settlement. Run full browser/worker qualification through the established CI workflow; never suppress an audit or financial integrity failure to release.
+
+Before live qualification, require explicit founder approval and evidence of: (1) authorized Ghana PSP and merchant/submerchant contract, compliant funds flow and no unauthorized custody, (2) written accountant-approved chart/revenue/fee/commission/tax/refund/settlement/chargeback policy, (3) Ghana network/phone-first compatibility, provider verification/webhooks/idempotency, signed statement and bank reconciliation, (4) current vetted scope, fresh MFA, independent staff, least-privilege credentials and operator/recovery drills, (5) physical delivery/payment devices, privacy/retention, PostGIS and messaging/mapping prerequisites, (6) resolved dependency audit and successful final required CI. None is certified by mock tests. Do not open real payment channels or automatically disburse even if structural and synthetic acceptance passes.
+
+**G migration regression correction:** the first full inherited suite exposed that E/F initially provided no reverse handlers. Their already-applied forward schema is unchanged. Empty-schema downgrade now removes only the named E/F SQL guards/functions/views and restores the inherited shape/MD8 notice functions, while any retained policy, destination, obligation, transfer, relevant journal, reconciliation evidence or finance notice refuses downgrade. No financial history may be dropped to make a migration test pass. The historical-order migration and explicit retained-evidence downgrade tests are included in G.

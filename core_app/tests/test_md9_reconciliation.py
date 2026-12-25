@@ -151,6 +151,7 @@ class ReconciliationTests(TransactionTestCase):
         self.assertEqual({r["internal"]["op"] for r in run.results},{"collection","refund"})
         self.assertEqual({r["result"] for r in run.results},{"matched"})
         self.assertEqual(rec.decide(self.approvals.reviewer,run.pk,close=True).decision,"closed")
+        call_command("check_financial_integrity",stdout=StringIO())
 
 
 class ReconciliationTransferTests(TransactionTestCase):
@@ -162,6 +163,7 @@ class ReconciliationTransferTests(TransactionTestCase):
         from core_app.tests import test_md9_settlement as e
         self.fund=e.SettlementTests.fund.__get__(self)
         self.approve=e.SettlementTests.approve.__get__(self)
+        self.direct_seller_obligations=e.SettlementTests.direct_seller_obligations.__get__(self)
         start=timezone.now()-timedelta(days=1)
         e.SettlementTests.test_direct_seller_fee_and_driver_obligations(self)
         intent=PaymentIntent.objects.get()
@@ -171,6 +173,7 @@ class ReconciliationTransferTests(TransactionTestCase):
         self.assertEqual(len(run.results),3)
         self.assertEqual({r["result"] for r in run.results},{"matched"})
         self.assertEqual(rec.decide(self.approvals.reviewer,run.pk,close=True).decision,"closed")
+        call_command("check_financial_integrity",stdout=StringIO())
 
     @override_settings(DJANGO_ENV="test", MD9_PAYMENT=PaymentConfig("test","mock",100))
     def test_advance_and_return_three_way(self):
@@ -189,3 +192,4 @@ class ReconciliationTransferTests(TransactionTestCase):
         self.assertEqual({r["internal"]["op"] for r in run.results},{"collection","advance","return"})
         self.assertEqual({r["result"] for r in run.results},{"matched"})
         self.assertEqual(rec.decide(self.approvals.reviewer,run.pk,close=True).decision,"closed")
+        call_command("check_financial_integrity",stdout=StringIO())

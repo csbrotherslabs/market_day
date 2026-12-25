@@ -13,6 +13,44 @@ def install(apps, schema_editor):
         schema_editor.execute(SQL)
 
 
+def remove(apps, schema_editor):
+    """Reverse only an unused settlement schema; never discard evidence."""
+    alias = schema_editor.connection.alias
+    if any(apps.get_model("core_app", name).objects.using(alias).exists()
+           for name in ("SettlementPolicy", "PayoutDestination", "SettlementBatch",
+                        "SettlementLine", "MockDisbursement")) or (
+        apps.get_model("core_app", "LedgerJournal").objects.using(alias)
+        .filter(kind__in=("settlement", "payout", "advance", "return")).exists()
+    ):
+        raise RuntimeError("Refusing to discard retained settlement evidence")
+    if schema_editor.connection.vendor == "postgresql":
+        schema_editor.execute("""
+            DROP TRIGGER md9_e_refund ON core_app_mockrefund;
+            DROP TRIGGER md9_e_link ON core_app_ledgerjournal;
+            DROP TRIGGER md9_e_journal ON core_app_ledgerjournal;
+            DROP TRIGGER md9_e_transfer ON core_app_mockdisbursement;
+            DROP TRIGGER md9_e_complete ON core_app_settlementbatch;
+            DROP TRIGGER md9_e_line ON core_app_settlementline;
+            DROP TRIGGER md9_e_batch ON core_app_settlementbatch;
+            DROP TRIGGER md9_e_destination ON core_app_payoutdestination;
+            DROP TRIGGER md9_e_policy ON core_app_settlementpolicy;
+            DROP FUNCTION md9_e_refund_guard();
+            DROP FUNCTION md9_e_journal_link();
+            DROP FUNCTION md9_e_journal_guard();
+            DROP FUNCTION md9_e_transfer_guard();
+            DROP FUNCTION md9_e_batch_complete();
+            DROP FUNCTION md9_e_line_guard();
+            DROP FUNCTION md9_e_batch_guard();
+            DROP FUNCTION md9_e_destination_guard();
+            DROP FUNCTION md9_e_policy_guard();
+            DROP FUNCTION md9_ledger_shape_ok(uuid);
+            ALTER FUNCTION md9_e_previous_shape(uuid) RENAME TO md9_ledger_shape_ok;
+            DROP FUNCTION md9_e_authorities(core_app_settlementbatch,bigint,bigint);
+            DROP FUNCTION md9_e_market_duty(bigint,bigint,text);
+            DROP FUNCTION md9_e_duty(bigint,bigint,text,bigint);
+        """)
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -242,5 +280,5 @@ class Migration(migrations.Migration):
             model_name='mockdisbursement',
             constraint=models.CheckConstraint(condition=models.Q(('amount_minor__gte', 1), ('amount_minor__lte', 9999999999), ('currency', 'GHS'), ('status__in', ('pending', 'unknown', 'succeeded', 'failed')), models.Q(('journal__isnull', True), ('status', 'succeeded'), _connector='OR')), name='md9_mock_disbursement_terms'),
         ),
-        migrations.RunPython(install),
+        migrations.RunPython(install, remove),
     ]

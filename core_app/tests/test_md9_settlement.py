@@ -143,25 +143,44 @@ class SettlementTests(TransactionTestCase):
         call_command("check_settlement_integrity",stdout=StringIO())
 
     def test_direct_seller_fee_and_driver_obligations(self):
+        self.direct_seller_obligations()
+
+    def test_multi_seller_delivery_and_reconciled_payouts(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from core_app.payments import reconciliation as rec
+        start=timezone.now()-timedelta(days=1)
+        order=self.direct_seller_obligations(multi=True)
+        actor=staff("g-multi-reconcile",order.market,"FINANCE_READ","FINANCE_RECONCILE")
+        run=rec.capture(actor,order.market_id,start,timezone.now(),key=uuid4())
+        self.assertEqual(len(run.results),4)
+        self.assertEqual({row["result"] for row in run.results},{"matched"})
+        self.assertEqual(rec.decide(self.approvals.reviewer,run.pk,close=True).decision,"closed")
+        call_command("check_financial_integrity",stdout=StringIO())
+
+    def direct_seller_obligations(self, multi=False):
         from core_app.models import QAProfile, DeliveryAssignment
         from django.contrib.auth.models import User
         from django.utils import timezone
         from core_app.tests.role_fixtures import fixture_role
         from core_app.ordering import seller_transition
-        buyer,product,*_=multi_fixture()
-        cart,token=quote_order(buyer,[product])
+        buyer,product,second,third=multi_fixture()
+        cart,token=quote_order(buyer,[product,second,third] if multi else [product])
         order=self.fund(place_order(buyer,cart,token,"Synthetic address","","123")[0])
         policy=s.register_policy(order.market_id,self.approvals,commission_bps=250,errand_minor=0,driver_minor=100)
-        seller_transition(order,product.seller,"confirm")
-        seller_transition(order,product.seller,"qa_pending")
+        for seller in ([product.seller,second.seller] if multi else [product.seller]):
+            seller_transition(order,seller,"confirm")
+        for seller in ([product.seller,second.seller] if multi else [product.seller]):
+            seller_transition(order,seller,"qa_pending")
         qa=User.objects.create_user("e-direct-qa")
         fixture_role(qa,"QA")
         QAProfile.objects.create(user=qa,region="Greater Accra")
         self.client.force_login(qa)
         url=reverse("qa_order_review",args=[order.pk])
-        item=order.items.get()
-        self.assertEqual(self.client.post(url,{"result":"APPROVED","action":"inspect",
-            f"approved_{item.pk}":str(item.qty_requested),f"condition_{item.pk}":"PASS"}).status_code,302)
+        inspection={"result":"APPROVED","action":"inspect"}
+        for item in order.items.all():
+            inspection.update({f"approved_{item.pk}":str(item.qty_requested),f"condition_{item.pk}":"PASS"})
+        self.assertEqual(self.client.post(url,inspection).status_code,302)
         self.assertEqual(self.client.post(url,{"action":"pack","packed":"yes"}).status_code,302)
         order.refresh_from_db()
         self.assertEqual(order.status,"DRIVER_PENDING_ASSIGNMENT")
@@ -179,9 +198,15 @@ class SettlementTests(TransactionTestCase):
         order.refresh_from_db()
         self.assertEqual(order.status,"DELIVERED")
         s.register_destination(self.approvals.reviewer,order.market_id,product.seller.user_id,"seller")
+        if multi:
+            s.register_destination(self.approvals.reviewer,order.market_id,second.seller.user_id,"seller")
         s.register_destination(self.approvals.reviewer,order.market_id,courier.pk,"driver")
         batch=s.prepare(self.approvals.preparer,order.pk,policy.pk,key=uuid4())
-        self.assertEqual(dict(batch.lines.values_list("kind","amount_minor")),{"seller":733,"fee":19,"driver":100})
+        if multi:
+            self.assertEqual(sorted(batch.lines.values_list("kind","amount_minor")),
+                [("driver",100),("fee",15),("fee",26),("seller",586),("seller",1028)])
+        else:
+            self.assertEqual(dict(batch.lines.values_list("kind","amount_minor")),{"seller":733,"fee":19,"driver":100})
         self.approve(batch)
         s.post(batch.pk,self.approvals)
         for line in batch.lines.exclude(kind="fee"):
@@ -189,3 +214,4 @@ class SettlementTests(TransactionTestCase):
             s.verify(line.pk,self.approvals)
         call_command("check_ledger_integrity",stdout=StringIO())
         call_command("check_settlement_integrity",stdout=StringIO())
+        return order
