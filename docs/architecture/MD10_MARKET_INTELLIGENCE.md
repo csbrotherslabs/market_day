@@ -1,6 +1,6 @@
 # MD10 | Market intelligence
 
-Approved sequence, ten subtasks per batch (70 total). A covers architecture, governance and infrastructure. B covers field collection and personnel UX. C covers validation and independent verification. D covers reference prices, analytics and comparison. E covers daily briefings and notification orchestration. F covers premium buyer and internal workspaces. G covers integrated acceptance, integrity and release readiness. A through F are implemented here. Prediction remains MD16 and Lumi orchestration remains MD11–12.
+Approved sequence, ten subtasks per batch (70 total). A covers architecture, governance and infrastructure. B covers field collection and personnel UX. C covers validation and independent verification. D covers reference prices, analytics and comparison. E covers daily briefings and notification orchestration. F covers premium buyer and internal workspaces. G covers integrated acceptance, integrity and release readiness. A through G are implemented here. Qualification is distinct from production clearance. Prediction remains MD16 and Lumi orchestration remains MD11–12.
 
 ## A.1–A.2 | Integration map
 

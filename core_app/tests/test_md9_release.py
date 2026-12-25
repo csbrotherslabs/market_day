@@ -110,11 +110,21 @@ class FinancialReleaseTests(TransactionTestCase):
         from django.db.migrations.executor import MigrationExecutor
         self.fund()
         run = self.capture()
-        with self.assertRaisesMessage(RuntimeError, "retained reconciliation"):
-            MigrationExecutor(connection).migrate([("core_app", "0049_governed_settlement")])
-        # The failed downgrade is atomic; both evidence and guard survive.
         from core_app.models import ReconciliationRun
-        self.assertTrue(ReconciliationRun.objects.filter(pk=run.pk).exists())
+        try:
+            with self.assertRaisesMessage(RuntimeError, "retained reconciliation"):
+                MigrationExecutor(connection).migrate([("core_app", "0049_governed_settlement")])
+            # Django commits each successful reverse migration separately.
+            # Verify retained MD9 evidence and its guard before restoring later apps.
+            self.assertTrue(ReconciliationRun.objects.filter(pk=run.pk).exists())
+            with connection.cursor() as cursor:
+                cursor.execute("""SELECT count(*) FROM pg_trigger
+                    WHERE tgrelid='core_app_reconciliationrun'::regclass
+                    AND tgname='md9_f_capture' AND tgenabled IN ('O','A')""")
+                self.assertEqual(cursor.fetchone()[0], 1)
+        finally:
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())
         call_command("check_financial_integrity", stdout=StringIO())
 
     def test_settlement_rollback_preserves_retained_policy(self):

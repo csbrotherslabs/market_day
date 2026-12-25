@@ -79,3 +79,22 @@ class ConcurrentDigests(e.EditionMixin, TransactionTestCase):
         call_command("check_market_intelligence", stdout=stream)
         self.assertIn("14/14", stream.getvalue())
         self.assertNotIn(self.buyer.username, stream.getvalue())
+
+    def test_retained_digest_refuses_downgrade(self):
+        if connection.vendor != "postgresql":
+            self.skipTest("PostgreSQL evidence guards required")
+        from django.db.migrations.executor import MigrationExecutor
+
+        notice = self.issue()
+        try:
+            with self.assertRaisesMessage(
+                RuntimeError, "Preserve watch and digest evidence"
+            ):
+                MigrationExecutor(connection).migrate(
+                    [("core_app", "0054_reference_snapshots")]
+                )
+            self.assertTrue(MorningDigest.objects.filter(pk=notice.source_id).exists())
+        finally:
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())
+        call_command("check_market_intelligence", stdout=StringIO())
