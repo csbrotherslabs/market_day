@@ -1,0 +1,8 @@
+{% extends 'base.html' %}{% load static %}
+{% block title %}Financial statements · Market Day{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/shopping.css' %}"><link rel="stylesheet" href="{% static 'css/finance-workspace.css' %}">{% endblock %}
+{% block content %}<section class="shop-page finance-workspace">
+<header class="shop-heading"><div><h1>Financial statements</h1><p>Your recorded test transactions and obligations</p></div>{% if role == 'BUYER' %}<a class="shop-secondary" href="{% url 'buyer_orders' %}">My orders</a>{% endif %}</header>
+<p class="finance-alert"><strong>Synthetic records only.</strong> These are not proof of actual payment, cash availability or an official tax receipt.</p>
+<div class="shop-panel shop-section"><ul class="finance-list finance-statements">{% for row in entries %}<li><div><strong>{{ row.kind }} · Order #{{ row.order }}</strong><small>{{ row.date|date:"j M Y, H:i" }}</small><span>{{ row.status }}</span>{% if row.receipt %}<small>Receipt reference {{ row.receipt }}</small><span>Recorded refunds: GH₵{{ row.refund|floatformat:2 }}</span><a href="{% url 'buyer_payment' row.order %}">View payment and refund details</a>{% endif %}</div><strong>GH₵{{ row.amount|floatformat:2 }}</strong></li>{% empty %}<li>No financial records are available for your current account and role.</li>{% endfor %}</ul>
+<nav class="finance-pagination" aria-label="Statement pages">{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}{% if role == 'BUYER' %}&amp;view=buyer{% endif %}">Previous</a>{% endif %}{% if page.has_next %}<a href="?page={{ page.next_page_number }}{% if role == 'BUYER' %}&amp;view=buyer{% endif %}">Next</a>{% endif %}</nav></div></section>{% endblock %}

@@ -1,0 +1,9 @@
+<section class="shop-panel shop-section md-procurement-progress" aria-label="Collection progress">
+<div class="md-proc-head"><div><h2>{% if party == "SELLER" %}Your collection progress{% else %}Collection progress{% endif %}</h2><p class="shop-muted">Recorded procurement milestones · simulation only</p></div><span class="md-order-badge">{% if progress.cancelled %}Cancelled{% else %}{{ progress.accepted }} of {{ progress.total }} received{% endif %}</span></div>
+{% if progress.total and not progress.cancelled %}<progress value="{{ progress.accepted }}" max="{{ progress.total }}" aria-label="Recorded custody receipts"></progress>{% endif %}
+<div class="md-proc-groups">
+{% for entry in progress.entries %}<div><strong>Seller order #{{ entry.group_id }}</strong><span>{{ entry.label }}</span></div>{% empty %}<p class="shop-muted">Collection status is not recorded.</p>{% endfor %}
+</div>
+<p class="shop-muted">Quality inspection follows recorded receipt of all seller groups. Your original order and quoted amount remain unchanged.</p>
+<a class="shop-secondary" href="{% if party == 'BUYER' %}{% url 'procurement_buyer_proposals' order.pk %}{% else %}{% url 'procurement_seller_proposals' order.pk %}{% endif %}">Review proposed alternatives</a>
+</section>

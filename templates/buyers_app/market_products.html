@@ -13,25 +13,8 @@
     <span class="market-result-count">{{ result_count }} product{{ result_count|pluralize }}</span>
   </header>
 
-  <form method="get" class="market-browser">
-    <aside class="market-filter-panel">
-      <div class="market-filter-title"><strong><i class="fa-solid fa-sliders"></i>&nbsp; Filters</strong><a class="market-clear" href="{% url 'buyer_market_products' market.id %}">Clear all</a></div>
-      <div class="market-filter-fields">
-        <div class="market-filter-group"><label for="categoryFilter">Category</label><select id="categoryFilter" name="category"><option value="">All categories</option>{% for category in categories %}<option value="{{ category.category_id }}" {% if selected_category == category.category_id|stringformat:"s" %}selected{% endif %}>{{ category.category__name }}</option>{% endfor %}</select></div>
-        <div class="market-filter-group"><label for="storeFilter">Seller / shop</label><select id="storeFilter" name="store"><option value="">All shops</option>{% for store in stores %}<option value="{{ store.store_id }}" {% if selected_store == store.store_id|stringformat:"s" %}selected{% endif %}>{{ store.store__name }}</option>{% endfor %}</select></div>
-        <div class="market-filter-group"><label>Product options</label><div style="display:flex;align-items:center;gap:12px;min-height:40px;flex-wrap:wrap"><label class="market-check"><input type="checkbox" name="deals" value="1" {% if deals %}checked{% endif %}> Deals & discounts</label><label class="market-check"><input type="checkbox" name="ghana" value="1" {% if ghana %}checked{% endif %}> Made in Ghana</label><label class="market-check"><input type="checkbox" name="wholesale" value="1" {% if wholesale %}checked{% endif %}> Wholesale & bulk</label></div></div>
-        <input type="hidden" name="q" value="{{ query }}"><input type="hidden" name="sort" value="{{ sort }}">
-        <button class="btn btn-primary market-filter-submit" type="submit"><i class="fa-solid fa-filter"></i> Apply filters</button>
-      </div>
-    </aside>
-
-    <section>
-      <div class="market-results-toolbar">
-        <div class="market-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" name="q" value="{{ query }}" placeholder="Search products, categories or sellers in {{ market.name }}..."></div>
-        <select class="market-sort" name="sort" onchange="this.form.submit()"><option value="recommended" {% if sort == 'recommended' %}selected{% endif %}>Recommended</option><option value="newest" {% if sort == 'newest' %}selected{% endif %}>Newest</option><option value="price-low" {% if sort == 'price-low' %}selected{% endif %}>Price: Low to high</option><option value="price-high" {% if sort == 'price-high' %}selected{% endif %}>Price: High to low</option><option value="rating" {% if sort == 'rating' %}selected{% endif %}>Seller rating</option></select>
-        <button class="btn btn-secondary" type="submit">Search</button>
-      </div>
-      <div class="market-product-grid">
+  {% include 'core_app/includes/discovery_filters.html' %}
+    <section><div class="market-product-grid">
         {% for product in products %}
           {% include 'core_app/includes/product_card.html' %}
         {% empty %}
@@ -39,6 +22,7 @@
         {% endfor %}
       </div>
     </section>
-  </form>
+{% include 'core_app/includes/discovery_pagination.html' %}
 </div>
 {% endblock %}
+
