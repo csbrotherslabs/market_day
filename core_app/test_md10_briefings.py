@@ -35,8 +35,7 @@ from core_app.models import (
     BriefingPage,
 )
 
-
-@override_settings(
+MOCK_SETTINGS = dict(
     DJANGO_ENV="test",
     DEBUG=False,
     STAFF_MFA_KEY="",
@@ -48,7 +47,9 @@ from core_app.models import (
     MD8_WEBHOOK_KEY=Fernet.generate_key().decode(),
     MD8_SUPPORT_KEY="",
 )
-class EditionFixture(TestCase):
+
+
+class EditionMixin:
     staff = d.ReferenceTests.staff
     seller_for = d.ReferenceTests.seller_for
     allocate = d.ReferenceTests.allocate
@@ -123,6 +124,11 @@ class EditionFixture(TestCase):
         session["md2_auth_generation"] = user.profile.session_generation
         session["md2_workspace_role"] = role
         session.save()
+
+
+@override_settings(**MOCK_SETTINGS)
+class EditionFixture(EditionMixin, TestCase):
+    pass
 
 
 class Briefings(EditionFixture):

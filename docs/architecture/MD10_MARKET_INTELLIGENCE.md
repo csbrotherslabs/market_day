@@ -141,3 +141,26 @@ The premium experience adds no subscription, entitlement or billing rules. No sc
 | F.10 Acceptance | core_app.test_md10_workspaces uses synthetic E fixtures and checks role and scope isolation, MFA, no-store, closed states, edition timing, late withdrawal, history gaps, approved imagery, paging, seller autonomy, comparable markets, field navigation and scan privacy. |
 
 For G, measure worst-case eight-card source revalidation, historical screening and seller queries under concurrent withdrawal. Test the full URL stack, storage-backed approved images, service worker behavior, keyboard and screen readers, physical devices and complex Ghana market names. Maintain all release gates.
+
+## G | Integrated qualification and handover
+
+Release decision remains **NO-GO** until signed acceptance and resolution of every mandatory gate. Preserve the MD9 ancestry and the independent MD10 feature branch. No public estimates, messaging activation, financial execution or deployment. Synthetic evidence only.
+
+| Gate | Evidence required |
+| --- | --- |
+| G.1 Observations | Exercise field visits, receipts, approved offer events, reviewed corrections and historical preservation. Detect missing capture and review audit links. |
+| G.2 Statistics | Replay the fixed sample, seller grouping, Decimal median, dispersion and membership checks. Reject missing groups, wrong product, source, unit and day. Keep withdrawal distinct from data corruption. |
+| G.3 Security | Scoped grants, fresh MFA, independent reviews, private owner access, no-store, suppression and 14 append-only PostgreSQL triggers. Never print identities or samples during inspection. |
+| G.4 Briefing | Simultaneous workers race the same edition. Assert one digest and notice, correct provenance, opt-out enforcement, cancellation and mock-only broker delivery. |
+| G.5 Regression | Run core_app.tests plus every MD10 test module. Include inherited downgrade/reapply tests, commercial and financial invariants. |
+| G.6 Experience | Run the full live browser suite with local-only traffic. Buyer drill-down and withdrawal, collection, verification, publication and command at four widths in both themes. |
+| G.7 Performance | Preserve marketplace_acceptance --enforce-demo-budget. Bound the synthetic 101-product discovery probe to eight cards, 80 SQL calls and 32 KiB HTML. These are regression ceilings, not production capacity estimates. |
+| G.8 Integrity | Run check_market_intelligence --integrated against migrated, quiescent local PostgreSQL. It delegates MD1–MD9 first, then runs a read-only repeatable-read inspection. Separate components do not share a database-wide snapshot. |
+| G.9 Qualification | Require exact candidate CI including browser, dependency audit, mock workers and Mapbox. An empty database is insufficient evidence of behavior. Retain populated tests. |
+| G.10 Handover | Record exact results, SHA and open gates in the qualification report. Stop before merge or activation. |
+
+### Operator sequence
+
+Use the synthetic settings and test labels in .github/workflows/md1-qualification.yml. Run Django check, makemigrations --check --dry-run, migrate and migrate --check. Use a disposable database only for migrations and demo seeding. Run python manage.py check_market_intelligence --integrated. For release evidence add --require-complete-images --require-postgis --require-mock-config with the authorized media library, spatial index and explicit MD8/MD9 synthetic configuration. Preserve any failures. Re-run after resolving discrepancies on a separate candidate. No command repairs evidence.
+
+On failure disable MD10_MOCK_BRIEFINGS, stop scheduling and preserve all ledgers, attempts, samples, decisions and watches. Use a forward fix or verified backup rehearsal. Never downgrade populated evidence or bypass guards. Human seller independence, retail comparability, privacy calibration, Ghana field validation, physical devices, real-world scale and inherited operational gates remain independent requirements. Pillow 13.0.0 CVE-2026-137940 blocks release until a qualified fix passes audit and image acceptance.

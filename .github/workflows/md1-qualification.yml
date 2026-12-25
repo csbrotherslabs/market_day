@@ -96,7 +96,12 @@ jobs:
               raise SystemExit("Unexpected deployment check findings")
           PY
       - name: Functional and PostgreSQL concurrency acceptance
-        run: python manage.py test core_app.tests --noinput
+        run: >-
+          python manage.py test core_app.tests
+          core_app.test_md10_foundation core_app.test_md10_collection
+          core_app.test_md10_quality core_app.test_md10_references
+          core_app.test_md10_briefings core_app.test_md10_workspaces
+          core_app.test_md10_acceptance --noinput
       - name: Seed isolated demonstration database and enforce budgets
         env:
           DJANGO_ENV: development
@@ -106,6 +111,7 @@ jobs:
           python manage.py seed_product_catalog
           python manage.py marketplace_acceptance --enforce-demo-budget
           python manage.py check_financial_readiness --require-postgresql
+          python manage.py check_market_intelligence
       - name: Explicit mock financial configuration integrity
         env:
           MD9_PAYMENT_MODE: mock
@@ -153,6 +159,7 @@ jobs:
           core_app.logistics_browser_acceptance
           core_app.md8_communication_browser_acceptance
           core_app.financial_browser_acceptance
+          core_app.md10_browser_acceptance
           --noinput
       - name: Mocked Mapbox overlay contract
         run: node --test core_app/tests/js/test_md7_mapbox_overlay.cjs

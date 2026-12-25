@@ -76,11 +76,13 @@ class Workspaces(e.EditionFixture):
         e.decide(self.publisher, self.mid, self.snap, "withdraw")
         self.assertNotContains(self.detail(), "11.40")
         self.now += timedelta(days=1)
+        self.session_for(self.buyer, "BUYER")
         self.assertNotContains(self.detail(), "11.40")
 
     def test_history_gap(self):
         self.issue()
         self.now += timedelta(days=2)
+        self.session_for(self.buyer, "BUYER")
         response = self.detail()
         self.assertContains(response, "<meter", count=1)
         self.assertContains(response, "Unavailable", count=7)
@@ -195,6 +197,7 @@ class Workspaces(e.EditionFixture):
 
     def test_unissued_prior_day(self):
         self.now += timedelta(days=1)
+        self.session_for(self.buyer, "BUYER")
         self.clock = self.now
         for pk in self.groups:
             self.seller = type(self.seller).objects.get(pk=pk)
