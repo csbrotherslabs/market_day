@@ -125,7 +125,8 @@ def submit(actor, order_id, intent_id, network, *, scenario="succeeded"):
     with connection.cursor() as cursor:
         cursor.execute("SELECT pg_advisory_xact_lock(9030047)")
     from core_app.models import MockRefund
-    if MockCollection.objects.count()+MockRefund.objects.count() >= settings.MD9_PAYMENT.attempt_limit:
+    from core_app.models import MockDisbursement
+    if MockCollection.objects.count()+MockRefund.objects.count()+MockDisbursement.objects.count() >= settings.MD9_PAYMENT.attempt_limit:
         raise PaymentDenied("Synthetic provider attempt ceiling reached")
     MockCollection.objects.create(intent=intent, reference=f"mock-{intent.pk.hex}", network=network,
         amount_minor=intent.amount_minor, currency=intent.currency, status=scenario)

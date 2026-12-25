@@ -33,6 +33,10 @@ class Kind(StrEnum):
     ALLOCATION = "allocation"
     REVERSAL = "reversal"
     REFUND = "refund"
+    SETTLEMENT = "settlement"
+    PAYOUT = "payout"
+    ADVANCE = "advance"
+    RETURN = "return"
 
 
 SHARED_CODES = frozenset((Code.PROVIDER_CLEARING, Code.SETTLEMENT_CLEARING,

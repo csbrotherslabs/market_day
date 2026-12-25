@@ -1735,7 +1735,7 @@ class LedgerJournal(models.Model):
                 ~models.Q(reviewed_by=models.F("authorized_by")), name="md9_journal_distinct_actors"),
             models.CheckConstraint(condition=(
                 models.Q(kind="collection", source__isnull=True, reversal_of__isnull=True, collection_channel__in=("mobile_money","card","bank")) |
-                models.Q(kind__in=("allocation", "refund"), source__isnull=False, reversal_of__isnull=True, collection_channel="") |
+                models.Q(kind__in=("allocation", "refund", "settlement", "payout", "advance", "return"), source__isnull=False, reversal_of__isnull=True, collection_channel="") |
                 models.Q(kind="reversal", source__isnull=True, reversal_of__isnull=False, collection_channel="")) &
                 ~models.Q(source=models.F("id")) & ~models.Q(reversal_of=models.F("id")),
                 name="md9_journal_kind_valid"),
@@ -1868,3 +1868,115 @@ class MockRefund(models.Model):
     class Meta:
         constraints = [models.CheckConstraint(condition=models.Q(currency="GHS", amount_minor__gte=1,
             amount_minor__lte=MAX_PESEWAS, status__in=("pending","unknown","succeeded","failed")), name="md9_mock_refund_values")]
+
+
+class SettlementPolicy(models.Model):
+    """Explicit synthetic policy only; never an activated commercial rate."""
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    market = models.ForeignKey(Market, on_delete=models.PROTECT)
+    revision = models.PositiveIntegerField()
+    commission_bps = models.PositiveSmallIntegerField()
+    errand_minor = models.PositiveBigIntegerField()
+    driver_minor = models.PositiveBigIntegerField()
+    prepared_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    reviewed_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    authorized_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["market","revision"],name="md9_policy_revision"),
+            models.CheckConstraint(condition=models.Q(revision__gt=0, commission_bps__lte=10000,
+                errand_minor__lte=MAX_PESEWAS,driver_minor__lte=MAX_PESEWAS) &
+                ~models.Q(prepared_by=models.F("reviewed_by")) & ~models.Q(prepared_by=models.F("authorized_by")) &
+                ~models.Q(reviewed_by=models.F("authorized_by")),name="md9_policy_terms"),
+        ]
+
+
+class PayoutDestination(models.Model):
+    """Opaque mock-only destination; no phone, account number, credential or live PSP token."""
+    id = models.UUIDField(primary_key=True,default=uuid4,editable=False)
+    market = models.ForeignKey(Market,on_delete=models.PROTECT)
+    beneficiary = models.ForeignKey(User,on_delete=models.PROTECT,related_name="+")
+    role = models.CharField(max_length=8)
+    verified_by = models.ForeignKey(User,on_delete=models.PROTECT,related_name="+")
+    created_at = models.DateTimeField(default=timezone.now,editable=False)
+    revoked_at = models.DateTimeField(null=True)
+    revoked_by = models.ForeignKey(User,null=True,on_delete=models.PROTECT,related_name="+")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["market","beneficiary","role"],condition=models.Q(revoked_at__isnull=True),name="md9_active_mock_destination"),
+            models.CheckConstraint(condition=models.Q(role__in=("seller","errand","driver")) &
+                ~models.Q(beneficiary=models.F("verified_by")) &
+                (models.Q(revoked_at__isnull=True,revoked_by__isnull=True)|models.Q(revoked_at__isnull=False,revoked_by__isnull=False)),name="md9_destination_terms"),
+        ]
+
+
+class SettlementBatch(models.Model):
+    """One immutable original-order allocation or procurement advance/return instruction."""
+    id = models.UUIDField(primary_key=True,default=uuid4,editable=False)
+    key = models.UUIDField(unique=True,editable=False)
+    intent = models.ForeignKey(PaymentIntent,on_delete=models.PROTECT,related_name="settlement_batches")
+    policy = models.ForeignKey(SettlementPolicy,on_delete=models.PROTECT)
+    purpose = models.CharField(max_length=12)
+    authorization = models.ForeignKey(ProcurementAuthorization,null=True,on_delete=models.PROTECT)
+    state = models.CharField(max_length=12,default="prepared")
+    total_minor = models.PositiveBigIntegerField()
+    line_count = models.PositiveSmallIntegerField()
+    prepared_by = models.ForeignKey(User,on_delete=models.PROTECT,related_name="+")
+    reviewed_by = models.ForeignKey(User,null=True,on_delete=models.PROTECT,related_name="+")
+    authorized_by = models.ForeignKey(User,null=True,on_delete=models.PROTECT,related_name="+")
+    created_at = models.DateTimeField(default=timezone.now,editable=False)
+    reviewed_at = models.DateTimeField(null=True)
+    authorized_at = models.DateTimeField(null=True)
+    journal = models.OneToOneField(LedgerJournal,null=True,on_delete=models.PROTECT,related_name="settlement_batch")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["intent"],condition=models.Q(purpose="settlement"),name="md9_one_order_settlement"),
+            models.UniqueConstraint(fields=["authorization","purpose"],condition=models.Q(authorization__isnull=False),name="md9_one_procurement_transfer"),
+            models.CheckConstraint(condition=models.Q(state__in=("prepared","reviewed","approved","posted","rejected"),
+                total_minor__gte=1,total_minor__lte=MAX_PESEWAS,line_count__gte=1,line_count__lte=100) &
+                (models.Q(purpose="settlement",authorization__isnull=True)|models.Q(purpose__in=("advance","return"),authorization__isnull=False)) &
+                (models.Q(state="posted",purpose="settlement",journal__isnull=False)|models.Q(journal__isnull=True)&~models.Q(state="posted")),name="md9_batch_terms"),
+        ]
+
+
+class SettlementLine(models.Model):
+    """Exact immutable obligation or non-disbursable accounting offset."""
+    id = models.UUIDField(primary_key=True,default=uuid4,editable=False)
+    batch = models.ForeignKey(SettlementBatch,on_delete=models.PROTECT,related_name="lines")
+    kind = models.CharField(max_length=16)
+    beneficiary = models.ForeignKey(User,null=True,on_delete=models.PROTECT,related_name="+")
+    destination = models.ForeignKey(PayoutDestination,null=True,on_delete=models.PROTECT)
+    seller_order = models.ForeignKey(SellerOrder,null=True,on_delete=models.PROTECT)
+    authorization = models.ForeignKey(ProcurementAuthorization,null=True,on_delete=models.PROTECT)
+    delivery = models.ForeignKey(DeliveryAssignment,null=True,on_delete=models.PROTECT)
+    amount_minor = models.PositiveBigIntegerField()
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(kind__in=("seller","reimbursement","errand","driver","fee","offset","advance","return"),
+                amount_minor__gte=1,amount_minor__lte=MAX_PESEWAS) &
+                (models.Q(kind__in=("fee","offset"),destination__isnull=True,beneficiary__isnull=True)|
+                 ~models.Q(kind__in=("fee","offset"))&models.Q(destination__isnull=False,beneficiary__isnull=False)),name="md9_settlement_line_terms"),
+            models.UniqueConstraint(fields=["batch","kind","seller_order"],condition=models.Q(seller_order__isnull=False),name="md9_settlement_seller_once"),
+            models.UniqueConstraint(fields=["batch","kind","authorization"],condition=models.Q(authorization__isnull=False),name="md9_settlement_auth_once"),
+            models.UniqueConstraint(fields=["batch","kind","delivery"],condition=models.Q(delivery__isnull=False),name="md9_settlement_delivery_once"),
+        ]
+
+
+class MockDisbursement(models.Model):
+    line = models.OneToOneField(SettlementLine,primary_key=True,on_delete=models.PROTECT,related_name="transfer")
+    reference = models.CharField(max_length=48,unique=True)
+    destination_ref = models.UUIDField()
+    amount_minor = models.PositiveBigIntegerField()
+    currency = models.CharField(max_length=3,default="GHS")
+    status = models.CharField(max_length=12)
+    created_at = models.DateTimeField(default=timezone.now,editable=False)
+    journal = models.OneToOneField(LedgerJournal,null=True,on_delete=models.PROTECT,related_name="mock_disbursement")
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(currency="GHS",status__in=("pending","unknown","succeeded","failed"),
+            amount_minor__gte=1,amount_minor__lte=MAX_PESEWAS) & (models.Q(journal__isnull=True)|models.Q(status="succeeded")),name="md9_mock_disbursement_terms")]

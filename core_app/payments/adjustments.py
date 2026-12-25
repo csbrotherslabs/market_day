@@ -217,13 +217,17 @@ def submit(case_id, approvals, *, scenario="succeeded"):
         return c
     if c.state!="approved" or scenario not in ("pending","unknown","succeeded","failed") or not c.amount_minor:
         raise PaymentDenied("Refund submission unavailable")
+    from .settlements import refund_available
+    if not refund_available(c.intent,c.amount_minor):
+        raise PaymentDenied("Settlement or advance exists; reconciliation required")
     if c.kind=="cancellation":
         _cancel_terms(order)
     from django.conf import settings
     from core_app.models import MockCollection
     with connection.cursor() as cursor:
         cursor.execute("SELECT pg_advisory_xact_lock(9030047)")
-    if MockCollection.objects.count()+MockRefund.objects.count()>=settings.MD9_PAYMENT.attempt_limit:
+    from core_app.models import MockDisbursement
+    if MockCollection.objects.count()+MockRefund.objects.count()+MockDisbursement.objects.count()>=settings.MD9_PAYMENT.attempt_limit:
         raise PaymentDenied("Synthetic provider attempt ceiling reached")
     MockRefund.objects.create(adjustment=c,reference=f"mock-refund-{c.pk.hex}",
         collection_reference=c.intent.mock_collection.reference,amount_minor=c.amount_minor,status=scenario)
