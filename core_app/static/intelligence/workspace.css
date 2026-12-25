@@ -1,0 +1,16 @@
+header a{color:white;margin:0 .75rem 0 0}
+main{display:grid;gap:1.1rem;max-width:1140px}
+h1,p{margin:0}
+.tiles,.filters{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.filters{align-items:end;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr))}
+.filters label,.filters button{margin:0}
+section{box-shadow:0 5px 20px #062d2308}
+section p{margin:.7rem 0}
+.tiles img{float:right;object-fit:cover;border-radius:1rem}
+.tiles strong,.metric{font-size:1.45rem;font-weight:750;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+.feature{background:linear-gradient(120deg,#07392e,#095844);color:white;border:0}
+.feature h2{font-size:clamp(1.65rem,4vw,2.35rem)}
+.feature small,.feature a{color:#bafde2}
+.bar{display:grid;grid-template-columns:4rem 1fr auto;align-items:center;gap:.6rem;padding:.5rem 0;font-variant-numeric:tabular-nums}
+meter{width:100%;height:1.1rem}
+@media(forced-colors:active){section{border:1px solid CanvasText}}

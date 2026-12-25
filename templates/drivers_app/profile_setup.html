@@ -1,5 +1,14 @@
-{% extends 'base.html' %}
-{% block title %}Driver Profile{% endblock %}
-{% block content %}
-<div class="card"><div class="section-head"><h3>Driver profile setup</h3><span class="pill">Driver</span></div><form method="POST" class="form-grid two-col-form">{% csrf_token %}<label><span>Vehicle type</span><input type="text" name="vehicle_type" value="{{ profile.vehicle_type }}"></label><label><span>License ID</span><input type="text" name="license_id" value="{{ profile.license_id }}"></label><label class="full-span"><span>Region</span><input type="text" name="region" value="{{ profile.region }}"></label><div class="full-span"><button class="btn btn-primary" type="submit">Save profile</button></div></form></div>
+{% extends 'drivers_app/workspace_base.html' %}
+{% block title %}Driver profile{% endblock %}
+{% block driver_content %}
+<a class="shop-back" href="{% url 'driver_dashboard' %}">← Driver dashboard</a>
+<header class="shop-heading"><div><h1>Driver profile</h1><p>Manage your vehicle details and availability.</p></div></header>
+<section class="shop-panel driver-section driver-profile">
+{% if not profile.active %}<div class="shop-notice">Your profile is inactive. Contact operations.</div>{% endif %}
+<form method="post" class="driver-form">{% csrf_token %}
+<label for="vehicle">Vehicle type<input id="vehicle" name="vehicle_type" value="{{ profile.vehicle_type }}" maxlength="100"></label>
+<label for="license">License reference<input id="license" name="license_id" value="{{ profile.license_id }}" maxlength="100"></label>
+<label for="region">Operating region<input id="region" name="region" value="{{ profile.region }}" maxlength="100"></label>
+<fieldset><legend>Availability for new assignments</legend><label class="driver-check"><input type="radio" name="availability" value="available" {% if profile.available %}checked{% endif %} required> Available</label><label class="driver-check"><input type="radio" name="availability" value="unavailable" {% if not profile.available %}checked{% endif %}> Unavailable</label><p class="shop-muted">Changing availability does not cancel accepted or assigned deliveries.</p></fieldset>
+<button class="shop-primary" type="submit" {% if not profile.active %}disabled{% endif %}>Save profile</button></form></section>
 {% endblock %}

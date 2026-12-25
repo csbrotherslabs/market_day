@@ -17,7 +17,7 @@ def reverse_geocode_coordinates(latitude, longitude):
     try:
         if Nominatim is None:
             raise GeocoderServiceError('geopy unavailable')
-        geolocator = Nominatim(user_agent='marketflow_africa_dev')
+        geolocator = Nominatim(user_agent='marketflow_africa_dev', timeout=5)
         location = geolocator.reverse(f'{latitude}, {longitude}', language='en', exactly_one=True)
         if location and location.raw:
             address = location.raw.get('address', {})
@@ -91,3 +91,4 @@ def profile_image_upload_path(instance, filename):
         'QA': qa_profile_image_path,
         'ADMIN_STAFF': admin_profile_image_path,
     }.get(instance.role, buyer_profile_image_path)(instance, filename)
+

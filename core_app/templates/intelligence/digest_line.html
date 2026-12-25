@@ -1,0 +1,3 @@
+<div><strong>{{ line.product }} · GHS {{ line.point.ghs }} / {{ line.point.unit }}</strong>
+<p>{{ line.market }} · {{ line.point.source|capfirst }} · {{ line.point.coverage|capfirst }} coverage · {{ line.point.as_of|date:"H:i" }} Ghana</p>
+{% if line.change != None %}<p>{% if line.alert %}<b>Price alert · </b>{% endif %}{{ line.change }}% from yesterday</p>{% else %}<p>No comparable previous day</p>{% endif %}</div>

@@ -1,0 +1,32 @@
+{% extends "drivers_app/workspace_base.html" %}{% load static %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/md7-logistics.css' %}">{% endblock %}
+{% block title %}Navigate · Order #{{ order.pk }}{% endblock %}
+{% block driver_content %}
+<a class="shop-back" href="{% url 'driver_assignment_detail' dispatch.assignment_id %}">← Delivery workspace</a>
+<header class="shop-heading"><div><h1>Navigate to order #{{ order.pk }}</h1><p>{{ order.market.name }} · Active delivery</p></div></header>
+<div class="shop-stack">
+<section class="shop-panel driver-section"><h2>Confirmed delivery destination</h2>
+<p>{{ destination.address|default:destination.label }}</p>
+{% if destination.digital_address %}<p>Digital address: {{ destination.digital_address }}</p>{% endif %}
+{% if destination.landmark %}<p>Landmark: {{ destination.landmark }}</p>{% endif %}
+{% if destination.instructions %}<p>{{ destination.instructions }}</p>{% endif %}
+<label for="destination-coordinates">Destination coordinates</label>
+<input id="destination-coordinates" readonly value="{{ destination.latitude }}, {{ destination.longitude }}" style="width:100%;max-width:24rem">
+<p><a class="shop-secondary" href="geo:{{ destination.latitude }},{{ destination.longitude }}" rel="noreferrer">Open in device navigation app</a></p>
+<p class="shop-muted">Opening the app shares this destination with your chosen app. Copy the coordinates into a navigation app of your choice only if appropriate. No external map service is automatically contacted. Road directions are not available in this preview.</p>
+</section>
+<section class="shop-panel driver-section" id="driver-tracking" data-start="{% url 'driver_tracking_control' order.pk 'start' %}" data-update="{% url 'driver_tracking_control' order.pk 'update' %}" data-stop="{% url 'driver_tracking_control' order.pk 'stop' %}">
+<h2>Live delivery sharing</h2>
+<p>Share your foreground GPS position for this delivery only. Starting another stop replaces this sharing session. The buyer receives an approximate update, not your precise position or other stops. Sharing stops when you hide this page or after inactivity.</p>
+{% csrf_token %}
+{% if tracking_enabled %}<div class="driver-form">
+<label><input type="checkbox" id="tracking-consent"> I agree to share GPS updates for this delivery with the buyer.</label>
+<label><input type="checkbox" id="tracking-ops-consent"> Also share approximate updates with authorized market dispatch operations (optional).</label>
+<button type="button" class="shop-primary" id="tracking-start">Start sharing</button>
+<button type="button" class="shop-secondary" id="tracking-stop" disabled>Stop sharing</button>
+</div>{% else %}<p class="shop-muted">GPS sharing is not configured. Use the destination and existing delivery workflow.</p>{% endif %}
+<p id="tracking-status" role="status" aria-live="polite">Not sharing.</p>
+<p class="shop-muted">Keep this page visible while safely stopped or secured for navigation. Never use the screen while driving. Locked-screen/background updates are not guaranteed. GPS arrival is advisory; verify handoff in the delivery workspace.</p>
+</section>{% include "core_app/includes/delivery_communication.html" %}</div>
+{% if tracking_enabled %}<script src="{% static 'js/md7-driver-tracking.js' %}" defer></script>{% endif %}
+{% endblock %}

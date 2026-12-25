@@ -1,0 +1,7 @@
+{% extends "qa_app/workspace_base.html" %}{% load static %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/procurement-workspace.css' %}">{% endblock %}
+{% block qa_content %}
+<div class="proc-workspace">
+{% block procurement_content %}{% endblock %}
+</div>
+{% endblock %}

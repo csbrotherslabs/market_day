@@ -1,0 +1,19 @@
+<section class="shop-panel md-tracking-panel" aria-labelledby="tracking-title">
+  <header class="md-tracking-header">
+    <span class="shop-confirm-icon md-tracking-icon" aria-hidden="true">{% if is_cancelled %}×{% elif is_exception %}!{% elif order.status == 'DELIVERED' %}✓{% else %}▣{% endif %}</span>
+    <div><span class="md-meta">Current order status</span><h2 id="tracking-title">{{ status_title }}</h2><p>{{ status_description }}</p></div>
+    <a class="shop-secondary" href="{% url 'buyer_order_detail' order.id %}"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh status</a>
+  </header>
+  {% if not is_cancelled %}
+  <ol class="md-order-progress" aria-label="Recorded order milestones">
+    {% for phase in progress %}
+    <li class="md-progress-step{% if phase.current %} is-current{% elif phase.observed %} is-observed{% endif %}" {% if phase.current %}aria-current="step"{% endif %}>
+      <span class="md-progress-node" aria-hidden="true"></span>
+      <span><strong>{{ phase.label }}</strong><small>{% if phase.current %}Current status{% elif phase.observed %}Recorded{% else %}Not recorded{% endif %}</small></span>
+    </li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+  {% if is_exception %}<div class="md-order-notice" data-tone="attention"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><div><strong>Operations review required</strong><p>Further fulfillment is subject to review. The original order value has not been adjusted.</p></div></div>{% endif %}
+  {% if latest_event %}<p class="md-meta">Last recorded update: <time datetime="{{ latest_event.created_at|date:'c' }}">{{ latest_event.created_at|date:"j M Y, H:i" }}</time></p>{% else %}<p class="md-meta">No detailed status events have been recorded.</p>{% endif %}
+</section>
