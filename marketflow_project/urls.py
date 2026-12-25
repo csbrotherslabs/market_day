@@ -10,6 +10,7 @@ from core_app.payments import finance_views
 from core_app.communications import phone_views, webhook, notification_views, support_views, lumi
 
 urlpatterns = [
+    path('adminops/market-intelligence/', include('core_app.intelligence.urls')),
     path('manifest.webmanifest', pwa.manifest, name='pwa_manifest'),
     path('sw.js', pwa.worker, name='pwa_worker'),
     path('pwa/offline/', pwa.offline, name='pwa_offline'),

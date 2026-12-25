@@ -88,3 +88,60 @@ class PriceReview(Evidence):
                 name="md10_outcome",
             )
         ]
+
+
+class CollectionAssignment(Evidence):
+    collector = models.ForeignKey(
+        "auth.User", on_delete=models.PROTECT, related_name="price_assignments"
+    )
+    market = models.ForeignKey("core_app.Market", on_delete=models.PROTECT)
+    catalog = models.ForeignKey("core_app.CatalogProduct", on_delete=models.PROTECT)
+    seller = models.ForeignKey("core_app.SellerProfile", on_delete=models.PROTECT)
+    day = models.DateField()
+    unit = models.CharField(max_length=8)
+    catalog_code = models.CharField(max_length=80)
+
+    class Meta(Evidence.Meta):
+        constraints = [
+            models.UniqueConstraint(
+                fields=["market", "day", "seller", "catalog"],
+                name="md10_daily_assignment",
+            ),
+            models.CheckConstraint(
+                condition=~Q(actor=F("collector"))
+                & Q(unit__in=("kg", "litre", "piece")),
+                name="md10_assignment_scope",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["collector", "market", "day"], name="md10_collector_queue"
+            )
+        ]
+
+
+class CollectionReceipt(Evidence):
+    assignment = models.OneToOneField(
+        CollectionAssignment, on_delete=models.PROTECT, related_name="receipt"
+    )
+    observation = models.OneToOneField(
+        PriceObservation, on_delete=models.PROTECT, related_name="receipt"
+    )
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    quantity = models.PositiveIntegerField()
+    unit = models.CharField(max_length=8)
+    attestation = models.CharField(max_length=16)
+
+    class Meta(Evidence.Meta):
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(
+                    amount__gt=0,
+                    quantity__gte=1,
+                    quantity__lte=100000,
+                    unit__in=("kg", "g", "litre", "ml", "piece"),
+                    attestation="public-retail-v1",
+                ),
+                name="md10_public_quote",
+            )
+        ]

@@ -1,6 +1,6 @@
 # MD10 | Market intelligence
 
-Approved sequence, ten subtasks per batch (70 total). A covers architecture, governance and infrastructure. B covers field collection and personnel UX. C covers validation and independent verification. D covers reference prices, analytics and comparison. E covers daily briefings and notification orchestration. F covers premium buyer and internal workspaces. G covers integrated acceptance, integrity and release readiness. Only A is implemented here. Prediction remains MD16 and Lumi orchestration remains MD11–12.
+Approved sequence, ten subtasks per batch (70 total). A covers architecture, governance and infrastructure. B covers field collection and personnel UX. C covers validation and independent verification. D covers reference prices, analytics and comparison. E covers daily briefings and notification orchestration. F covers premium buyer and internal workspaces. G covers integrated acceptance, integrity and release readiness. A and B are implemented here. Prediction remains MD16 and Lumi orchestration remains MD11–12.
 
 ## A.1–A.2 | Integration map
 
@@ -32,3 +32,24 @@ Apply core_app.0051_intelligence_foundation after 0050_financial_reconciliation.
 Celery discovers check_recent through core_app.tasks. Disabled unless MD10_AUDIT_ENABLED is boolean True. No beat schedule, provider, result or broker payload. Read-only latest 100 capture audit check, 10/15 second limits and two transient database retries with backoff. Investigate missing evidence manually. Rerun safely after recovery. This is a sample, not exhaustive reconciliation.
 
 Run python manage.py test core_app.test_md10_foundation and python manage.py makemigrations --check --dry-run. G must qualify actual migration replay and rollback, PostgreSQL concurrency, PostGIS, Celery/Redis recovery, privacy and permissions, full regression, browser/performance budgets, all inherited gates and required CI. Pillow 13.0.0 CVE-2026-137940 blocks release. No dependency waiver, live activation, deployment or merge.
+
+## B | Daily collection and personnel experience
+
+Development and test only. Open /adminops/market-intelligence/ in an approved ADMIN_STAFF workspace with current MFA. Select a market. Each market route and mutation rechecks duty independently. There are no fixture credentials, live providers, task schedules, public estimates or notifications.
+
+| Step | Contract and acceptance |
+|---|---|
+| B.1 Seller prices | Check offers pulls at most 25 matching retail revisions under collector authority, newest first within 24 hours. Recheck against current MD3 eligibility under offer lock. One event, one observation. Never create field receipts, edit a listing or infer prices from stock or orders. |
+| B.2 Collector authorization | Reuse MD2 and A's verified identity, active approved market grant, MFA and duty segregation. PRICE_ADMIN assigns and monitors. PRICE_COLLECT captures. Production and wrong workspaces are denied. |
+| B.3 Assignments | An administrator chooses an eligible collector, registered local stall and active catalog item. One immutable visit per Ghana day, market, seller and item. The assigning administrator and collector must be different and neither may own that stall. Maximum 60 assignments per collector per market per day. No silent reassignment. Unfinished visits expire at midnight and remain in history. |
+| B.4 Mobile capture | Open Record, enter whole measured quantity, unit, GHS total and actual Accra time to the minute. Confirm public retail origin. Only today's assigned collector can submit. No free text, receipts from purchases, coordinates or client-selected sources. |
+| B.5 Conversion | The new adapter accepts kg or g, litre or ml and whole pieces. Convert using exactly 1,000 g per kg or 1,000 ml per litre. Enforce product minimum and increment through MD3. Require an exact positive pesewa price per canonical unit. Example: GHS 5.50 for 500 g becomes GHS 11.00/kg. No inferred bag weights, densities or rounding. A still receives one canonical unit. |
+| B.6 Provenance | Receipt records the original measure, total and public-retail-v1 attestation, assignment and observation links, actor and recording time. Reuse A review and correction chains. A receipt proves submission only. Fraud and misclassification remain C risks. |
+| B.7 Location assistance | Market city and region provide context. MD7 scoped_locations may add the confirmed market landmark with MARKET_READ. No buyer or store address, live GPS, map service or proximity claim. |
+| B.8 Low bandwidth | Server-rendered HTML with native form fallback and a small progressive enhancement. Retry on connection loss using the assignment UUID. Same payload returns the receipt under lock. Conflicts cannot overwrite it. No persistent offline queue or browser storage. Keep the page open during an outage. Refresh, session expiration or midnight may require checking the queue. |
+| B.9 Monitoring | Private daily completion counts and paginated visit states. Administrators see staff and stalls without submitted prices. Collection and independent verification are separate. Bounded pickers show the first 100 collectors, 100 matching stalls and 200 products. Validate limits before pilot. |
+| B.10 Acceptance | Run python manage.py test core_app.test_md10_foundation core_app.test_md10_collection and migration drift checks. Test unauthorized users, suspended staff, CSRF, conflicting retries, exact conversions, duplicate visits, bulk mutations, private responses and location suppression. Validate the four views at 320/390/768/1440 px in both themes and simulate a lost submission response. |
+
+### Migration and recovery
+
+Apply core_app.0052_collection after 0051. Adds CollectionAssignment and CollectionReceipt, queue index, uniqueness, constraints and PostgreSQL/SQLite guards. PostgreSQL reuses the 0051 preservation function. No seeds, new grants, dependency changes or backfill. Reverse only with empty assignment history. Roll forward otherwise. Keep the service boundary trusted and database writers restricted as in A. Use the assignment receipt to reconcile retries. Never delete a visit to force replay. The collection screens do not approve evidence or publish results.

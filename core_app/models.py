@@ -2020,3 +2020,4 @@ class ReconciliationDecision(models.Model):
             models.Q(decision="investigate",reason__in=("discrepancy","manual_review")), name="md9_recon_decision")]
 
 from core_app.intelligence.evidence import PriceObservation, PriceReview  # noqa: E402,F401
+from core_app.intelligence.evidence import CollectionAssignment, CollectionReceipt  # noqa: E402,F401

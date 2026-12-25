@@ -1,0 +1,51 @@
+{% load static %}<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market Day · Price collection</title>
+<link rel="stylesheet" href="{% static 'intelligence/collection.css' %}">
+<script defer src="{% static 'intelligence/collection.js' %}"></script>
+</head><body>
+<header><div><strong>Market Day</strong><a style="color:inherit" href="{% url 'collection_markets' %}">My markets</a></div></header>
+<main>
+<small>{{ day|date:"D, j M Y" }} · Ghana</small>
+<h1>{{ market.name }}{% if management %} assignments{% else %} collection{% endif %}</h1>
+<p>{{ market.city }}{% if market.region %} · {{ market.region }}{% endif %}{% if landmark %} · {{ landmark }}{% endif %}</p>
+<div class="progress"><b>{{ done }} of {{ total }} collected</b><progress value="{{ done }}" max="{{ total|default:1 }}" aria-label="Collection progress"></progress></div>
+{% if saved %}<p role="status">Quote saved for independent review.</p>{% endif %}
+{% if sampled %}<p role="status">Offer check finished. Only eligible current revisions enter review.</p>{% endif %}
+<div class="layout">
+{% if management %}
+<section><h2>Assign a visit</h2>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<form method="get"><label>Find a stall<input type="search" name="stall" maxlength="60" value="{{ search }}"></label><button class="quiet">Search</button></form>
+<form method="post" action="{{ request.path }}">{% csrf_token %}
+<label>Collector<select required name="collector"><option value="">Select staff</option>{% for c in collectors %}<option value="{{ c.user_id }}">Staff #{{ c.user_id }}</option>{% endfor %}</select></label>
+<label>Stall<select required name="seller"><option value="">Select stall</option>{% for s in sellers %}<option value="{{ s.pk }}">{{ s.stall_name|default:"Stall" }} #{{ s.pk }}</option>{% endfor %}</select></label>
+<label>Product<select required name="catalog"><option value="">Select product</option>{% for p in catalogs %}<option value="{{ p.pk }}">{{ p.name }} · {{ p.unit }}</option>{% endfor %}</select></label>
+<button>Assign for today</button></form></section>
+{% elif task %}
+<section><small>Public retail quote</small><h2>{{ task.catalog.name }} · {{ task.unit }}</h2>
+<p>{{ task.seller.stall_name|default:"Stall" }} #{{ task.seller_id }}</p>
+{% if task.receipt %}<p role="status">Already collected. Saved evidence cannot be overwritten.</p>{% else %}
+<form method="post" data-quote autocomplete="off">{% csrf_token %}
+{{ form.as_p }}
+<p>Use whole numbers. {% if task.unit == "kg" %}Enter grams for smaller quantities.{% elif task.unit == "litre" %}Enter millilitres for smaller quantities.{% endif %} Confirm the actual observation time.</p>
+<p role="alert" hidden></p>
+<button>Submit for review</button></form>{% endif %}
+<a href="?page={{ queue.number }}">Back to visits</a></section>
+{% else %}
+<section><small>Seller offers</small><h2>Check current prices</h2>
+<p>Check up to 25 recent retail price changes. These stay separate from field quotes.</p>
+<form method="post">{% csrf_token %}<button class="quiet" name="action" value="offers">Check offers</button></form>
+</section>
+{% endif %}
+<section><h2>Today's visits</h2>
+{% for item in queue %}
+<article><div><b>{{ item.catalog.name }}</b> · {{ item.unit }}<br>{{ item.seller.stall_name|default:"Stall" }} #{{ item.seller_id }}{% if management %}<br>Staff #{{ item.collector_id }}{% endif %}</div>
+{% if item.receipt %}<strong>Collected</strong>{% elif management %}<span>Open</span>{% else %}<a href="?page={{ queue.number }}&amp;task={{ item.pk }}" aria-label="Record {{ item.catalog.name }} at stall {{ item.seller_id }}">Record</a>{% endif %}</article>
+{% empty %}<p>No visits assigned for today.</p>{% endfor %}
+{% if queue.has_previous %}<a href="?page={{ queue.previous_page_number }}">Previous</a>{% endif %}
+{% if queue.has_next %}<a href="?page={{ queue.next_page_number }}">Next</a>{% endif %}
+</section></div>
+<footer>Private workspace · Prices stay unpublished</footer>
+</main></body></html>
