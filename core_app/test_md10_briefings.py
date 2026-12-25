@@ -48,7 +48,7 @@ from core_app.models import (
     MD8_WEBHOOK_KEY=Fernet.generate_key().decode(),
     MD8_SUPPORT_KEY="",
 )
-class Briefings(TestCase):
+class EditionFixture(TestCase):
     staff = d.ReferenceTests.staff
     seller_for = d.ReferenceTests.seller_for
     allocate = d.ReferenceTests.allocate
@@ -117,6 +117,15 @@ class Briefings(TestCase):
         )
         self.now += timedelta(seconds=1)
 
+    def session_for(self, user, role):
+        self.client.force_login(user)
+        session = self.client.session
+        session["md2_auth_generation"] = user.profile.session_generation
+        session["md2_workspace_role"] = role
+        session.save()
+
+
+class Briefings(EditionFixture):
     def test_inbox_and_dedupe(self):
         notice = self.issue()
         self.assertEqual(
@@ -301,13 +310,6 @@ class Briefings(TestCase):
             gateway.process(msg.pk)
         msg.refresh_from_db()
         self.assertEqual(msg.attempts, 0)
-
-    def session_for(self, user, role):
-        self.client.force_login(user)
-        session = self.client.session
-        session["md2_auth_generation"] = user.profile.session_generation
-        session["md2_workspace_role"] = role
-        session.save()
 
     def test_seller(self):
         user = self.seller.user

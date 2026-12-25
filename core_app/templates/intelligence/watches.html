@@ -3,7 +3,7 @@
 <title>Market watch · Market Day</title>
 <link rel="stylesheet" href="{% static 'intelligence/collection.css' %}"></head><body>
 <header><div><strong>Market Day</strong><a style="color:inherit" href="{% url 'communication_preferences' %}">Notifications</a></div></header>
-<main><small>Mock preview · No real messages</small>
+<main><a href="{% url "price_center" %}">Market intelligence</a><br><small>Mock preview · No real messages</small>
 {% if seller %}
 <h1>My market insights</h1>
 <p>Daily references for products you currently offer. Your prices stay under your control.</p>

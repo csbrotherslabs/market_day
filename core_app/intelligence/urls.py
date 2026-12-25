@@ -1,8 +1,10 @@
+from .workspaces import operations
 from django.urls import path
 from . import views
 from .watch_views import schedule
 
 urlpatterns = [
+    path("<int:market_id>/desk/<slug:desk>/", operations, name="price_desk"),
     path("<int:market_id>/schedule/", schedule, name="price_schedule"),
     path("<int:market_id>/references/", views.references, name="price_references"),
     path("<int:market_id>/preview/", views.preview, name="price_preview"),

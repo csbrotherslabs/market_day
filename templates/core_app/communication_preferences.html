@@ -3,7 +3,7 @@
 {% block content %}
 <div class="identity-workspace md8-workspace">
   <header class="identity-page-head"><div><h1>{{ role_title }}</h1><p class="identity-subtitle">Mock communication preview · No real messages are sent.</p></div><div class="identity-actions">{% if support_enabled %}<a class="btn" href="{% url 'support_center' %}">Customer support</a>{% endif %}<a class="btn" href="{% url 'profile' %}">My account</a></div></header>
-  {% if watch_enabled %}<a class="btn" href="{% url 'price_watches' %}">Market watch</a>{% endif %}
+  {% if watch_enabled %}<a class="btn" href="{% url "price_center" %}">Market intelligence</a><a class="btn" href="{% url 'price_watches' %}">Market watch</a>{% endif %}
   <div class="md8-metrics"><div class="md8-stat"><span>Recent updates</span><strong>{{ recent_count }}</strong></div><div class="md8-stat"><span>Unread in recent updates</span><strong>{{ unread }}</strong></div></div>
   <div class="md8-inbox-grid {% if not ordinary %}md8-single{% endif %}">
     <section class="identity-panel md8-inbox"><div class="identity-row-head"><h2>Inbox</h2><nav class="md8-tabs" aria-label="Filter notifications"><a href="{% url 'communication_preferences' %}" {% if not only_unread %}aria-current="page"{% endif %}>All</a><a href="?filter=unread" {% if only_unread %}aria-current="page"{% endif %}>Unread</a></nav></div>

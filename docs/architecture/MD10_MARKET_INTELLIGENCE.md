@@ -1,6 +1,6 @@
 # MD10 | Market intelligence
 
-Approved sequence, ten subtasks per batch (70 total). A covers architecture, governance and infrastructure. B covers field collection and personnel UX. C covers validation and independent verification. D covers reference prices, analytics and comparison. E covers daily briefings and notification orchestration. F covers premium buyer and internal workspaces. G covers integrated acceptance, integrity and release readiness. A through E are implemented here. Prediction remains MD16 and Lumi orchestration remains MD11–12.
+Approved sequence, ten subtasks per batch (70 total). A covers architecture, governance and infrastructure. B covers field collection and personnel UX. C covers validation and independent verification. D covers reference prices, analytics and comparison. E covers daily briefings and notification orchestration. F covers premium buyer and internal workspaces. G covers integrated acceptance, integrity and release readiness. A through F are implemented here. Prediction remains MD16 and Lumi orchestration remains MD11–12.
 
 ## A.1–A.2 | Integration map
 
@@ -122,3 +122,22 @@ Before external use, validate ownership evidence, grade and sampling bias agains
 Apply 0055_morning_digests after 0054. This creates mutable PriceWatch and five append-only evidence tables, extends the notice kind and wraps the PostgreSQL source validator, delegating previous kinds to the inherited function. No historical backfill. Reversal refuses populated watch or edition tables. Disable the flag and roll forward to repair. Keep the existing MD8 briefing workflow separate.
 
 Use synthetic fixtures only in test or development with MD10_MOCK_BRIEFINGS=1 and MD8 mock notifications configured. Default off. Schedule through the publisher preview. Invoke python manage.py shell -c "from core_app.intelligence.jobs import morning_tick; morning_tick.run()" during the window. Repeat for more pages or after an interrupted transaction. Use MD8 project on pending notice IDs and gateway.process on due mock outbox IDs. Never manually resend accepted attempts. No periodic schedule installed. Disabling the flag blocks new generation and hides digest details. Allow MD8 to suppress stale work. Verify live-server authorization, historical migration chain, concurrency, throughput, broker recovery and full regression at G before any release decision.
+
+## F | Private intelligence workspaces
+
+The premium experience adds no subscription, entitlement or billing rules. No schema changes after 0055. No provider SDK, public API, service worker storage or automatic job. Buyer and seller access requires E's mock switch in a test or development environment and the existing role checks. All new pages require authentication, GET and no-store responses. Staff desks use the separate B–D development/test authorization contract and require a fresh MFA session, verified staff identity and exactly one matching approved price duty in the selected market.
+
+| Scope | Entry point and acceptance |
+| --- | --- |
+| F.1 Buyer center | From Notifications or Market watch open /accounts/market-intelligence/. Default to the existing briefing market. Browsing changes no consent or watch. |
+| F.2 Discovery | Choose a market and source. Search active products by name, aliases or category. Filter to personal watches. Eight products per page with approved catalog images only. Market selector capped at 200. |
+| F.3 Product | Show rechecked eligible edition prices with GHS unit, Ghana cutoff, expiry and breadth. Seven completed Ghana days use dated meters with explicit gaps. Require a retained edition with an active publisher and D historical screening. Suppress movement across a missing prior edition. |
+| F.4 Comparison | Explicit second market, same current catalog identity, unit and source. Both samples must pass revalidation within two hours of each other. Difference and signed percentage use the first market as baseline. No missing-price substitution. |
+| F.5 Seller | Same URL routes sellers to E's own active retail assortment projection, up to ten market/product pairs. No individual competitor data, buyer watches or offer edits. |
+| F.6 Collection | My markets → Visit planner. Own daily completion, next five open visits, quote entry and corrections. |
+| F.7 Review and publication | Separate verification and publication desks. Outstanding and held counts cover unreplaced evidence. Daily snapshot status and schedule link to existing independent preview controls. No authority added by a navigation link. |
+| F.8 Command | PRICE_ADMIN only. Today's assignments, preview dispositions, edition and scan status, plus rolling 24-hour quality counts. Scan closure does not establish delivery. No recipient list. |
+| F.9 Responsive | Server-rendered, no additional JavaScript. Reuse collection tokens, light/dark styles, native controls and labeled meters. Refresh after reconnect. No offline copy of private evidence. |
+| F.10 Acceptance | core_app.test_md10_workspaces uses synthetic E fixtures and checks role and scope isolation, MFA, no-store, closed states, edition timing, late withdrawal, history gaps, approved imagery, paging, seller autonomy, comparable markets, field navigation and scan privacy. |
+
+For G, measure worst-case eight-card source revalidation, historical screening and seller queries under concurrent withdrawal. Test the full URL stack, storage-backed approved images, service worker behavior, keyboard and screen readers, physical devices and complex Ghana market names. Maintain all release gates.

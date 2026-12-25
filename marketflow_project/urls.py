@@ -8,9 +8,11 @@ from core_app import views as core_views, pwa, security_views
 from core_app.payments.webhook import mock_payment_webhook
 from core_app.payments import finance_views
 from core_app.intelligence.watch_views import watches
+from core_app.intelligence.workspaces import center
 from core_app.communications import phone_views, webhook, notification_views, support_views, lumi
 
 urlpatterns = [
+    path('accounts/market-intelligence/', center, name='price_center'),
     path('accounts/market-watch/', watches, name='price_watches'),
     path('adminops/market-intelligence/', include('core_app.intelligence.urls')),
     path('manifest.webmanifest', pwa.manifest, name='pwa_manifest'),
