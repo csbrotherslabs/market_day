@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Mobile Money payment · Market Day{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/shopping.css' %}">{% endblock %}
+{% block content %}
+<section class="shop-page payment-page" aria-labelledby="payment-title">
+<header class="shop-heading"><div><h1 id="payment-title">Mobile Money payment</h1><p>Order #{{ order.pk }} · Test payment only</p></div><a class="shop-back" href="{% url 'buyer_order_detail' order.pk %}">Back to order</a></header>
+<div class="shop-layout">
+<div class="shop-stack"><section class="shop-panel shop-section" aria-live="polite">
+<h2>Payment status</h2>
+{% if funded %}<p role="status"><strong>Verified and recorded</strong> · Synthetic accounting receipt</p>
+{% elif intent.state == 'verified' %}<p role="status">Mock payment verified. Awaiting independent financial posting before fulfillment.</p>
+{% elif intent.state == 'pending' or intent.state == 'uncertain' %}<p role="status">Awaiting verification. Do not submit another payment.</p>
+{% elif intent.state == 'failed' %}<p role="status">Mock payment failed. No payment has been recorded.</p>
+{% elif intent.state == 'cancelled' or intent.state == 'expired' %}<p role="status">Unsubmitted payment attempt closed.</p>
+{% else %}<p role="status">Choose a test Mobile Money network to continue.</p>{% endif %}
+{% if enabled and intent and not funded %}
+<form method="post" class="shop-stack">{% csrf_token %}<input type="hidden" name="intent" value="{{ intent.pk }}">
+{% if intent.state == 'initiated' %}
+<div class="shop-field"><label for="network">Mobile Money network</label><select name="network" id="network" required><option value="">Select network</option><option value="MTN">MTN Mobile Money</option><option value="TELECEL">Telecel Cash</option><option value="AT">AT Money</option></select></div>
+<button class="shop-primary" name="action" value="submit">Submit test payment</button><button class="shop-secondary" name="action" value="abandon" formnovalidate>Close unsubmitted attempt</button>
+{% elif intent.state == 'pending' or intent.state == 'uncertain' %}<button name="action" value="verify" class="shop-primary">Check payment status</button>
+{% elif retry_allowed and intent.state != 'verified' %}<button name="action" value="retry" class="shop-primary">Start new test attempt</button>{% endif %}
+</form>{% endif %}
+<p class="shop-muted">No real money, phone number, PIN or OTP is requested. Test records do not prove actual funds or provider settlement.</p>
+</section></div>
+<aside class="shop-panel shop-summary"><h2>{% if funded %}Synthetic receipt{% else %}Amount due{% endif %}</h2><p><strong>GH₵{{ amount|floatformat:2 }}</strong></p>{% if funded %}<p>Receipt reference: {{ intent.journal_id }}</p><p>Recorded: {{ intent.journal.created_at|date:"j M Y, H:i" }}</p>{% endif %}<p class="shop-muted">Amount comes from the confirmed order, not from the payment form.</p></aside>
+</div></section>
+{% endblock %}

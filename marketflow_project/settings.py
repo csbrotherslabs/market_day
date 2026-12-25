@@ -248,3 +248,6 @@ try:
     MD9_PAYMENT = load_md9_config(DJANGO_ENV, os.environ)
 except ValueError as exc:
     raise ImproperlyConfigured(str(exc)) from None
+
+# Independent synthetic callback signing key; no configured key means no endpoint.
+MD9_WEBHOOK_KEY = os.environ.get("MD9_WEBHOOK_KEY", "")

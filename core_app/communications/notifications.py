@@ -65,6 +65,10 @@ def capture_order(event, *, sellers_only=False):
     if not sellers_only:
         kind = "buyer_delivery" if event.action in DELIVERY_ACTIONS else "buyer_order"
         _capture(kind, event.pk, order.buyer_id, event.created_at)
+    if order.financial_version:
+        from core_app.payments.checkout import funded
+        if not funded(order):
+            return
     # Creation is captured after immutable seller group creation, not guessed from the cart.
     for uid in order.seller_orders.values_list("seller__user_id", flat=True).distinct():
         _capture("seller_order", event.pk, uid, event.created_at)

@@ -213,6 +213,7 @@ class CheckoutQuote(models.Model):
 
 
 class Order(models.Model):
+    financial_version = models.PositiveSmallIntegerField(default=0, editable=False)
     destination_snapshot = models.JSONField(null=True, blank=True, editable=False)
     procurement_version = models.PositiveSmallIntegerField(default=0, editable=False)
     fulfillment_version = models.PositiveSmallIntegerField(default=0, editable=False)
@@ -225,7 +226,7 @@ class Order(models.Model):
     buyer=models.ForeignKey(User,on_delete=models.CASCADE,related_name='buyer_orders'); market=models.ForeignKey(Market,on_delete=models.SET_NULL,blank=True,null=True); status=models.CharField(max_length=40,choices=STATUS_CHOICES,default='CREATED'); delivery_address=models.CharField(max_length=255); delivery_landmark=models.CharField(max_length=255,blank=True); delivery_phone=models.CharField(max_length=30); subtotal=models.DecimalField(max_digits=10, decimal_places=2, default=0); delivery_fee=models.DecimalField(max_digits=10, decimal_places=2, default=0); total=models.DecimalField(max_digits=10, decimal_places=2, default=0); created_at=models.DateTimeField(auto_now_add=True); updated_at=models.DateTimeField(auto_now=True)
 
     class Meta:
-        constraints = [models.CheckConstraint(condition=models.Q(checkout_quote__isnull=True) | (
+        constraints = [models.CheckConstraint(condition=models.Q(financial_version=0) | models.Q(financial_version=1, checkout_quote__isnull=False, market__isnull=False, lifecycle_version=1), name="md9_order_financial_version"), models.CheckConstraint(condition=models.Q(checkout_quote__isnull=True) | (
             models.Q(checkout_key__isnull=False) & models.Q(checkout_key=models.F("checkout_quote_id"))),
             name="order_checkout_quote_key_match"),
             models.CheckConstraint(condition=models.Q(seller_decomposition_version__in=(0, 1)), name="order_seller_decomposition_version"),
@@ -1754,3 +1755,55 @@ class LedgerLine(models.Model):
             models.CheckConstraint(condition=models.Q(side__in=("D", "C"), amount_minor__gte=1,
                 amount_minor__lte=MAX_PESEWAS), name="md9_line_valid"),
         ]
+
+
+class PaymentIntent(models.Model):
+    """Synthetic order-bound collection attempt; no payment credentials."""
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    order = models.ForeignKey(Order, on_delete=models.PROTECT, related_name="payment_intents")
+    amount_minor = models.PositiveBigIntegerField(editable=False)
+    currency = models.CharField(max_length=3, default="GHS", editable=False)
+    state = models.CharField(max_length=12, default="initiated", editable=False)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+    expires_at = models.DateTimeField(editable=False)
+    journal = models.OneToOneField(LedgerJournal, null=True, on_delete=models.PROTECT, related_name="payment_intent")
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(currency="GHS", amount_minor__gte=1,
+                amount_minor__lte=MAX_PESEWAS, expires_at__gt=models.F("created_at"),
+                state__in=("initiated","pending","uncertain","verified","failed","expired","cancelled")) &
+                (models.Q(journal__isnull=True) | models.Q(state="verified")), name="md9_payment_intent_valid"),
+            models.UniqueConstraint(fields=["order"], condition=models.Q(state__in=("initiated","pending","uncertain","verified")),
+                                    name="md9_one_active_payment"),
+        ]
+
+
+class MockCollection(models.Model):
+    """Durable independent synthetic provider book; not a live PSP transaction."""
+    intent = models.OneToOneField(PaymentIntent, primary_key=True, on_delete=models.PROTECT, related_name="mock_collection")
+    reference = models.CharField(max_length=40, unique=True, editable=False)
+    network = models.CharField(max_length=10, editable=False)
+    amount_minor = models.PositiveBigIntegerField(editable=False)
+    currency = models.CharField(max_length=3, default="GHS", editable=False)
+    status = models.CharField(max_length=12, editable=False)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(currency="GHS", amount_minor__gte=1,
+            amount_minor__lte=MAX_PESEWAS, network__in=("MTN","TELECEL","AT"),
+            status__in=("pending","unknown","succeeded","failed")), name="md9_mock_collection_valid")]
+
+
+class PaymentCallback(models.Model):
+    """Authenticated callback evidence, no raw body, secret or contact details."""
+    event_key = models.UUIDField(primary_key=True, editable=False)
+    intent = models.ForeignKey(PaymentIntent, on_delete=models.PROTECT, related_name="callbacks")
+    digest = models.CharField(max_length=64, editable=False)
+    status = models.CharField(max_length=12, editable=False)
+    signed_at = models.DateTimeField(editable=False)
+    received_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(status__in=("pending","unknown","succeeded","failed")),
+                                              name="md9_callback_status")]

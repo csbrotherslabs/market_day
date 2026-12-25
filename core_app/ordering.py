@@ -117,6 +117,7 @@ def issue_quote(user, items, total, *, cart_context=None):
 @transaction.atomic
 def place_order(user, cart, token, address, landmark, phone, *, cart_context=None, procurement_version=0, fulfillment_version=0, destination_id=None):
     from django.conf import settings
+    from core_app.payments.checkout import enabled as payment_enabled, create_intent_locked
     if type(procurement_version) is not int or procurement_version not in (0, 1) or (procurement_version and settings.DJANGO_ENV not in ("development", "test")):
         raise ValueError("Procurement checkout is not enabled.")
     if type(fulfillment_version) is not int or fulfillment_version not in (0, 1) or (fulfillment_version and procurement_version != 1):
@@ -168,6 +169,7 @@ def place_order(user, cart, token, address, landmark, phone, *, cart_context=Non
     if destination is not None:
         address, landmark = legacy_address(destination)
     order = Order.objects.create(buyer=user, market_id=market_id, status="CREATED", destination_snapshot=destination,
+        financial_version=int(payment_enabled()),
         checkout_key=record.pk, checkout_quote=record, seller_decomposition_version=DECOMPOSITION_VERSION, lifecycle_version=1, procurement_version=procurement_version, fulfillment_version=fulfillment_version,
         delivery_address=address, delivery_landmark=landmark,
         delivery_phone=phone, subtotal=subtotal, delivery_fee=fee, total=total)
@@ -190,7 +192,10 @@ def place_order(user, cart, token, address, landmark, phone, *, cart_context=Non
         from core_app.qa_inspection import materialize
         materialize(order)
     from core_app.communications.notifications import capture_created_sellers
-    capture_created_sellers(order)
+    if order.financial_version:
+        create_intent_locked(order)
+    else:
+        capture_created_sellers(order)
     return order, True
 
 
@@ -205,6 +210,8 @@ def cancel_locked_order(order, *, actor=None):
             raise ValueError("Procurement cancellation requires explicit market authority and no active assignment, spending, custody or unresolved exception.")
     if order.status == "CANCELLED":
         return False
+    from core_app.payments.checkout import require_cancellable
+    require_cancellable(order)
     if order.status not in ("CREATED", "SELLER_CONFIRMED"):
         raise ValueError("After QA handoff, cancellation requires exception handling.")
     groups = locked_groups(order) if order.seller_decomposition_version else []
@@ -233,6 +240,8 @@ def seller_transition(order, seller, action, *, actor=None):
         if order.items.exclude(seller=seller).exists():
             raise ValueError("Contact operations to cancel a multi-seller order.")
         return cancel_locked_order(order, actor=actor)
+    from core_app.payments.checkout import require_funding
+    require_funding(order)
     if order.seller_decomposition_version:
         return transition_group(order, seller, action, actor)
     if order.status not in ("CREATED", "SELLER_CONFIRMED"):

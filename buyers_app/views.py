@@ -165,6 +165,8 @@ def cart_view(request):
 @never_cache
 def checkout(request):
     from core_app.delivery_zones import enabled, requires_destination
+    from core_app.payments.checkout import enabled as payment_enabled
+    from core_app.payments.mock import PaymentDenied
     from core_app.models import GeoLocation
     from core_app.geo import Coordinate
     from core_app.mapbox_adapter import road_estimate, GeocodingUnavailable
@@ -195,11 +197,13 @@ def checkout(request):
             order, created = place_order(request.user, cart, request.POST.get("quote", ""),
                 form.cleaned_data["full_address"], form.cleaned_data["delivery_landmark"],
                 form.cleaned_data["delivery_phone"], cart_context=quote_context(request, state), destination_id=destination_id)
-        except ValueError as exc:
+        except (ValueError, PaymentDenied) as exc:
             error = str(exc)
         else:
             if created:
                 write_cart(request, state, {})
+            if order.financial_version:
+                return redirect("buyer_payment",order_id=order.id)
             messages.success(request, f"Order #{order.id} placed successfully.")
             return redirect("buyer_order_detail", order_id=order.id)
     try:
@@ -233,7 +237,7 @@ def checkout(request):
     context.update({"quote": quote_token(record) if record else "", "quote_expires_at": record.expires_at if record else None,
                     "delivery_form": form, "checkout_error": error, "saved_addresses": saved[:100],
                     "selected_destination": destination_id, "geo_checkout": enabled(),
-                    "destination_required": required, "destination_terms": terms, "road_estimate": estimate})
+                    "destination_required": required, "destination_terms": terms, "road_estimate": estimate, "mock_payment": payment_enabled()})
     return render(request, "buyers_app/checkout.html", context)
 
 

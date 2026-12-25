@@ -97,3 +97,9 @@
 .shop-review-line>div:nth-child(2){min-width:0}
 .shop-page :is(.shop-primary,.shop-secondary,.shop-store a,.shop-remove){overflow-wrap:anywhere}
 @media(max-width:360px){.shop-heading{display:grid;gap:2px}.shop-heading .shop-back{max-width:none;text-align:left}.shop-line .shop-thumb{width:58px}.shop-line{grid-template-columns:58px minmax(0,1fr)}.shop-store{gap:8px}.shop-count{font-size:11px}.shop-stepper input{font-size:16px}}
+
+
+/* MD9: payment controls preserve the existing responsive shopping theme. */
+.payment-page .shop-field select{width:100%;min-height:46px;background:var(--panel-strong);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:16px}
+.payment-page .shop-summary p{overflow-wrap:anywhere}
+.payment-page .shop-stack button{min-height:44px}

@@ -144,6 +144,9 @@ def set_order_status(order, status, *, action, actor=None):
     current = Order.objects.select_for_update().get(pk=order.pk)
     if (current.status, current.lifecycle_revision) != (order.status, order.lifecycle_revision):
         raise LifecycleError("Order changed. Reload before taking action.")
+    if status not in ("CREATED", "CANCELLED", "DISPUTED"):
+        from core_app.payments.checkout import require_funding
+        require_funding(current)
     if order.status == status and action == "SELLER_PREPARE" and status in ("CREATED", "SELLER_CONFIRMED"):
         return False
     if (current.lifecycle_version or current.lifecycle_revision) and not current.lifecycle_events.filter(
