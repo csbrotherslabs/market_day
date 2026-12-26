@@ -664,3 +664,20 @@ Founder approved A at 91ba280b76075b7a8102f7e8fd1ec501e11bb970 and its recommend
 ## MD13 Batch C · Integrated marketplace lifecycle
 
 Founder approved B at 7716177ccbe5d52fb51b4d9c8da913f0a34fcfc0. [C.1–C.10 journey and focused selections](../architecture/MD13_JOURNEY.md) connect mock phone registration, geographic checkout, funded procurement, QA, proof of delivery, reimbursement, notification, Lumi and independently reviewed reconciliation. Added read-only check_md13_journey for the specific zero-advance reimbursement scenario. PostgreSQL groups passed 9/9 and 6/6, 14 distinct tests with the journey repeated after receipt matching was strengthened. Additional baseline MD9 reimbursement test passed. No migrations or customer-facing changes. Keep private alpha closed, Pillow and PostGIS mandatory, mocked providers only. Full regression, integrity and CI deferred to G. No merge. Await D approval and present design pairs before UI changes.
+
+## MD13 D.1 · Design review pending
+
+Founder approved C at ec82f88e3839bfb62d13e4ded6bf38419b617843. Eight paired desktop/mobile concept boards were presented in the design conversation. Images remain outside the public repository. No UI changes authorized until founder review.
+
+| Board | Desktop | Mobile | Proposed behavior |
+|---|---|---|---|
+| 1 · Buyer discovery | Location, search, categories and product grid | Two columns and reachable cart | Keep the active market, seller and unit price visible |
+| 2 · Checkout | Basket beside delivery, payment and summary | Stacked review and fixed action | Show GH₵44 goods + GH₵8 delivery before the GH₵52 simulated payment on both widths |
+| 3 · Seller | Queue beside selected order | Detail with return to queue | Scope to funded seller items and show deadlines only when supported |
+| 4 · Procurement | Pick list and purchase editor | Current item and remaining budget | Distinguish commitments from verified receipts and escalate price changes |
+| 5 · QA | Inspection list beside measured weight | One item at a time | Require explicit condition selection, keep packing locked until approval |
+| 6 · Driver | Simulated map beside custody details | Compact map and task sheet | Require safe stop before interactive handoff, retain text fallback |
+| 7 · Support | Queue, draft and evidence timeline | Case with expandable evidence | Restrict private proof and separate reply review from escalation |
+| 8 · Lumi | Task list, chat and basket | Inline editable draft | Keep estimates visibly provisional until explicit user confirmation |
+
+The mock basket, delivery fee, timings, route and images are illustrative. Use authoritative application records for prices, times and permissions. Retain existing role navigation, Lumi entry points, dark theme support and a visible test-mode indicator on mobile as well as desktop. Validate at the seven planned widths and on devices after approval. Alpha closed, mocked providers only, Pillow and PostGIS mandatory, CI frozen, no merge.
