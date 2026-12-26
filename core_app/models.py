@@ -2024,3 +2024,4 @@ from core_app.intelligence.evidence import CollectionAssignment, CollectionRecei
 from core_app.intelligence.evidence import QualityDecision, QuoteCorrection  # noqa: E402,F401
 from core_app.intelligence.evidence import ReferenceSnapshot, ReferenceMember, ReferenceDisposition  # noqa: E402,F401
 from core_app.intelligence.briefing_models import PriceWatch, MorningEdition, EditionItem, BriefingPage, MorningDigest, DigestItem  # noqa: E402,F401
+from core_app.lumi.evidence import LumiRequest, LumiExecution  # noqa: E402,F401

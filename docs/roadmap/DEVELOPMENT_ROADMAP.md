@@ -14,7 +14,7 @@ Ghana-first traditional market commerce: independent seller pricing, coordinated
 | MD9 | Payments, Mobile Money, ledger, financial governance, seller settlement and reconciliation; sandbox integrity and replay tests |
 | Operations / support (legacy MD9 numbering pending review) | Remaining scoped operational and support workflows; MD8 delivered communication/support foundation; no scope removed |
 | MD10 | Market intelligence; validated observations and daily briefings |
-| MD11 | Unified assistant; scoped orchestration and policy tests |
+| MD11 | [Unified assistant](MD11_UNIFIED_LUMI.md); scoped orchestration and policy tests |
 | MD12 | Role-specific assistant tools; confirmation and injection tests |
 | MD13 | Private alpha; critical E2E, security and operational readiness |
 | MD14 | Ghana pilot; real transactions after provider/compliance approval |

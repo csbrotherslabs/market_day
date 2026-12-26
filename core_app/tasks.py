@@ -58,3 +58,4 @@ def project_mock_business_notice(notice_id):
     project(identifier)
 
 from core_app.intelligence.jobs import check_recent, morning_tick  # noqa: E402,F401
+from core_app.lumi.jobs import execute as lumi_execute, recover as lumi_recover  # noqa: E402,F401
