@@ -648,3 +648,11 @@ CI frozen. No live providers, deployment or merge. Pillow 13.0.0 CVE-2026-137940
 Founder approved Batch F at 3fd90a1131257e1deb22424ed575712870e7f765. This candidate adds MD12 to functional, browser, integrity and worker CI. [G.1–G.10 evidence matrix, recovery and MD13 proposal](../architecture/MD12_LUMI.md). Local G fixtures passed 5/5. Clean 0058 migration, empty rollback to 0057, forward reapplication, migration consistency, inherited structural checks, MD12 immutable trigger and both constraints, Redis/Celery smoke, duplicate mock delivery and recovery fixture, 69 approved media and marketplace budgets verified in disposable environments. Media remain outside Git. Strict spatial qualification failed on plain PostgreSQL 16.2. Dependency audit identified Pillow 13.0.0 CVE-2026-137940. Both remain mandatory release gates.
 
 Record final regression, responsive browser and GitHub conclusions against this candidate in its draft qualification PR. No automatic merge, deployment or MD13 activation. A pending run or blocked dependency audit is not a green release.
+
+## MD12 development completion and MD13 Batch A
+
+Founder approved MD12 development completion at a499b13ef6e9865f474af90a4ae1fdb2f62ce8f5. [MD12 run](https://github.com/csbrotherslabs/market_day/actions/runs/51917063824) passed the functional, browser, worker and mapping checks but failed the Pillow audit. Strict PostGIS qualification remains outstanding. Both are mandatory release gates. [PR 26](https://github.com/csbrotherslabs/market_day/pull/26) remains unmerged.
+
+Founder approved the MD13 roadmap and authorized A only. Created feature/md13-private-alpha-operational-readiness directly from the MD12 candidate. Completed [A.1–A.6 assessment](../architecture/MD13_PRIVATE_ALPHA.md) and [A.7–A.10 register, criteria and recommendations](MD13_PRIVATE_ALPHA.md). Targeted Python static checks verified ten ordered sections, relative links, 13 risks, 20 scenarios, 47 reciprocal mappings and the presence of every referenced test module. Scenario execution remains pending.
+
+No invitations or release. Proposed targets await review. Mocked providers only, CI frozen, full regression and integrity execution deferred to G. No runtime, database or infrastructure changes. Await founder approval before B.

@@ -16,7 +16,7 @@ Ghana-first traditional market commerce: independent seller pricing, coordinated
 | MD10 | Market intelligence; validated observations and daily briefings |
 | MD11 | [Unified assistant](MD11_UNIFIED_LUMI.md); scoped orchestration and policy tests |
 | MD12 | Role-specific assistant tools; confirmation and injection tests |
-| MD13 | Private alpha; critical E2E, security and operational readiness |
+| MD13 | [Private alpha](MD13_PRIVATE_ALPHA.md) · critical E2E, security and operational readiness |
 | MD14 | Ghana pilot; real transactions after provider/compliance approval |
 | MD15 | Commercial launch; founder go/no-go and operational evidence |
 | MD16 | Advanced AI, voice and predictive intelligence |
