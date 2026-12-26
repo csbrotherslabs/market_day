@@ -43,6 +43,12 @@ class SeededMarketplaceBudgetTests(TestCase):
         from django.core.management import call_command
         from django.test import override_settings
 
+        # Transactional tests may have flushed the migration-seeded country in a reused test DB.
+        from core_app.models import Country, Currency
+        currency, _ = Currency.objects.get_or_create(code="GHS", defaults={"minor_units": 2})
+        Country.objects.get_or_create(code="GH", defaults={
+            "name": "Ghana", "currency": currency, "timezone": "Africa/Accra",
+        })
         output = StringIO()
         with patch.dict("os.environ", {"DJANGO_ENV": "development"}), override_settings(DJANGO_ENV="development", DEBUG=True):
             call_command("seed_marketplace_demo", confirm_demo_database=True, stdout=output)

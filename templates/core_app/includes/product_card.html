@@ -1,6 +1,6 @@
 <article class="md-product-card">
   {% if not comparison_view %}<div class="md-product-media">
-    {% if product.approved_image %}<img loading="lazy" decoding="async" src="{{ product.approved_image.url }}" alt="Representative image of {{ product.name }}">{% else %}<div class="md-product-placeholder"><i class="fa-solid fa-basket-shopping"></i></div>{% endif %}
+    {% if product.approved_image %}<img width="320" height="320" loading="lazy" decoding="async" src="{{ product.approved_image.url }}" alt="Representative image of {{ product.name }}">{% else %}<div class="md-product-placeholder"><i class="fa-solid fa-basket-shopping"></i></div>{% endif %}
     {% if is_sponsored_collection or product.promoted %}<span class="md-sponsored-badge">Sponsored</span>{% endif %}
   </div>{% endif %}
   <div class="md-product-content">
@@ -11,7 +11,7 @@
       <div class="md-price-saving"{% if not product.has_discount %} aria-hidden="true"{% endif %}>{% if product.has_discount %}<del>GH₵{{ product.price }}</del>{% if product.discount_percentage %}<span class="md-discount">{{ product.discount_percentage }}% OFF</span>{% endif %}{% endif %}</div>
     </div>
     <div class="md-seller-panel">
-      <div class="md-seller-avatar">{% if product.seller.seller_photo %}<img src="{{ product.seller.seller_photo.url }}" alt="" width="32" height="32" loading="lazy">{% elif product.seller.user.profile.profile_image %}<img src="{{ product.seller.user.profile.profile_image.url }}" alt="" width="32" height="32" loading="lazy">{% else %}<i class="fa-solid fa-user" aria-hidden="true"></i>{% endif %}</div>
+      <div class="md-seller-avatar">{% if request.COOKIES.md_lite == "1" %}<span aria-hidden="true">●</span>{% elif product.seller.seller_photo %}<img src="{{ product.seller.seller_photo.url }}" alt="" width="32" height="32" loading="lazy">{% elif product.seller.user.profile.profile_image %}<img src="{{ product.seller.user.profile.profile_image.url }}" alt="" width="32" height="32" loading="lazy">{% else %}<i class="fa-solid fa-user" aria-hidden="true"></i>{% endif %}</div>
       <div class="md-seller-copy">
         <div class="md-store-identity">{% if product.store %}<a class="md-shop-link" title="{{ product.store.name }}" href="{% url 'public_storefront' product.store.id %}">{{ product.store.name }}</a>{% else %}<span>{{ product.seller.stall_name|default:"Seller" }}</span>{% endif %}{% if product.seller.user.profile.is_verified %}<span class="md-verified" title="Verified seller" aria-label="Verified seller"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span>{% endif %}</div>
         <div class="md-seller-rating">{% if product.seller.rating_avg > 0 %}<i class="fa-solid fa-star" aria-hidden="true"></i> <span aria-label="Seller rating {{ product.seller.rating_avg }} out of 5">{{ product.seller.rating_avg|floatformat:1 }}</span>{% else %}<span>Not yet rated</span>{% endif %}</div>

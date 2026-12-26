@@ -2,7 +2,7 @@ document.querySelectorAll('.md-animated-rail').forEach(rail => {
   const section = rail.closest('section');
   const toggle = section.querySelector('[data-rail-toggle]');
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let paused = reduced.matches, hovering = false;
+  let paused = reduced.matches || document.documentElement.classList.contains("md-lite"), hovering = false;
   function move(direction) {
     const max = rail.scrollWidth - rail.clientWidth;
     if (max <= 1) return;
@@ -19,5 +19,10 @@ document.querySelectorAll('.md-animated-rail').forEach(rail => {
   section.addEventListener('mouseleave', () => hovering = false);
   rail.addEventListener('pointerdown', () => { paused = true; label(); });
   reduced.addEventListener('change', () => { if (reduced.matches) { paused = true; label(); } });
-  setInterval(() => { if (!paused && !hovering && !document.hidden && !section.contains(document.activeElement)) move(1); }, 4500);
+  document.addEventListener("md-lite", () => { paused = true; label(); });
+  let visible = true;
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; }).observe(rail);
+  }
+  setInterval(() => { if (visible && !paused && !hovering && !document.hidden && !section.contains(document.activeElement)) move(1); }, 4500);
 });

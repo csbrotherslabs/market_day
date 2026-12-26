@@ -8,6 +8,7 @@
   root?.addEventListener('click', event => {
     const button = event.target.closest('[data-step]');
     if (!button || pending) return;
+    if (!navigator.onLine) { feedback.textContent = "You are offline. Quantity unchanged."; feedback.focus(); return; }
     const form = button.closest('form');
     const input = form.elements.qty;
     try {
@@ -31,8 +32,10 @@
     controls.forEach(control => { control.disabled = true; });
     root.setAttribute('aria-busy', 'true');
     feedback.textContent = 'Updating cart…';
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
     try {
-      const response = await fetch(form.action, {method: 'POST', body: data,
+      const response = await fetch(form.action, {signal: controller.signal, method: 'POST', body: data,
         credentials: 'same-origin', headers: {'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'}});
       if (response.redirected || !response.headers.get('content-type')?.includes('application/json')) throw Error();
       const result = await response.json();
@@ -49,6 +52,7 @@
       feedback.textContent = 'Unable to confirm the update. Reload the cart to check its current state before trying again.';
       feedback.focus({preventScroll:true});
     } finally {
+      clearTimeout(timeout);
       controls.forEach((control, index) => { control.disabled = states[index]; });
       root.removeAttribute('aria-busy');
       pending = false;
@@ -67,11 +71,13 @@
   checkout?.addEventListener('submit', event => {
     if (event.submitter?.name === 'action') return;
     const button = checkout.querySelector('[data-place-order]');
+    if (button.disabled) { event.preventDefault(); return; }
+    button.dataset.original = button.textContent.trim();
     button.disabled = true;
     button.textContent = 'Placing order…';
   });
   window.addEventListener('pageshow', () => {
     const button = checkout?.querySelector('[data-place-order]');
-    if (button?.disabled && !button.hasAttribute('data-coverage-blocked')) { button.disabled = false; button.textContent = 'Place order'; }
+    if (button?.disabled && !button.hasAttribute('data-coverage-blocked')) { button.disabled = false; if (button.dataset.original) button.textContent = button.dataset.original; }
   });
 })();

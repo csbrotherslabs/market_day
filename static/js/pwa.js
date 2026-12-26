@@ -1,5 +1,5 @@
 (() => {
-  const main = document.getElementById('mainContent');
+  const main = document.getElementById('mainContent') || document.getElementById('lumiMain');
   if (!main) return;
   const tools = document.createElement('div');
   tools.className = 'md-pwa-tools';

@@ -21,11 +21,12 @@ class PWATests(SimpleTestCase):
         self.assertContains(response, "credentials: 'omit'")
         self.assertContains(response, "request.method !== 'GET'")
         self.assertContains(response, "fetch(request, {cache: 'no-store'})")
-        self.assertContains(response, "market-day-offline-v2")
+        self.assertContains(response, "market-day-offline-v3")
         self.assertNotContains(response, "addEventListener('sync'")
         offline = self.client.get(reverse("pwa_offline"))
         self.assertEqual(offline["X-Market-Day-Public"], "offline-v1")
         self.assertContains(offline, "You're offline")
+        self.assertContains(offline, "Nothing will be resent automatically")
         self.assertNotContains(offline, "csrfmiddlewaretoken")
         self.assertEqual(self.client.post(reverse("pwa_offline")).status_code, 405)
 

@@ -1,9 +1,15 @@
 {% extends "sellers_app/workspace_base.html" %}
 {% block title %}Order #{{ order.pk }} · Seller workspace{% endblock %}
 {% block seller_content %}
+<div class="md-with-queue">
+<nav class="md-inbox" aria-label="Incoming orders"><strong>Incoming orders</strong>
+<a aria-current="page" href="{% url 'seller_order_detail' order.pk %}">#{{ order.pk }} · Selected</a>
+{% for row in incoming %}<a href="{% url 'seller_order_detail' row.pk %}">#{{ row.pk }} · {{ row.created_at|date:"M j, H:i" }}</a>{% endfor %}
+<a href="{% url 'seller_orders' %}?status=incoming">View queue →</a></nav>
 <div class="md-order-page">
 <a class="shop-secondary md-back" href="{% url 'seller_orders' %}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to orders</a>
 <header class="shop-heading md-order-heading"><div><h1>Order #{{ order.pk }}</h1><p>{{ order.created_at|date:"M j, Y · H:i" }}{% if seller_group %} · Seller order #{{ seller_group.pk }}{% endif %}</p></div><span class="md-order-badge" data-status="{{ order.status }}">{{ order.get_status_display }}</span></header>
+{% if order.financial_version %}<p class="md-tag" role="status">{% if payment_verified %}Payment verified{% else %}Waiting for verified payment{% endif %}</p>{% endif %}
 {% if fulfillment_progress %}{% include "core_app/includes/fulfillment_party_progress.html" with progress=fulfillment_progress %}{% endif %}
 {% if procurement_progress %}{% include "core_app/includes/procurement_party_progress.html" with progress=procurement_progress party="SELLER" %}{% endif %}
 <section class="shop-panel md-tracking-panel">
@@ -29,5 +35,5 @@
     {% if can_cancel %}<details class="md-cancel-details"><summary>Cancellation options</summary><p>Pre-QA cancellation cancels the entire order and releases actual reservations. It does not issue a refund.</p><form method="post" class="seller-action-stack">{% csrf_token %}{% include "sellers_app/includes/order_action_tokens.html" %}<button class="shop-secondary md-cancel-button" name="action" value="cancel">Cancel order</button></form></details>{% endif %}
   </section>
 </aside></div>
-</div>
+</div></div>
 {% endblock %}

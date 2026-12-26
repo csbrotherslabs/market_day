@@ -51,5 +51,12 @@ class MD8CommunicationBrowserAcceptance(StaticLiveServerTestCase):
                                     expect(page.get_by_role("heading",name=heading,exact=True)).to_be_visible(timeout=4000)
                                     self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"),width+1)
                                     self.assertEqual(page.locator("body").evaluate("(el)=>el.classList.contains('light')"),theme=="light")
+                    if label == "buyer":
+                        page.locator("[data-review-message]").fill("Synthetic review")
+                        button = page.get_by_role("button", name="Review reply")
+                        button.click()
+                        self.assertTrue(page.get_by_text("Draft only.", exact=False).is_visible())
+                        page.locator("[data-review-message]").fill("Revised draft")
+                        self.assertTrue(button.is_visible())
                     context.close()
             finally:browser.close()

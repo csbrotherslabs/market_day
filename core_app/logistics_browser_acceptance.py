@@ -17,6 +17,7 @@ class LogisticsBrowserAcceptance(StaticLiveServerTestCase):
         e.TrackingTests.setUpTestData.__func__(type(self))
         e.TrackingTests.depart(self)
         backend=e.FakeStore()
+        assignment_id = self.order.deliveryassignment.pk
         with patch("core_app.delivery_tracking.store",return_value=backend):
             nonce=tracking.start(self.driver,self.order.pk,"browser",True,True)["session"]
             tracking.ingest(self.driver,self.order.pk,"browser",e.TrackingTests.sample(self,nonce))
@@ -49,6 +50,18 @@ class LogisticsBrowserAcceptance(StaticLiveServerTestCase):
                             if name!="driver_navigation":
                                 page.get_by_role("button",name="Zoom in").click()
                                 page.get_by_role("button",name="Fit view").click()
+                            else:
+                                page.locator("#md13-driver-map .md7-map-marker").first.wait_for()
+                                page.locator('[data-map-action="in"]').click()
+                                page.locator('[data-map-action="reset"]').click()
+                                page.goto(self.live_server_url + reverse("driver_assignment_detail",
+                                          args=[assignment_id]))
+                                parked = page.locator("[data-parked]")
+                                self.assertTrue(page.locator("#recipient").is_disabled())
+                                parked.check()
+                                self.assertTrue(page.locator("#recipient").is_enabled())
+                                parked.uncheck()
+                                self.assertTrue(page.locator("#recipient").is_disabled())
                         context.close()
                 finally:
                     browser.close()

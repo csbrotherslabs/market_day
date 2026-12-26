@@ -50,6 +50,8 @@
    if(status)status.textContent='Loading…';
    old?.setAttribute('aria-busy','true');
    job?.abort();const ctl=job=new AbortController();
+   let timeout=false;
+   const deadline=setTimeout(()=>{timeout=true;ctl.abort()},20000);
    try{
     const res=await fetch(url,{method:body?'POST':'GET',body,cache:'no-store',signal:ctl.signal,redirect:'manual'});
     if(!res.ok){if([0,403,404].includes(res.status)){clear();return}throw Error()}
@@ -61,14 +63,14 @@
     ready();
     if(body)root().querySelector('section').focus();
    }catch(e){
-    if(ctl.signal.aborted)return;
+    if(ctl.signal.aborted && !timeout)return;
     if(!old){location.assign(url);return}
     old.removeAttribute('aria-busy');
     if(old.querySelector('[name=ticket],[data-deadline]')){clear();return}
     status.textContent='Unable to refresh. Check your history before resending. ';
     const retry=document.createElement('button');retry.type='button';retry.textContent='Reload chat';
     retry.onclick=()=>load(old.querySelector('.expand').href);status.append(retry);
-   }
+   }finally{clearTimeout(deadline)}
  }
  entry?.addEventListener('click',e=>{e.preventDefault();load(entry.href)});
  dock?.addEventListener('cancel',e=>{e.preventDefault();clear()});

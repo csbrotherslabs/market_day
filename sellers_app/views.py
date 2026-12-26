@@ -628,7 +628,9 @@ def order_detail(request, order_id):
             (item.line_total for item in items), Decimal("0")) and
         all(item.seller_order_id == group.pk for item in items) and
         (group.stage == "CANCELLED" or all(item.seller_stage == group.stage for item in items))))
-    can_act = open_order and group_consistent
+    from core_app.payments.checkout import funded
+    payment_verified = bool(order.financial_version and funded(order))
+    can_act = open_order and group_consistent and (not order.financial_version or payment_verified)
     own_stage = group.stage if group else ("PENDING" if pending else
         "CONFIRMED" if any(item.seller_stage == "CONFIRMED" for item in items) else "READY")
     from core_app.procurement_workspace import party_progress
@@ -637,7 +639,9 @@ def order_detail(request, order_id):
     return render(request, "sellers_app/order_detail.html", {
         "procurement_progress":procurement_progress,
         "fulfillment_progress":fulfillment_progress(order),
-        "order": order, "seller_items": items, "seller_group": group,
+        "order": order, "seller_items": items, "seller_group": group, "payment_verified": payment_verified,
+        "incoming": seller_order_filters(orders_for(seller_profile), "incoming").exclude(
+            pk=order.pk).values("pk", "created_at")[:5],
         "own_value": group.subtotal if group else sum((item.line_total for item in items), Decimal("0")),
         "can_confirm": can_act and (group.stage == "PENDING" if group else pending),
         "can_handoff": can_act and (group.stage == "CONFIRMED" if group else ((not pending or order.status == "SELLER_CONFIRMED") and any(item.seller_stage != "READY" for item in items))),

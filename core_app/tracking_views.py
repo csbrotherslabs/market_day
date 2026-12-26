@@ -20,7 +20,14 @@ def driver_page(request, order_id):
     if not request.user.is_authenticated:
         raise PermissionDenied
     order, d = tracking.driver_context(request.user, order_id)
-    return render(request, "core_app/tracking_driver.html", {"order": order, "destination": order.destination_snapshot,
+    from core_app.delivery_zones import valid_destination
+    dest = order.destination_snapshot
+    preview = {}
+    if valid_destination(dest, order.market_id):
+        preview["destination"] = [float(dest["latitude"]), float(dest["longitude"])]
+        if order.market.latitude is not None and order.market.longitude is not None:
+            preview["market"] = [float(order.market.latitude), float(order.market.longitude)]
+    return render(request, "core_app/tracking_driver.html", {"preview": preview, "order": order, "destination": order.destination_snapshot,
         "tracking_enabled": tracking.enabled(), "dispatch": d, "communication": logistics.communication_panel(request.user, order, "DRIVER")})
 
 

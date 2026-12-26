@@ -13,6 +13,8 @@
   <link rel="stylesheet" href="{% static 'css/identity.css' %}">
   <link rel="stylesheet" href="{% static 'css/md8-communications.css' %}">
   <script defer src="{% static 'js/app.js' %}"></script>
+  <link rel="stylesheet" href="{% static 'css/md13.css' %}">
+  <script defer src="{% static 'js/md13.js' %}"></script>
   <script defer src="{% static 'js/pwa.js' %}"></script>
 </head>
 <body class="identity-body light">
@@ -25,6 +27,7 @@
   </div>
 </header>
 <main class="identity-main" id="mainContent" tabindex="-1">
+{% include "components/rehearsal.html" %}
   {% if messages %}<div class="identity-messages" role="status" aria-live="polite">{% for message in messages %}<div class="identity-notice {{ message.tags }}">{{ message }}</div>{% endfor %}</div>{% endif %}
   {% block content %}{% endblock %}
 </main>

@@ -30,7 +30,7 @@ def holding(task):
 def line_summary(task):
     """Pending/rejected observations are not verified quantities or physical custody."""
     entries = []
-    for line in task.lines.select_related("order_item").order_by("pk").annotate(
+    for line in task.lines.select_related("order_item__product__catalog").order_by("pk").annotate(
         observed=Sum("receipt_lines__quantity"),
         verified=Sum("receipt_lines__quantity", filter=Q(receipt_lines__receipt__review__decision="VERIFIED")),
         variance_count=Count("receipt_lines", filter=~Q(receipt_lines__unit_price=F("order_item__unit_price")))):

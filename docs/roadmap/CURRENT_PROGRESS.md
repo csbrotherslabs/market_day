@@ -681,3 +681,9 @@ Founder approved C at ec82f88e3839bfb62d13e4ded6bf38419b617843. Eight paired des
 | 8 · Lumi | Task list, chat and basket | Inline editable draft | Keep estimates visibly provisional until explicit user confirmation |
 
 The mock basket, delivery fee, timings, route and images are illustrative. Use authoritative application records for prices, times and permissions. Retain existing role navigation, Lumi entry points, dark theme support and a visible test-mode indicator on mobile as well as desktop. Validate at the seven planned widths and on devices after approval. Alpha closed, mocked providers only, Pillow and PostGIS mandatory, CI frozen, no merge.
+
+## MD13 D.2–D.10 · Responsive implementation
+
+Founder approved all eight D.1 concepts and recommendations at 07106c631e566a55b753d81a17fdc8ded9750715. [Experience changes and qualification boundaries](../architecture/MD13_EXPERIENCE.md). Focused PostgreSQL and Chromium checks passed across the eight workflows, including scoped seller and support queues, driver controls, seeded marketplace performance limits, the funded journey, three-session concurrency smoke and same-session contention. The home, cart and checkout matrix passed 42 width/theme combinations. Verified public-only offline fallback and no replay. The seeded budget fixture now restores Ghana reference data when transaction tests have flushed a reused database. Django system checks, JavaScript syntax and whitespace checks passed.
+
+No physical-device certification, full regression, sustained load or CI in D. Leave alpha closed and providers mocked. Retain Pillow and PostGIS as mandatory release gates. No merge. Await founder review before E.

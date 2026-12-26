@@ -1,5 +1,7 @@
 {% load static %}<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Lumi · Market Day</title><link rel="stylesheet" href="{% static 'css/lumi.css' %}"><script defer src="{% static 'js/lumi.js' %}"></script></head>
+<title>Lumi · Market Day</title><link rel="stylesheet" href="{% static 'css/lumi.css' %}"><script defer src="{% static 'js/pwa.js' %}"></script><script defer src="{% static 'js/lumi.js' %}"></script><link rel="stylesheet" href="{% static 'css/md13.css' %}">
+<script defer src="{% static 'js/md13.js' %}"></script>
+</head>
 <body class="lumiPage"><form id="lumi" action="{% url 'lumi_workspace' %}" method="post" autocomplete="off" data-role="{{ role }}" class="{% if brief %}brief{% endif %}" data-expiry="{{ active.expires_at|date:'c' }}">
 {% csrf_token %}<input type="hidden" name="guard" value="{{ guard }}"><input type="hidden" name="chat" value="{{ chat|default:'' }}">
 <button hidden name="action" value="ask">Ask</button>
@@ -10,8 +12,8 @@
 <h4>Recent & archived</h4>
 {% for row,label,terms in history %}<a data-chat="{{ terms }}" href="?chat={{ row.pk }}" {% if row.pk == chat %}aria-current="page"{% endif %}>{{ label }} · {{ row.expires_at|timeuntil }} left {% if row.archived %}(archived){% endif %}</a>{% empty %}No recent chats{% endfor %}
 <p>{{ role|title }} workspace</p><a href="{% url workspace_home %}">← Return to workspace</a></nav>
-<main>
-<header><button type="button" data-toggle="nav" aria-label="Chat history">☰</button><strong><span>✦</span> Lumi</strong><small>{{ role|title }} · Demo</small>
+<main id="lumiMain" tabindex="-1">
+<header><button type="button" data-toggle="nav" aria-label="Chat history">☰</button><strong><span>✦</span> Lumi</strong><small>{{ role|title }} · Test mode</small>
 <button type="button" data-toggle="aside" aria-label="Chat settings">⚙</button><a class="expand" aria-label="Expand Lumi" href="{% url 'lumi_workspace' %}{% if chat %}?chat={{ chat }}{% endif %}">↗</a><a data-close aria-label="Close Lumi" href="{% url workspace_home %}">×</a></header>
 <section {% if panel_action or incoming %}data-panel{% endif %} tabindex="-1" aria-label="Conversation" aria-live="polite">
 {% if role == "DRIVER" %}<p class="warn">Park safely before using Lumi.</p>{% endif %}

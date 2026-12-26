@@ -1,5 +1,5 @@
 // Deliberately cache only the anonymous, self-contained offline document.
-const CACHE = 'market-day-offline-v2';
+const CACHE = 'market-day-offline-v3';
 const OFFLINE = '/pwa/offline/';
 self.addEventListener('install', event => {
   event.waitUntil((async () => {

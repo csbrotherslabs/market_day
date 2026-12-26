@@ -11,7 +11,9 @@
   <meta name="theme-color" content="#08643d">
   <link rel="apple-touch-icon" href="{% url 'pwa_icon' 192 %}">
   <link rel="stylesheet" href="{% static 'css/design-system.css' %}">
-{% block extra_head %}{% endblock %}</head>
+{% block extra_head %}{% endblock %}<link rel="stylesheet" href="{% static 'css/md13.css' %}">
+<script defer src="{% static 'js/md13.js' %}"></script>
+</head>
 <body>
   <a class="md-skip-link" href="#mainContent">Skip to content</a>
   <div class="app-shell" id="appShell">
@@ -42,6 +44,7 @@
     </aside>
 
     <main class="main" id="mainContent" tabindex="-1">
+      {% include "components/rehearsal.html" %}
       <div class="topbar">
         <div class="topbar-left">
           <button class="icon-btn" id="collapseBtn" aria-controls="mobileSidebar" aria-label="Toggle navigation">☰</button>

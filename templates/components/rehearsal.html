@@ -1,0 +1,5 @@
+{% if md_rehearsal %}
+<div class="md-rehearsal"><span class="md-tag">Test mode</span>
+<span>{% if active_role %}{{ active_role_label }} · {% endif %}No live payments</span>
+<button hidden type="button" data-lite aria-pressed="false">Save data</button></div>
+{% endif %}

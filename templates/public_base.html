@@ -5,6 +5,8 @@
 <link rel="apple-touch-icon" href="{% url 'pwa_icon' 192 %}">
 <link rel="stylesheet" href="{% static 'css/styles.css' %}"><link rel="stylesheet" href="{% static 'css/design-system.css' %}"><link rel="stylesheet" href="{% static 'css/public-market.css' %}">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+<link rel="stylesheet" href="{% static 'css/md13.css' %}">
+<script defer src="{% static 'js/md13.js' %}"></script>
 </head><body class="public-market light">
 <a class="md-skip-link" href="#mainContent">Skip to content</a>
 <header class="public-header"><div class="public-header-inner">
@@ -13,6 +15,7 @@
 <button type="button" class="icon-btn" id="themeToggle" aria-label="Toggle theme" aria-pressed="true">◐</button>
 </div></header>
 <main id="mainContent" class="public-main" tabindex="-1">
+{% include "components/rehearsal.html" %}
 {% if messages %}<div role="status" class="message-stack">{% for message in messages %}<div class="flash {{ message.tags }}">{{ message }}</div>{% endfor %}</div>{% endif %}
 {% block content %}{% endblock %}
 </main><nav class="public-bottom-nav" aria-label="Mobile shopping"><a href="{% url 'home' %}"{% if request.resolver_match.url_name == "home" %} aria-current="page"{% endif %}><i class="fa-solid fa-house" aria-hidden="true"></i>Home</a><a href="{% url 'product_collection' 'all' %}"{% if request.resolver_match.url_name == "product_collection" %} aria-current="page"{% endif %}><i class="fa-solid fa-table-cells" aria-hidden="true"></i>Browse</a><a href="{% url 'market_directory' %}"><i class="fa-solid fa-store" aria-hidden="true"></i>Markets</a>{% if user.is_authenticated %}{% if can_shop %}<a href="{% url 'buyer_cart' %}"><i class="fa-solid fa-cart-shopping" aria-hidden="true"></i>Cart</a>{% endif %}<a href="{% url workspace_home %}"><i class="fa-solid {% if workspace_links %}fa-briefcase{% else %}fa-user{% endif %}" aria-hidden="true"></i>{% if workspace_links %}Workspace{% else %}Account{% endif %}</a>{% else %}<a href="{% url 'login' %}"><i class="fa-solid fa-user" aria-hidden="true"></i>Sign in</a>{% endif %}</nav><footer class="public-footer"><strong>Market Day</strong><span>Ghana's local marketplace</span></footer>

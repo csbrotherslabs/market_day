@@ -107,7 +107,7 @@ def detail(request, task_id, operations=False):
     can_evidence=(not operations or can_exception or can_handoff or
         spending.scoped_markets(request.user,spending.VERIFY).filter(market_id=order.market_id).exists())
     summary=exceptions.line_summary(task) if can_evidence else [
-        {"line":line,"planned":line.order_item.qty_requested} for line in task.lines.select_related("order_item").order_by("pk")]
+        {"line":line,"planned":line.order_item.qty_requested} for line in task.lines.select_related("order_item__product__catalog").order_by("pk")]
 
     stage_label,next_step=workspace.STAGES[task.work_stage]
     return render(request,"core_app/procurement_detail.html",{

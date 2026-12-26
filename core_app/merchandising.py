@@ -52,11 +52,13 @@ def homepage_context(request):
         market__in=markets, products__in=products).distinct().select_related('market', 'seller').order_by('-created_at', '-pk')
     categories = list(Category.objects.filter(active=True, product__in=products).distinct().order_by('name')[:12])
     from .models import CatalogProduct
-    images = CatalogProduct.objects.filter(category__in=categories, active=True, image_approved=True).exclude(image='').order_by('category_id', 'pk')
-    by_category = {}
-    for item in images.iterator():
-        if item.category_id not in by_category:
-            by_category[item.category_id] = item.image
+    # Select just the first approved image per visible category, even on a large catalog.
+    images = CatalogProduct.objects.filter(
+        category__in=categories, active=True, image_approved=True
+    ).exclude(image='').annotate(
+        image_rank=Window(RowNumber(), partition_by=[F("category_id")], order_by=F("pk").asc())
+    ).filter(image_rank=1).only("category_id", "image")
+    by_category = {item.category_id: item.image for item in images}
     for category in categories:
         category.catalog_image = by_category.get(category.pk)
     from core_app.geo_discovery import rank_markets

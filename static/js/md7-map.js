@@ -47,6 +47,12 @@
     window.md7BuyerMap={update(data){map.setAreas(data&&["LIVE","NEARBY"].includes(data.state)&&valid(data.coarse_position)?
       [{point:data.coarse_position,label:"Driver area",area:true}]:[]);}};
   }
+  const driver = document.getElementById("md13-driver-map"), points = json("md13-points", {});
+  if (driver && valid(points.destination)) {
+    const markers = [{point:points.destination, label:"Delivery"}];
+    if (valid(points.market)) markers.push({point:points.market, label:"Market"});
+    grid(driver, markers);
+  }
   if(fleet) {
     const map=grid(fleet,zones.slice(0,50).map(zone=>({point:[zone.latitude,zone.longitude],label:zone.label})));
     window.md7FleetMap={update(rows){map.setAreas(rows.filter(row=>["LIVE","NEARBY"].includes(row.state)&&valid(row.coarse_position))

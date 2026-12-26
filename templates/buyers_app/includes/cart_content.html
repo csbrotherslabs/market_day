@@ -51,7 +51,7 @@
     {% if can_checkout %}
       {% include 'buyers_app/includes/summary_amounts.html' %}
       <p class="shop-muted">Stock and seller prices are rechecked when you place your order.</p>
-      <div class="shop-checkout-action"><span><small>Order total</small><strong>GH₵{{ total|floatformat:2 }}</strong></span><a class="shop-primary" href="{% url 'buyer_checkout' %}">Checkout <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div>
+      <div class="shop-checkout-action"><span><small>Delivery GH₵{{ delivery_fee|floatformat:2 }}</small><small>Order total</small><strong>GH₵{{ total|floatformat:2 }}</strong></span><a class="shop-primary" href="{% url 'buyer_checkout' %}">Checkout <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div>
     {% else %}
       <p class="shop-notice">Resolve the cart issues before proceeding to checkout.</p>
     {% endif %}

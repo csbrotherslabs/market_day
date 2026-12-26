@@ -4,8 +4,18 @@
 {% block driver_content %}
 <a class="shop-back" href="{% url 'driver_assignment_detail' dispatch.assignment_id %}">← Delivery workspace</a>
 <header class="shop-heading"><div><h1>Navigate to order #{{ order.pk }}</h1><p>{{ order.market.name }} · Active delivery</p></div></header>
-<div class="shop-stack">
+<div class="md-route"><span>Pickup · {{ order.market.name }}</span><span aria-hidden="true">→</span><strong>Delivery · {{ destination.label }}</strong></div>
+<div class="shop-stack md-route-tools">
 <section class="shop-panel driver-section"><h2>Confirmed delivery destination</h2>
+{% if preview %}
+{{ preview|json_script:"md13-points" }}
+<div id="md13-driver-map" class="md7-map" role="img" aria-label="Destination preview on a coordinate grid"></div>
+<div class="md7-map-toolbar"><button type="button" class="shop-secondary" data-map-action="out" aria-label="Zoom out">−</button>
+<button type="button" class="shop-secondary" data-map-action="in" aria-label="Zoom in">+</button>
+<button type="button" class="shop-secondary" data-map-action="reset">Reset</button><span data-map-scale></span></div>
+<p class="shop-muted">Simulated route preview · Reference points only. No street directions or live ETA.</p>
+<script defer src="{% static 'js/md7-map.js' %}"></script>
+{% endif %}
 <p>{{ destination.address|default:destination.label }}</p>
 {% if destination.digital_address %}<p>Digital address: {{ destination.digital_address }}</p>{% endif %}
 {% if destination.landmark %}<p>Landmark: {{ destination.landmark }}</p>{% endif %}

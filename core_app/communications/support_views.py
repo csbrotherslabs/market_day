@@ -109,5 +109,12 @@ def detail(request,case_id):
             "date":e.created_at,"body":support.message(e)} for e in case.events.order_by("revision")]
     except ValidationError:
         return HttpResponseBadRequest("Support conversation unavailable.")
-    return render(request,"core_app/support_detail.html",{"case":case,"entries":entries,"operations":ops,
+    inbox = support.visible(user, operations=True).filter(
+        market_id=case.market_id, status__in=("OPEN", "IN_REVIEW", "ESCALATED")
+    ).exclude(pk=case.pk).order_by("-updated_at").values("pk", "order_id", "category")[:5] if ops else []
+    # Only public milestones from the already scoped case. Never expose actor or proof.
+    timeline = case.order.lifecycle_events.filter(
+        to_status__in=("CREATED", "SELLER_CONFIRMED", "QA_PENDING", "QA_APPROVED", "DRIVER_ASSIGNED", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED")
+    ).only("to_status", "created_at").order_by("-revision")[:12]
+    return render(request,"core_app/support_detail.html",{"inbox":inbox,"timeline":timeline,"case":case,"entries":entries,"operations":ops,
         "actions":actions,"key":uuid4(),"take_only":actions==[("TAKE","Take case")]})

@@ -93,7 +93,7 @@ def global_ui_context(request):
         from core_app.cart import read_cart
         cart_count = len(read_cart(request).items)
     from .lumi.config import enabled as lumi_enabled, suspended
-    return {'show_lumi': lumi_enabled() and bool(settings.MD11_CONTEXT_KEY) and active_role in ('BUYER','SELLER','DRIVER','ERRAND','QA','ADMIN_STAFF') and not suspended(request.user.pk), 'global_markets': markets, 'cart_count': cart_count, 'workspace_links': workspace_links, 'workspace_home': workspace_home, 'active_role': active_role,
+    return {'md_rehearsal': settings.DJANGO_ENV in ('development', 'test', 'alpha'), 'show_lumi': lumi_enabled() and bool(settings.MD11_CONTEXT_KEY) and active_role in ('BUYER','SELLER','DRIVER','ERRAND','QA','ADMIN_STAFF') and not suspended(request.user.pk), 'global_markets': markets, 'cart_count': cart_count, 'workspace_links': workspace_links, 'workspace_home': workspace_home, 'active_role': active_role,
             'md7_locations_enabled': settings.DJANGO_ENV in ('development', 'test'), 'ops_permissions': ops_permissions, 'active_role_label': labels.get(active_role, 'No active workspace'), 'can_shop': can_shop,
             'finance_navigation':finance_navigation,'communication_preview':communication_preview, 'support_preview':support_preview, 'workspace_options': [(key, label) for key, label in Profile.ROLE_CHOICES if key in roles], **location}
 

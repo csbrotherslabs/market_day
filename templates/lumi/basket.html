@@ -10,7 +10,7 @@
 <button type="button" data-adjust="1" aria-label="Increase {{ line.name }}">＋</button></div>{% endif %}
 {% for offer in line.offers %}<div>{{ offer.store }} · GH₵{{ offer.unit_price }}/{{ offer.unit }} <b>GH₵{{ offer.subtotal }}</b>
 <button name="action" data-choice="{{ offer.offer }}" data-amount="{{ line.quantity|unlocalize }}" value="panel.add">Review addition</button></div>{% endfor %}</article>{% endfor %}
-{% if v.plan.total != None %}<article class="launch"><h3>Lowest available combination</h3>Items GH₵{{ v.plan.subtotal }} · Estimated delivery GH₵{{ v.plan.delivery_fee }}
+{% if v.plan.total != None %}<article class="launch md-draft"><span class="md-tag">Draft · Nothing ordered</span><h3>Lowest available combination</h3>Items GH₵{{ v.plan.subtotal }} · Estimated delivery GH₵{{ v.plan.delivery_fee }}
 <div>Total <b>GH₵{{ v.plan.total }}</b></div>
 {% if v.plan.budget != None %}{% if v.plan.budget %}<progress aria-label="Budget used" max="{{ v.plan.budget|unlocalize }}" value="{{ v.plan.total|unlocalize }}"></progress>{% endif %}GH₵{{ v.plan.remaining }} remaining {% if not v.plan.affordable %}· Over budget{% endif %}{% endif %}
 <p>Estimate for this list only. Delivery is recalculated for your full cart.</p></article>{% endif %}{% endif %}
