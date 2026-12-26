@@ -122,6 +122,18 @@ jobs:
           python manage.py check_market_intelligence
           python manage.py check_lumi_foundation
           python manage.py check_lumi_tasks
+      - name: Integrated MD13 evidence, escalation and session isolation
+        env:
+          MD8_COMMUNICATION_MODE: mock
+          MD8_DAILY_ATTEMPT_LIMIT: "100"
+          MD9_PAYMENT_MODE: mock
+          MD9_MOCK_ATTEMPT_LIMIT: "100"
+        run: |
+          for key in MD8_PHONE_INDEX_KEY MD8_PHONE_ENCRYPTION_KEY MD8_OTP_KEY MD8_WEBHOOK_KEY MD8_SUPPORT_KEY MD11_CONTEXT_KEY; do
+            export "$key=$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
+          done
+          python manage.py check_md13_integrity
+          python manage.py test core_app.md13_capacity --noinput
       - name: Explicit mock financial configuration integrity
         env:
           MD9_PAYMENT_MODE: mock
@@ -172,9 +184,26 @@ jobs:
           core_app.md10_browser_acceptance
           core_app.lumi_browser_acceptance
           core_app.md12_browser_acceptance
+          core_app.md13_browser_acceptance
           --noinput
       - name: Mocked Mapbox overlay contract
         run: node --test core_app/tests/js/test_md7_mapbox_overlay.cjs
       - name: Dependency vulnerability audit
         if: ${{ !cancelled() }}
         run: python -m pip_audit --progress-spinner off
+
+  spatial:
+    name: Mandatory PostGIS qualification
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: python -m pip install -r requirements.txt
+      - run: sh scripts/md13_spatial.sh

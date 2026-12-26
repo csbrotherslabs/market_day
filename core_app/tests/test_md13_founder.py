@@ -4,11 +4,13 @@ from threading import Barrier
 from unittest import skipUnless
 from unittest.mock import patch
 
+from django.core.management import CommandError
 from django.core.exceptions import PermissionDenied
 from django.db import DatabaseError, connection, connections, transaction
 from django.test import TransactionTestCase, override_settings
 
 from core_app import md13_founder as f
+from core_app.management.commands.check_md13_integrity import check_history, check_guard
 from core_app.communications.phone_crypto import normalize_phone
 from core_app.communications.phone_identity import _key
 from core_app.test_md12_operations import MOCK
@@ -91,6 +93,12 @@ class FounderTests(TransactionTestCase):
     def test_review(self):
         args = (self.run_id, self.actor)
         with self.assertRaises(PermissionDenied):
+            f.record(*args, "T01", "passed", "0" * 64)
+        self.bind()
+        f.redeem(self.run_id, self.session, make_claim().user)
+        f.contain(*args, "removed")
+        f.append(f.Event.objects.get(kind="opened"), "simulated")
+        with self.assertRaises(PermissionDenied):
             f.record(*args, "T02", "passed", "1" * 64)
         f.record(*args, "T01", "defect", "1" * 64, "P0")
         with self.assertRaises(PermissionDenied):
@@ -99,6 +107,7 @@ class FounderTests(TransactionTestCase):
         f.record(*args, "T01", "retested", "3" * 64)
         for scenario in f.SCENARIOS:
             f.record(*args, scenario, "passed", f.digest(scenario))
+        self.assertEqual(check_history(f.Event.objects.order_by("pk").iterator()), 15)
         self.assertIsNone(f.score(self.run_id)["next"])
         self.assertFalse(f.score(self.run_id)["admission"])
         with self.assertRaises(DatabaseError), transaction.atomic():
@@ -133,3 +142,15 @@ class FounderTests(TransactionTestCase):
         with override_settings(MD13_REHEARSAL=False):
             with self.assertRaises(PermissionDenied):
                 self.bind()
+
+    def test_independent_history_audit(self):
+        check_guard()
+        f.append(f.Event.objects.get(kind="opened"), "passed", scenario="T01", digest="f" * 64)
+        with self.assertRaises(CommandError):
+            check_history(f.Event.objects.order_by("pk").iterator())
+        with transaction.atomic():
+            with connection.cursor() as cursor:
+                cursor.execute("ALTER TABLE core_app_rehearsalevent DISABLE TRIGGER md13_event_guard")
+            with self.assertRaises(CommandError):
+                check_guard()
+            transaction.set_rollback(True)

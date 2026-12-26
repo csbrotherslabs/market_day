@@ -147,6 +147,7 @@ def record(run, actor, scenario, decision, evidence, severity=""):
     root, rows = locked(run)
     operator(actor)
     require(actor.pk == root.actor_id and scenario in SCENARIOS and re.fullmatch("[0-9a-f]{64}", evidence))
+    require(rows.filter(kind="simulated").exists())
     states = progress(rows)
     require(scenario == next((s for s in SCENARIOS if states[s] != "passed"), None))
     allowed = {"pending": ("passed", "defect"), "defect": ("fixed",),

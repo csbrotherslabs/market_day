@@ -96,6 +96,9 @@ def simulate(catalog):
             account.set_unusable_password()
             account.save(update_fields=["password"])
     f.append(f.Event.objects.get(run=run, kind="opened"), "simulated")
+    from .check_md13_integrity import check_guard, check_history
+    check_guard()
+    f.require(check_history(f.Event.objects.order_by("pk").iterator()) == 0)
     return dict(f.score(run), images=69, offers=Product.objects.count(),
                 roles=sorted(set(RoleGrant.objects.values_list("role", flat=True))),
                 accounts=User.objects.count(), synthetic=True, membership="removed")

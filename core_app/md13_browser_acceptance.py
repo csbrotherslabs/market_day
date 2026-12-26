@@ -37,7 +37,13 @@ class RehearsalBrowser(StaticLiveServerTestCase):
                             self.assertGreaterEqual(page.locator("[data-lite]").bounding_box()["height"], 44)
                             if width <= 700 and name != "home":
                                 self.assertIn("Delivery GH₵", page.locator(".shop-checkout-action").inner_text())
-            page.locator("[data-lite]").click()
+            # Keyboard operation at doubled root text size with reduced motion.
+            page.add_style_tag(content="html { font-size: 200% !important; }")
+            button = page.get_by_role("button", name="Save data")
+            button.focus()
+            self.assertTrue(button.evaluate("el => document.activeElement === el"))
+            page.keyboard.press("Space")
+            self.assertEqual(page.get_by_role("button", name="Data saver on").get_attribute("aria-pressed"), "true")
             page.goto(base + reverse("buyer_cart"))
             self.assertEqual(page.locator("[data-lite]").get_attribute("aria-pressed"), "true")
             cached = page.evaluate("""async () => (await Promise.all((await caches.keys()).map(async k =>
