@@ -2026,3 +2026,26 @@ from core_app.intelligence.evidence import ReferenceSnapshot, ReferenceMember, R
 from core_app.intelligence.briefing_models import PriceWatch, MorningEdition, EditionItem, BriefingPage, MorningDigest, DigestItem  # noqa: E402,F401
 from core_app.lumi.evidence import LumiRequest, LumiExecution  # noqa: E402,F401
 from core_app.lumi.memory import LumiMemory  # noqa: E402,F401
+
+
+class LumiTaskEvent(models.Model):
+    """Append-only task stream. No dependency on erasable conversation rows."""
+    task = models.UUIDField()
+    sequence = models.PositiveSmallIntegerField()
+    actor = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    conversation = models.UUIDField()
+    action = models.CharField(max_length=40)
+    version = models.CharField(max_length=64)
+    payload_hash = models.CharField(max_length=64)
+    state = models.CharField(max_length=24)
+    completed = models.PositiveSmallIntegerField(default=0)
+    expires_at = models.DateTimeField(db_index=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    seal = models.CharField(max_length=64)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["task", "sequence"], name="md12_stream_position"),
+            models.CheckConstraint(condition=models.Q(sequence__lte=20, completed__lte=5),
+                                   name="md12_plan_bounds"),
+        ]

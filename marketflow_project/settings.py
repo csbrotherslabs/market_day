@@ -260,3 +260,7 @@ from core_app.lumi.config import load as load_lumi_config
 MD11_LUMI_MODE, MD11_LUMI_STOP = load_lumi_config(DJANGO_ENV, os.environ)
 MD11_CONTEXT_KEY = os.environ.get("MD11_CONTEXT_KEY", "")
 MD11_SUSPENDED_USERS = os.environ.get("MD11_SUSPENDED_USERS", "")
+
+# Explicitly isolated fixture databases only. MD11 switches also apply.
+MD12_SYNTHETIC = DJANGO_ENV in ("development", "test") and os.environ.get("MD12_SYNTHETIC") == "1"
+MD12_SUSPEND = tuple(os.environ.get("MD12_SUSPEND", "").split(","))

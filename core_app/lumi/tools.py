@@ -218,3 +218,59 @@ def execute(actor, channel, identifier, name, args, *, key, session=None):
                 _event(user, grant, key, "failed", label)
     require(result is not None)
     return result
+
+
+@dataclass(frozen=True)
+class TaskCapability:
+    resource: Capability
+    tier: int
+    inputs: tuple
+    requires: tuple
+    output: str = "receipt"
+    version: int = 1
+    limit: int = 1
+
+    @property
+    def confirmation(self):
+        return self.tier in (3, 4)
+
+
+# Each registered intent has exactly one linear plan. No user-supplied edges.
+_STEPS = ("guide", "inspect", "draft", "mark", "attest")
+TASKS = MappingProxyType(
+    {
+        f"{root}.{step}": TaskCapability(
+            spec,
+            tier,
+            () if tier < 2 else ("quantity", "unit", "currency", "amount"),
+            () if tier == 0 else (f"{root}.{_STEPS[tier-1]}",),
+        )
+        for name, spec in _REGISTRY.items()
+        if spec.mode == "read"
+        for root in [name.split(".")[0]]
+        for tier, step in enumerate(_STEPS)
+    }
+)
+
+
+def task_plan(action):
+    from django.conf import settings
+    from .config import enabled
+
+    require(
+        enabled()
+        and getattr(settings, "MD12_SYNTHETIC", False) is True
+        and connection.vendor == "postgresql"
+    )
+    stopped = getattr(settings, "MD12_SUSPEND", ())
+    require(type(stopped) is tuple and type(action) is str and action in TASKS)
+    plan = []
+    for _ in range(5):
+        require(action not in stopped)
+        spec = TASKS[action]
+        require(spec.tier in range(5))
+        plan.append((action, spec))
+        if not spec.requires:
+            return tuple(reversed(plan))
+        (action,) = spec.requires
+    raise PermissionDenied
