@@ -1,5 +1,9 @@
 {% extends 'base.html' %}
-{% block title %}Create Dispute{% endblock %}
+{% load static %}
+{% block title %}{% if cancellation %}Request cancellation{% else %}Contact support{% endif %} · Market Day{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/shopping.css' %}"><link rel="stylesheet" href="{% static 'css/buyer-account.css' %}"><link rel="stylesheet" href="{% static 'css/order-experience.css' %}">{% endblock %}
 {% block content %}
-<div class="card"><div class="section-head"><h3>Open dispute for Order #{{ order.id }}</h3><span class="pill">Support</span></div><form method="POST" class="form-grid">{% csrf_token %}<label><span>Category</span><input type="text" name="category" placeholder="Missing item, bad quality, delayed delivery" required></label><label><span>Details</span><textarea name="details" rows="5" required></textarea></label><button class="btn btn-primary" type="submit">Submit dispute</button></form></div>
+<section class="shop-page buyer-page buyer-form-page md-order-page"><header class="shop-heading"><div><h1>{% if cancellation %}Request cancellation{% else %}Contact support{% endif %}</h1><p>Order #{{ order.id }}</p></div><a class="shop-back" href="{% url 'buyer_order_detail' order.id %}">← Back to order</a></header>
+<section class="shop-panel shop-section">{% if cancellation %}<p class="shop-notice">This submits a request for operations review. It does not cancel or pause the order, release stock or issue a refund.</p>{% endif %}
+{% if unavailable %}<div class="md-order-notice" data-tone="attention"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><p>{{ unavailable }}</p></div><a class="shop-secondary" href="{% url 'buyer_order_detail' order.id %}">View order</a>{% else %}<form method="post" class="buyer-form">{% csrf_token %}{{ form.as_p }}<button class="shop-primary" type="submit">{% if cancellation %}Submit cancellation request{% else %}Submit request{% endif %}</button></form>{% endif %}</section></section>
 {% endblock %}

@@ -27,23 +27,7 @@
     <div class="store-summary-stats"><div class="store-stat"><strong>{{ result_count }}</strong><span>Products</span></div>{% if seller.rating_avg %}<div class="store-stat"><strong>{{ seller.rating_avg }} ★</strong><span>Seller rating</span></div>{% endif %}</div>
   </section>
 
-  <form method="get" class="store-filter-shell">
-    <div class="store-filter-head"><strong><i class="fa-solid fa-sliders"></i>&nbsp; Find products in this shop</strong><span>{{ result_count }} product{{ result_count|pluralize }} available</span></div>
-    <div class="store-filter-main">
-      <div class="store-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" name="q" value="{{ query }}" placeholder="Search {{ store.name }}..."></div>
-      <select name="category" aria-label="Product category"><option value="">All categories</option>{% for category in categories %}<option value="{{ category.category_id }}" {% if selected_category == category.category_id|stringformat:"s" %}selected{% endif %}>{{ category.category__name }}</option>{% endfor %}</select>
-      <select name="sort" aria-label="Sort products"><option value="recommended" {% if sort == 'recommended' %}selected{% endif %}>Recommended</option><option value="newest" {% if sort == 'newest' %}selected{% endif %}>Newest</option><option value="price-low" {% if sort == 'price-low' %}selected{% endif %}>Price: Low to high</option><option value="price-high" {% if sort == 'price-high' %}selected{% endif %}>Price: High to low</option></select>
-      <button class="btn btn-primary" type="submit"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
-    </div>
-    <div class="store-filter-options">
-      <div class="store-filter-chips">
-        <label class="store-filter-chip"><input type="checkbox" name="deals" value="1" {% if deals %}checked{% endif %}> <i class="fa-solid fa-tag"></i> Deals</label>
-        <label class="store-filter-chip"><input type="checkbox" name="ghana" value="1" {% if ghana %}checked{% endif %}> <i class="fa-solid fa-star"></i> Made in Ghana</label>
-        <label class="store-filter-chip"><input type="checkbox" name="wholesale" value="1" {% if wholesale %}checked{% endif %}> <i class="fa-solid fa-boxes-stacked"></i> Wholesale</label>
-      </div>
-      {% if query or selected_category or deals or ghana or wholesale %}<a class="store-filter-clear" href="{% url 'public_storefront' store.id %}"><i class="fa-solid fa-rotate-left"></i> Clear all filters</a>{% endif %}
-    </div>
-  </form>
+  {% include 'core_app/includes/discovery_filters.html' %}
 
   <div class="store-products">
     {% for product in products %}
@@ -52,5 +36,7 @@
       <div class="store-empty"><i class="fa-solid fa-basket-shopping"></i><strong>No products match your selection.</strong><p class="muted">Try another search or clear the current filters.</p></div>
     {% endfor %}
   </div>
+{% include 'core_app/includes/discovery_pagination.html' %}
 </div>
 {% endblock %}
+

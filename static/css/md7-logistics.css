@@ -1,0 +1,22 @@
+/* MD7.F: shared theme tokens; no third-party map assets. */
+.md7-logistics{min-width:0}
+.md7-layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start;margin:16px 0}
+.md7-section-title,.md7-map-toolbar,.md7-legend,.md7-filter{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.md7-section-title{justify-content:space-between;margin-bottom:12px}.md7-section-title h2{margin:0}
+.md7-map{position:relative;isolation:isolate;overflow:hidden;height:clamp(240px,38vw,420px);border:1px solid var(--border);border-radius:14px;background-color:var(--panel-strong);background-image:linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px);background-size:32px 32px}
+.md7-map::after{content:"N ↑";position:absolute;right:12px;top:10px;color:var(--text);font-size:12px;font-weight:700}
+.md7-map-toolbar,.md7-legend{margin-top:10px;font-size:13px}.md7-legend>span{display:flex;gap:6px;align-items:center}
+.md7-dot,.md7-area{display:inline-block;width:15px;height:15px;border:2px solid var(--primary);background:var(--primary-soft);border-radius:50%}.md7-area{border-radius:3px;border-style:dashed}
+.md7-map-marker{position:absolute;transform:translate(-50%,-50%);width:17px;height:17px;border:3px solid var(--panel);border-radius:50%;background:var(--primary);box-shadow:0 0 0 2px var(--primary)}
+.md7-map-area{position:absolute;transform:translate(-50%,-50%);border:2px dashed var(--primary);background:var(--primary-soft);border-radius:5px;min-width:18px;min-height:18px}
+.md7-map-marker span,.md7-map-area span{position:absolute;top:100%;left:50%;transform:translateX(-50%);font-size:11px;white-space:nowrap;color:var(--text);background:var(--panel);border:1px solid var(--border);padding:2px 5px;border-radius:4px}
+.md7-tag{padding:5px 10px;background:var(--secondary-soft);border-radius:999px;font-size:12px;color:var(--text)}
+.md7-live,.md7-progress{padding:12px;margin-top:10px;background:var(--secondary-soft);border:1px solid var(--border);border-radius:12px}.md7-live p,.md7-progress p{margin:4px 0}
+.md7-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}.md7-kpis article{display:grid;gap:6px;padding:14px;overflow-wrap:anywhere}.md7-kpis strong{font-size:clamp(24px,3vw,36px);color:var(--text);font-variant-numeric:tabular-nums}.md7-kpis small,.md7-kpis span{color:var(--muted)}
+.md7-filter select,.md7-message-form select{border:1px solid var(--border);border-radius:10px;background:var(--panel-strong);color:var(--text);padding:10px;min-height:44px;max-width:100%}
+.md7-metric-list>div,.md7-rows li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)}.md7-metric-list dd{font-weight:700;margin:0;text-align:right}
+.md7-rows,.md7-timeline{list-style:none;padding:0;margin:0}.md7-rows li>div{display:grid;gap:3px}.md7-rows li span,.md7-timeline time{display:block;font-size:13px;color:var(--muted)}
+.md7-timeline{margin:12px 0 0 7px;border-left:2px solid var(--border)}.md7-timeline li{position:relative;padding:0 0 16px 15px}.md7-timeline li::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--primary);position:absolute;left:-6px;top:5px}
+.md7-message{border-top:1px solid var(--border);padding:10px 0}.md7-message p{margin:4px 0}.md7-message-form{display:grid;gap:8px}
+@media(max-width:780px){.md7-layout{grid-template-columns:1fr}.md7-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.md7-filter{align-items:stretch}.md7-map{height:280px}}
+@media(max-width:380px){.md7-filter{display:grid}.md7-rows li{align-items:flex-start;flex-wrap:wrap}.md7-map{height:245px}.md7-kpis article{padding:10px}}

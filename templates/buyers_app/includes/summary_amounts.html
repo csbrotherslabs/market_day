@@ -1,0 +1,6 @@
+<dl class="shop-amounts">
+  <div><dt>Products</dt><dd>GH₵{{ subtotal|floatformat:2 }}</dd></div>
+  <div><dt>Delivery</dt><dd>GH₵{{ delivery_fee|floatformat:2 }}</dd></div>
+  {% if savings > 0 %}<div class="shop-savings"><dt>Discount savings included</dt><dd>GH₵{{ savings|floatformat:2 }}</dd></div>{% endif %}
+  <div class="shop-total"><dt>Order total</dt><dd>GH₵{{ total|floatformat:2 }}</dd></div>
+</dl>

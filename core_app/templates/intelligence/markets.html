@@ -1,0 +1,13 @@
+{% load static %}<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market Day · My markets</title>
+<link rel="stylesheet" href="{% static 'intelligence/collection.css' %}">
+</head><body>
+<header><div><strong>Market Day</strong><span>Field operations</span></div></header>
+<main><small>Price collection</small><h1>My markets</h1>
+<section>{% for market,route in links %}
+<article><div><b>{{ market.name }}</b><br>{{ market.city }} · {{ market.region }}</div>
+{% if route == "price_assignments" %}<a href="{% url "price_desk" market.pk "command" %}">Command center</a>{% elif route == "price_verification" %}<a href="{% url "price_desk" market.pk "review" %}">Verification desk</a>{% elif route == "price_preview" %}<a href="{% url "price_desk" market.pk "release" %}">Publication desk</a>{% else %}<a href="{% url "price_desk" market.pk "collection" %}">Visit planner</a>{% endif %}
+<a href="{% url route market.pk %}">{% if route == 'price_assignments' %}Manage assignments{% elif route == "price_verification" %}Review evidence{% elif route == "price_preview" %}Preview controls{% else %}View visits{% endif %}</a></article>
+{% endfor %}{% if queue.has_previous %}<a href="?page={{ queue.previous_page_number }}">Previous</a>{% endif %}{% if queue.has_next %}<a href="?page={{ queue.next_page_number }}">Next</a>{% endif %}</section></main></body></html>

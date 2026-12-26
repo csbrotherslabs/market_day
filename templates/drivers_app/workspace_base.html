@@ -1,0 +1,3 @@
+{% extends 'base.html' %}{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/shopping.css' %}"><link rel="stylesheet" href="{% static 'css/driver-workspace.css' %}">{% endblock %}
+{% block content %}<div class="shop-page driver-page">{% block driver_content %}{% endblock %}</div>{% endblock %}

@@ -1,0 +1,13 @@
+{% extends 'core_app/identity_workspace.html' %}
+{% block title %}Support case{% endblock %}
+{% block content %}
+<div class="identity-workspace md8-workspace narrow">
+  <header class="identity-page-head"><div><h1>{{ case.get_category_display }}</h1><p class="identity-subtitle">Order #{{ case.order_id }} · Support case</p></div><span class="identity-status">{{ case.get_status_display }}</span></header>
+  <a class="identity-link" href="{% if operations %}{% url 'communication_command' %}?market={{ case.market_id }}{% else %}{% url 'support_center' %}{% endif %}">Back to support</a>
+  <section class="identity-panel"><h2>Conversation</h2><p class="identity-subtitle">All entries are visible to the buyer and authorized market support staff. No action here changes the order or authorizes payment.</p>
+    {% for e in entries %}<article class="md8-conversation {% if e.actor == 'You' %}mine{% endif %}"><div class="md8-notice-head"><strong>{{ e.actor }} · {{ e.label }}</strong><small>{{ e.date|date:"M j, H:i" }}</small></div>{% if e.body %}<p>{{ e.body|linebreaksbr }}</p>{% endif %}</article>{% endfor %}
+  </section>
+  {% if actions %}<section class="identity-panel"><h2>{% if operations %}Support action{% else %}Reply{% endif %}</h2><form method="post" class="identity-form">{% csrf_token %}<input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="revision" value="{{ case.revision }}">
+    {% if take_only %}<button class="btn btn-primary" type="submit" name="action" value="TAKE">Take case</button>{% else %}<label>Action<select name="action">{% for value,label in actions %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label><label>Message<textarea name="body" maxlength="1000" rows="4" required></textarea></label><p class="identity-subtitle">Do not include passwords or financial credentials.</p><button class="btn btn-primary" type="submit">Submit</button>{% endif %}</form></section>{% else %}<p class="identity-subtitle">No actions available for your current role or case status.</p>{% endif %}
+</div>
+{% endblock %}

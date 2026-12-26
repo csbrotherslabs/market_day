@@ -1,0 +1,10 @@
+<nav class="fulfillment-nav" aria-label="Fulfillment workspaces">
+{% if operations %}
+<a href="{% url 'admin_dashboard' %}">Command center</a><a href="{% url 'qa_inspection_ops_queue' %}" {% if request.resolver_match.url_name == 'qa_inspection_ops_queue' %}aria-current="page"{% endif %}>Inspections</a>
+{% if can_review %}<a href="{% url 'qa_exception_ops_queue' %}" {% if request.resolver_match.url_name == 'qa_exception_ops_queue' %}aria-current="page"{% endif %}>Quality exceptions</a>{% endif %}
+<a href="{% url 'qa_package_ops_queue' %}" {% if request.resolver_match.url_name == 'qa_package_ops_queue' %}aria-current="page"{% endif %}>Packaging</a>
+{% if can_custody %}<a href="{% url 'custody_ops_queue' %}">Custody dispatch</a>{% endif %}
+{% else %}
+<a href="{% url 'qa_dashboard' %}?status=inspect">Legacy QA queue</a><a href="{% url 'qa_inspection_queue' %}" {% if request.resolver_match.url_name == 'qa_inspection_queue' %}aria-current="page"{% endif %}>Inspections</a><a href="{% url 'qa_exception_queue' %}" {% if request.resolver_match.url_name == 'qa_exception_queue' %}aria-current="page"{% endif %}>Quality exceptions</a><a href="{% url 'qa_package_queue' %}" {% if request.resolver_match.url_name == 'qa_package_queue' %}aria-current="page"{% endif %}>Packaging</a><a href="{% url 'custody_qa_queue' %}">Custody handoff</a>
+{% endif %}
+</nav>

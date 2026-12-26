@@ -1,0 +1,16 @@
+{% extends 'public_base.html' %}
+{% block title %}Compare {{ catalog.name }} · Market Day{% endblock %}
+{% block content %}
+<section class="md-discovery-shell md-compare-shell">
+  <header class="md-compare-header">
+    <div class="md-compare-hero-image">{% if catalog.image_approved and catalog.image %}<img src="{{ catalog.image.url }}" alt="Representative image of {{ catalog.name }}" width="128" height="128">{% else %}<i class="fa-solid fa-basket-shopping" aria-hidden="true"></i>{% endif %}</div>
+    <div class="md-discovery-heading"><a href="{% url 'product_collection' 'all' %}" class="text-link">Browse products</a><h1>Compare {{ catalog.name }}</h1><p>{{ catalog.category.name }} · GH₵ per {{ catalog.unit }}{% if market %} · {{ market.name }}{% else %} · Current shopping location{% endif %}</p><p>Same catalog product and measurement. Seller prices exclude delivery and other checkout fees.</p></div>
+    <div class="md-compare-summary" aria-label="Matching offer summary"><div><span>Matching offers</span><strong>{{ comparison.offers }}</strong><small>{{ comparison.shops }} shop{{ comparison.shops|pluralize }}</small></div><div><span>Lowest listed price</span><strong>{% if comparison.lowest != None %}GH₵{{ comparison.lowest|floatformat:2 }}{% else %}—{% endif %}</strong><small>per {{ catalog.unit }}</small></div><div><span>Highest listed price</span><strong>{% if comparison.highest != None %}GH₵{{ comparison.highest|floatformat:2 }}{% else %}—{% endif %}</strong><small>per {{ catalog.unit }}</small></div></div>
+  </header>
+  {% include 'core_app/includes/discovery_filters.html' %}
+  <div class="md-compare-grid">
+  {% for product in products %}{% include 'core_app/includes/product_card.html' %}{% empty %}<p class="md-discovery-empty">No matching available offers. Try clearing filters or browsing another market.</p>{% endfor %}
+  </div>
+  {% include 'core_app/includes/discovery_pagination.html' %}
+</section>
+{% endblock %}
