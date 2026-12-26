@@ -21,3 +21,18 @@ def enabled():
         and getattr(settings, "MD11_LUMI_MODE", None) == "mock"
         and getattr(settings, "MD11_LUMI_STOP", True) is False
     )
+
+
+def suspended(user_id):
+    from django.conf import settings
+
+    raw = settings.MD11_SUSPENDED_USERS
+    if raw == "":
+        return False
+    if type(raw) is not str:
+        return True
+    ids = raw.split(",")
+    return (
+        any(not (i.isascii() and i.isdecimal() and not i.startswith("0")) for i in ids)
+        or str(user_id) in ids
+    )

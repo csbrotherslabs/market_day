@@ -37,7 +37,9 @@ class Intelligence(TestCase):
             self.assertEqual(result.intent, name)
             self.assertLessEqual(len(PLANS[name]), 2)
             self.assertEqual(result.cost_pesewas, 0)
-            self.assertEqual(result.usage, 1)
+            self.assertEqual(result.usage, 0 if name == "finance" else 1)
+            if name == "finance":
+                self.assertEqual(result.status, "review")
 
     def test_extract(self):
         self.assertEqual(

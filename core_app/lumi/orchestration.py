@@ -8,7 +8,7 @@ from django.utils import timezone
 from core_app.grants import live_grants
 from core_app.models import LumiRequest, LumiExecution
 from core_app.services import record_audit
-from .config import enabled
+from .config import enabled, suspended
 from .policy import owner
 from .conversations import accept, response
 from .providers import MockProvider, Provider
@@ -41,7 +41,8 @@ def process(request_id, *, principal=None):
     if now >= row.expires_at:
         code = "expired"
     elif (
-        actor.profile.session_generation != row.generation
+        suspended(actor.pk)
+        or actor.profile.session_generation != row.generation
         or not live_grants().filter(pk=row.grant_id, user=actor, role=row.role).exists()
     ):
         code = "denied"
@@ -139,10 +140,23 @@ def interpret(actor, channel, identifier, prompt, *, session=None):
             if not details:
                 raise PermissionDenied
             records[key].update(details)
-    result = evaluate(
-        prompt, records, timezone.now().isoformat(), MockClassifier(), _Breaker()
+    from .safety import screen, handoff, monitor
+
+    route = screen(prompt, records)
+    result = (
+        handoff(route, prompt)
+        if route
+        else evaluate(
+            prompt, records, timezone.now().isoformat(), MockClassifier(), _Breaker()
+        )
     )
     # Recheck revocation and expiry after classification.
     current(actor, channel, identifier, session)
-    record_audit(grant.user, "lumi.intent." + result.status, row, correlation_id=row.pk)
+    correlation = monitor(grant, data["refs"], result.status, route)
+    record_audit(
+        grant.user,
+        "lumi.intent." + result.status,
+        row,
+        correlation_id=correlation or row.pk,
+    )
     return result

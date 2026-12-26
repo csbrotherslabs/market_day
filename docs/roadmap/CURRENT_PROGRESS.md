@@ -577,7 +577,7 @@ Django 5.2.20 and PostgreSQL 16.2. Django check, migration drift check, migratio
 
 ### New story handoff
 
-Continue csbrotherslabs/market_day on feature/md11-unified-lumi-assistant. Verify HEAD and parent before editing. Read AGENTS.md, this checkpoint, DEVELOPMENT_ROADMAP.md, MD11_UNIFIED_LUMI.md and MD11_LUMI.md. C approved. D implemented. Await founder approval for E. Keep mocks only, targeted local tests, CI frozen through F, no merge or deployment. Review mobile and desktop mockups before F implementation. Retain MD12 business tools and MD16 advanced AI boundaries.
+Continue csbrotherslabs/market_day on feature/md11-unified-lumi-assistant. Verify HEAD and parent before editing. Read AGENTS.md, this checkpoint, DEVELOPMENT_ROADMAP.md, MD11_UNIFIED_LUMI.md and MD11_LUMI.md. D approved. E implemented. Await founder approval and mockup review for F. Keep mocks only, targeted local tests, CI frozen through F, no merge or deployment. Review mobile and desktop mockups before F implementation. Retain MD12 business tools and MD16 advanced AI boundaries.
 
 ## 2026-12-25 | MD11 B.1–B.10 | feature/md11-unified-lumi-assistant
 
@@ -592,3 +592,7 @@ Verified approved B parent aaaf55c22ce79261717f344f97825281a9acb4a6. Locate with
 ## 2026-12-25 | MD11 D.1–D.10 | feature/md11-unified-lumi-assistant
 
 Verified C parent 05778fca4285396c26efe919fe53fe3e5a88be02. See [D decisions](../architecture/MD11_LUMI.md) for eight scoped read and preview capabilities, locks, dependencies, replay and audit. Initial stale fixture correctly rejected by MD4 lifecycle guard. Changed fixture to a permitted timestamp update. Fresh PostgreSQL targeted core_app.test_md11_tools, core_app.test_md11_intents, core_app.test_md11_context and core_app.test_md11_foundation passed 52/52 in 13.729s including concurrent replay. No dedicated end-to-end errand fixture yet. System check, compilation and migration drift passed. No migration. Mock only. CI frozen, no merge. Retain Pillow 13.0.0 CVE-2026-137940 as mandatory gate and full regression for G. Await E approval.
+
+## 2026-12-25 | MD11 E.1–E.10 | feature/md11-unified-lumi-assistant
+
+Verified D parent 52d7ad33b47c7d5df66da81a9299a5be9dce334c. See [E threat model and recovery](../architecture/MD11_LUMI.md). PostgreSQL targeted safety, tools, intents, context and foundation passed 64/64 in 18.910s including market isolation, stale identity, replay and recovery. Compilation, system check and migration drift passed. No migration. Rehearsal only. Keep mandatory Pillow 13.0.0 CVE-2026-137940 gate. No CI or merge. Full regression deferred to G. Next F requires desktop and mobile mockup review before implementation.

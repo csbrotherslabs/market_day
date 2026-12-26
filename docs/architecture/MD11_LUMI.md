@@ -68,3 +68,31 @@ D.5–D.6. Call execute with an empty dictionary for reads. A preview accepts ex
 D.7–D.9. PostgreSQL only. Actor locking serializes replay checks. Keep tool audit records for at least the full context lifetime. Replays fail closed and fresh reads require new keys. A keyed digest binds the projected state and relevant revisions to the actor, grant, conversation, channel, resource and market. A preview rechecks the original successful read event and current digest. No preview chains. A nested savepoint rolls back partial decisions on failure. Authenticated proposals, decisions, failures, replays and successes share the request correlation ID. Unknown tool names use a fixed label. No raw arguments in evidence. Invalid transport keys and failed authentication are rejected before proposal creation. Database outages can prevent audit persistence. Never treat a receipt as authority for a future write.
 
 D.10. Run core_app.test_md11_tools on isolated PostgreSQL with A–C tests. Cover two concurrent callers, unauthorized access, malformed output, stale versions and dependency substitution. Use synthetic fixtures only. Keep MD12 business operations disabled.
+
+## E | Safety and incident response
+
+### E.1–E.4 and E.8 | Threat model
+
+| Threat | Enforcement |
+|---|---|
+| Stolen session, changed grant or phone | Recheck B scope, generation, active claim and personnel MFA. Suspend the actor during investigation. |
+| Prompt injection, malicious retrieved names or private data | Screen before classification. Reject risky phrases and unexpected label formats. Only category signals can reach the mock. Neither source text nor model prose can become a tool instruction or answer. |
+| Fabricated prices, inventory, payment or transaction claims | C can confirm reference matches only. D exposes verified allowlisted status codes. No price, stock count, settlement or payment fact surface exists. Do not infer missing facts. |
+| Competitor disclosure and unauthorized writes | No offer changes, private procurement terms, financial mutations or raw MD10 samples. Existing seller, finance and publication policies remain authoritative. |
+| Forgery, replay, scope change or stale confirmation | Require a successful scoped preview, actor lock, fresh D read, exact payload, stronger identity and single-use audit event. |
+
+English screening is conservative and can reject legitimate names. It is supplemental to strict structured outputs, role checks and closed tool registration. No arbitrary provider output or unrestricted prompt path is enabled.
+
+### E.5–E.6 | Confirmation rehearsal
+
+Use safety.acknowledge with the preview UUID and exactly action, state, version, amount_pesewas (integer zero only) and currency (GHS). The server checks the preview receipt, resource-bound version, current actor, grant, workspace, conversation and fresh state. The deadline is the earlier of context expiration and two minutes after preview. Buyer requires the current MD8 mock OTP claim. Other roles require valid MFA and are unavailable without it. One acknowledgement per preview under the actor lock. Retain the keyed evidence digest and correlation UUID. Never reuse this acknowledgement for business authorization or a monetary operation.
+
+### E.7 and E.9 | Human review and containment
+
+Market-bound interpretation produces redacted usage and triage events. Finance review requires FINANCE_REVIEW, support disputes and exceptions require CASE_READ plus CASE_DECIDE, and incidents require AUDIT_READ. Require approved market staff, verified email and MFA. Exclude self-review. The latest 50 matching events within seven days expose only timestamp and correlation UUID. Authorized reviewers use safety.review and existing governed workflows for investigation. No automatic case creation or messages. Without market scope, direct the user to manual support without guessing a destination. Blocked input takes precedence over routing. safety.usage returns 24-hour market aggregates for audit personnel.
+
+Set MD11_SUSPENDED_USERS to comma-separated positive decimal account IDs without spaces. Restart web and worker processes together. Malformed entries deny access. For global containment use MD11_LUMI_STOP=1. Investigate linked audit events, revoke affected sessions or grants through MD2, and remove suspension only after review. Restart and verify with synthetic fixtures. Denied queued executions remain terminal. No automatic retry or production activation.
+
+### E.10 | Verification
+
+Run core_app.test_md11_safety with the four prior Lumi modules on PostgreSQL. Preserve the MD8 OTP fixture and database guards. The finance scenario now expects zero provider units and human review. Full security, integrated worker and browser qualification remain in G.

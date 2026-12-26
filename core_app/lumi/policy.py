@@ -5,13 +5,15 @@ from django.core.exceptions import PermissionDenied
 from core_app.auth_security import email_verified
 from core_app.grants import actor_role, grants_for, lock_actor
 from core_app.staff_mfa import mfa_satisfied
-from .config import enabled
+from .config import enabled, suspended
 
 
 def owner(actor, channel):
     if not enabled():
         raise PermissionDenied
     lock_actor(actor)
+    if suspended(actor.pk):
+        raise PermissionDenied
     current = User.objects.select_related("profile").get(pk=actor.pk)
     role = actor_role(actor)
     selected = getattr(actor, "_workspace_context", role)
