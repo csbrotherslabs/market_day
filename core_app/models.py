@@ -2049,3 +2049,19 @@ class LumiTaskEvent(models.Model):
             models.CheckConstraint(condition=models.Q(sequence__lte=20, completed__lte=5),
                                    name="md12_plan_bounds"),
         ]
+
+
+class RehearsalEvent(models.Model):
+    """Synthetic MD13 operator record. No free text, bearer values or real invitations."""
+    run = models.UUIDField(db_index=True)
+    kind = models.CharField(max_length=20)
+    actor = models.ForeignKey(User, on_delete=models.PROTECT)
+    market = models.ForeignKey(Market, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(default=timezone.now)
+    expires_at = models.DateTimeField(null=True)
+    digest = models.CharField(max_length=64, blank=True)
+    phone_key = models.CharField(max_length=64, blank=True)
+    binding = models.CharField(max_length=64, blank=True)
+    scenario = models.CharField(max_length=3, blank=True)
+    severity = models.CharField(max_length=2, blank=True)
+    reference = models.CharField(max_length=40, blank=True)

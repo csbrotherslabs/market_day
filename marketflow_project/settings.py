@@ -1,5 +1,6 @@
 """Environment-driven Django configuration. See docs/engineering/LOCAL_DEVELOPMENT.md."""
 import os
+import sys
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -105,6 +106,11 @@ elif DB_ENGINE == "sqlite" and DJANGO_ENV == "test":
     DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}}
 else:
     raise ImproperlyConfigured("PostgreSQL is required; SQLite is only permitted with DJANGO_ENV=test")
+
+# Never serve the disposable founder dataset through web, socket or worker processes.
+if DATABASES["default"]["NAME"] == "md13_founder":
+    if DJANGO_ENV != "test" or sys.argv[1:2] != ["md13_founder"]:
+        raise ImproperlyConfigured("The founder database is reserved for the rehearsal command")
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

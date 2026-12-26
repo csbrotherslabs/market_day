@@ -15,7 +15,7 @@ from zipfile import ZipFile
 from cryptography.fernet import Fernet
 from django.conf import settings
 from django.core.management import call_command, CommandError
-from django.db import connection
+from django.db import connection, transaction
 from psycopg import sql
 
 from core_app.management.commands.check_md13_infrastructure import check_archive
@@ -38,12 +38,12 @@ def local():
     return db
 
 
-def seed():
+def seed(journey_type=None):
     from core_app.tests.test_md13_journey import Journey
     from core_app.test_md10_briefings import EditionFixture
     from core_app.test_md12_tasks import Plan
 
-    journey = Journey("test_funded_journey")
+    journey = (journey_type or Journey)("test_funded_journey")
     from django.test import Client
     journey.client = Client()
     edition = EditionFixture()
@@ -125,12 +125,13 @@ def child():
     config = MOCK | {key: os.environ[key] for key in KEYS}
     with override_settings(**config, ALLOWED_HOSTS=["testserver"], MEDIA_ROOT=os.environ["DRILL_MEDIA"]):
         if db["NAME"].startswith("md13_seed_"):
-            for migration in ("0057", "0058"):
+            for migration in ("0057", "0059"):
                 call_command("migrate", "core_app", migration, interactive=False, stdout=StringIO())
             seed()
         else:
             try:
-                call_command("migrate", "core_app", "0057", interactive=False, stdout=StringIO())
+                with transaction.atomic():
+                    call_command("migrate", "core_app", "0057", interactive=False, stdout=StringIO())
             except RuntimeError as exc:
                 if str(exc) != "Retain Lumi evidence":
                     raise
@@ -207,7 +208,7 @@ def rehearse(catalog):
             dump = run(["pg_dump", "-Fc", "--no-owner", "--no-acl", seed_db], seed_db)
             manifest = dict(format=1, checkpoint=time.time(), postgres=version, evidence=before,
                             keys=[*KEYS, "STAFF_MFA_KEY", "DJANGO_SECRET_KEY", "MD9_WEBHOOK_KEY"],
-                            environment="test", migration="0058_lumi_tasks", providers="mock",
+                            environment="test", migration="0059_md13_rehearsal", providers="mock",
                             database=sha256(dump).hexdigest(), media=sha256(media).hexdigest())
             key = Fernet.generate_key()
             backup = Path(folder) / "rehearsal.enc"

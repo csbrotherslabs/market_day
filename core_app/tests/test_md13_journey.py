@@ -47,8 +47,8 @@ class Journey(TransactionTestCase):
         self.addCleanup(media.cleanup)
         self.enterContext(override_settings(MEDIA_ROOT=media.name))
 
-    def onboard(self):
-        request_id = stage(session_id="md13", phone=P1, purpose="REGISTER", first_name="Fixture")
+    def onboard(self, session="md13"):
+        request_id = stage(session_id=session, phone=P1, purpose="REGISTER", first_name="Fixture")
         captured = []
         submit = otp.mock_submit
 
@@ -57,8 +57,8 @@ class Journey(TransactionTestCase):
             return submit(intent, code, now)
 
         with patch.object(otp, "mock_submit", side_effect=transport):
-            self.assertTrue(otp.issue(request_id=request_id, session_id="md13"))
-        return otp.verify(request_id=request_id, session_id="md13", code=captured.pop()).user
+            self.assertTrue(otp.issue(request_id=request_id, session_id=session))
+        return otp.verify(request_id=request_id, session_id=session, code=captured.pop()).user
 
     def purchase(self):
         _, product, rival, _ = multi_fixture()
