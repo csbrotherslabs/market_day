@@ -89,3 +89,14 @@ Use core_app.lumi.personnel from trusted authenticated personnel PWA code in iso
 ### Confirmation and recovery
 
 Use prepare with the exact ACTIONS schema, resource ID and UUID4. The resource is an assignment ID for procurement and drivers, inspection plan ID for QA or collection UUID for MD10. Show proposed input and preview privately. Call confirm with the same input, resource, approval and matching evidence or discard the review. Recheck role, session, conversation, market, assignments, domain versions and evidence on each call. Five-minute expiry, ten proposals per minute, append-only audit and expiration recovery reuse A. Domain failures roll back the transaction. Refresh current assignments and retained evidence before retrying. No new migration or dependency.
+
+## Batch E • Operations and channel continuity
+
+- E.1–2. core_app/lumi/operations.py checks the active staff session, MFA, market and desk-specific capabilities before projecting bounded workload summaries. Management reporting does not imply financial access. Age and idle times indicate service pressure without defining a contractual SLA.
+- E.3. Investigation drafts identify records for human review across inventory, procurement, quality, delivery and reconciliation. Catalog access requires separate grants. Findings never establish liability or trigger a financial adjustment.
+- E.4. Buyer support drafts classify issues against owned orders, suggest responses and identify evidence. Case status is scoped to the requester. MD8 remains authoritative for case transitions.
+- E.5–6. core_app/lumi/continuity.py uses eligible published MD10 references, comparable measurements and time windows for comparisons and seven-day history. Missing or withdrawn evidence cannot supply an estimate. Daily views require opt-in and role checks. Private seller and personnel records stay separate from public intelligence.
+- E.7. MD8 mock intake accepts signed event, claim and intent metadata only. Product search, shopping lists, order and price inquiries, support and seller briefing continue in the authenticated PWA. Supply arguments there. The gateway stores no free-form message or continuation secret. No outbound delivery.
+- E.8. Issue and resume require authenticated context. A single-use proof expires within 120 seconds and cannot extend the five-minute inbound window. Recheck identity, conversation, session, grants and source on resume. Failed dispatch rolls back consumption. Task references can follow an authorized user across devices. Transaction approvals stay on the originating session.
+- E.9. Redacted queues expose ownership, elapsed time and pending work. Explicit confirmation and MD8 revision checks govern takeover and escalation. Independent review remains required. No automated resolution, refund or sanction.
+- E.10. See CURRENT_PROGRESS for targeted PostgreSQL evidence. Browser and integrated provider-failure qualification remain in G.
