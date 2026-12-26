@@ -85,3 +85,64 @@ def submit(actor, envelope, *, background=False):
     else:
         process(row.pk, principal=actor)
     return response(actor, row.pk)
+
+
+class _Breaker:
+    """Short-lived failure counters only. Never cache private results."""
+
+    key = "md11:mock:classification:failures"
+
+    def open(self):
+        from django.core.cache import cache
+
+        return cache.get(self.key, 0) >= 3
+
+    def fail(self):
+        from django.core.cache import cache
+
+        if not cache.add(self.key, 1, timeout=30):
+            try:
+                cache.incr(self.key)
+            except ValueError:
+                cache.add(self.key, 1, timeout=30)
+
+
+@transaction.atomic
+def interpret(actor, channel, identifier, prompt, *, session=None):
+    """Internal synchronous rehearsal. No broker payload or operational tools."""
+    from core_app.auth_security import _consume
+    from core_app.models import Market, CatalogProduct
+    from core_app.services import record_audit
+    from .context import current
+    from .intents import MockClassifier, evaluate, unavailable
+
+    row, grant, data = current(actor, channel, identifier, session)
+    if row.archived:
+        raise PermissionDenied
+    if not _consume("md11_intent", "actor", str(actor.pk), 60, 10) or not _consume(
+        "md11_intent", "global", "all", 60, 200
+    ):
+        return unavailable()
+    records = {
+        key: {"id": value} for key, value in data["refs"].items() if key != "cart"
+    }
+    for key, model, columns in (
+        ("market", Market, ("name",)),
+        ("product", CatalogProduct, ("name", "unit")),
+    ):
+        if key in records:
+            details = (
+                model.objects.filter(pk=records[key]["id"], active=True)
+                .values(*columns)
+                .first()
+            )
+            if not details:
+                raise PermissionDenied
+            records[key].update(details)
+    result = evaluate(
+        prompt, records, timezone.now().isoformat(), MockClassifier(), _Breaker()
+    )
+    # Recheck revocation and expiry after classification.
+    current(actor, channel, identifier, session)
+    record_audit(grant.user, "lumi.intent." + result.status, row, correlation_id=row.pk)
+    return result
