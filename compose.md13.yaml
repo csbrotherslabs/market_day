@@ -1,0 +1,17 @@
+name: market-day-md13-spatial
+services:
+  spatial:
+    image: postgis/postgis:16-3.5
+    environment:
+      POSTGRES_DB: md13_spatial
+      POSTGRES_USER: md13_fixture
+      POSTGRES_PASSWORD: ${MD13_FIXTURE_PASSWORD:?Use a fresh synthetic password}
+    ports:
+      - "127.0.0.1:55413:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U md13_fixture -d md13_spatial"]
+      interval: 3s
+      timeout: 3s
+      retries: 30

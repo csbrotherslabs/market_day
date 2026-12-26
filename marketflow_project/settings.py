@@ -24,8 +24,8 @@ def env_list(name, default=""):
 
 
 DJANGO_ENV = os.environ.get("DJANGO_ENV", "development").lower()
-if DJANGO_ENV not in {"development", "test", "production"}:
-    raise ImproperlyConfigured("DJANGO_ENV must be development, test, or production")
+if DJANGO_ENV not in {"development", "test", "production", "alpha"}:
+    raise ImproperlyConfigured("DJANGO_ENV must be development, test, alpha or production")
 DEBUG = env_bool("DJANGO_DEBUG", False)
 if DJANGO_ENV == "production" and DEBUG:
     raise ImproperlyConfigured("Production cannot run with DEBUG enabled")
@@ -264,3 +264,7 @@ MD11_SUSPENDED_USERS = os.environ.get("MD11_SUSPENDED_USERS", "")
 # Explicitly isolated fixture databases only. MD11 switches also apply.
 MD12_SYNTHETIC = DJANGO_ENV in ("development", "test") and os.environ.get("MD12_SYNTHETIC") == "1"
 MD12_SUSPEND = tuple(os.environ.get("MD12_SUSPEND", "").split(","))
+
+if DJANGO_ENV == "alpha":
+    from .alpha import configure
+    configure(globals(), os.environ)

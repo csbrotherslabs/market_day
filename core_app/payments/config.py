@@ -11,7 +11,7 @@ class PaymentConfig:
     timeout_seconds: int = 5
 
     def __post_init__(self):
-        if self.environment not in ("development", "test", "production"):
+        if self.environment not in ("development", "test", "production", "alpha"):
             raise ValueError("Invalid payment environment")
         if self.mode not in ("disabled", "mock"):
             raise ValueError("Live payments are unavailable")

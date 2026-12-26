@@ -9,6 +9,10 @@ django_application = application
 
 async def application(scope, receive, send):
     if scope["type"] == "websocket":
+        from django.conf import settings
+        if settings.DJANGO_ENV == "alpha":
+            await send({"type": "websocket.close", "code": 4403})
+            return
         from core_app.tracking_socket import websocket
         await websocket(scope, receive, send)
     else:

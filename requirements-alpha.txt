@@ -1,0 +1,3 @@
+-r requirements.txt
+# Mandatory patched floor. No fallback to a vulnerable build.
+Pillow>=13.1.0,<14

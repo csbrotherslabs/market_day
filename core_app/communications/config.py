@@ -12,7 +12,7 @@ class CommunicationConfig:
     timeout_seconds: int = 5
 
     def __post_init__(self):
-        if self.environment not in ("development", "test", "production"):
+        if self.environment not in ("development", "test", "production", "alpha"):
             raise ValueError("Invalid communication environment")
         if self.mode not in ("disabled", "mock"):
             raise ValueError("MD8.A does not support live communication")
