@@ -1,6 +1,6 @@
 # MD11 | Unified Lumi assistant architecture, intelligent orchestration and governance
 
-Founder-approved implementation sequence. One assistant across workspaces. A through C authorized for implementation at this checkpoint. See [foundation decisions](../architecture/MD11_LUMI.md). Each subsequent batch requires founder approval. No paid or live providers. Design review before F implementation. MD12 owns role tools. MD16 owns advanced AI, local-language voice and prediction.
+Founder-approved implementation sequence. One assistant across workspaces. A through D authorized for implementation at this checkpoint. See [foundation decisions](../architecture/MD11_LUMI.md). Each subsequent batch requires founder approval. No paid or live providers. Design review before F implementation. MD12 owns role tools. MD16 owns advanced AI, local-language voice and prediction.
 
 ## A | Architecture, domain and infrastructure
 

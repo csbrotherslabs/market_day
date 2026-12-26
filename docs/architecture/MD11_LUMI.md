@@ -51,3 +51,20 @@ C.4–C.5. Rehearse “price 2 kg tomatoes GHS at Makola 2026-12-25” or “ord
 C.6–C.8. The internal registry allows guide or match followed by describe. A missing prerequisite stops the plan before description. Only current conversation references can be matched. Sources identify validated rows and checked_at records the verification time, never a market observation time. Uncertainty is explicit. Responses establish context only. No tool invocation, operational status, financial data or private response cache. D owns governed retrieval.
 
 C.9–C.10. Cap ASCII input at 256 characters and 32 whitespace tokens. Ten requests per actor and 200 globally per minute through the existing database throttle. A one-second elapsed deadline discards late results from the in-process mock. This does not interrupt a blocking call. Network timeouts must be qualified before any future live integration. Three failures in a 30-second cache window open the breaker until expiry. Breaker scope follows the configured Django cache, process-local by default. No retries. Rehearse with core_app.test_md11_intents. Keep real providers and public entry points disabled.
+
+## D | Governed tool rehearsal
+
+D.1–D.4. Call lumi.tools.discover with the authenticated actor, channel and private B conversation UUID. Supply the trusted server session for cart-bound conversations. Discovery returns names only for bound, currently accessible resources. Execution independently resolves the active grant and conversation and checks live ownership, market and assignment before and after locking. No administrator override or provider-initiated dispatch.
+
+| Workspace | Names | Maximum disclosure |
+|---|---|---|
+| Buyer | order.read, order.preview | Own order state |
+| Seller | store.read, store.preview | Owned active store availability |
+| Driver | delivery.read, delivery.preview | Assigned or accepted delivery state |
+| Errand | collection.read, collection.preview | Open matching collection assignment state |
+
+D.5–D.6. Call execute with an empty dictionary for reads. A preview accepts exactly read (successful read UUID) and version (returned digest). Each invocation requires its own UUID4 key. A typed receipt contains the key, capability, allowlisted state, version and nonbinding flag. Preview text describes a manual workspace review. No mutation, money, contact, free-form content, external request, generic query or customer route. C classification alone grants no access.
+
+D.7–D.9. PostgreSQL only. Actor locking serializes replay checks. Keep tool audit records for at least the full context lifetime. Replays fail closed and fresh reads require new keys. A keyed digest binds the projected state and relevant revisions to the actor, grant, conversation, channel, resource and market. A preview rechecks the original successful read event and current digest. No preview chains. A nested savepoint rolls back partial decisions on failure. Authenticated proposals, decisions, failures, replays and successes share the request correlation ID. Unknown tool names use a fixed label. No raw arguments in evidence. Invalid transport keys and failed authentication are rejected before proposal creation. Database outages can prevent audit persistence. Never treat a receipt as authority for a future write.
+
+D.10. Run core_app.test_md11_tools on isolated PostgreSQL with A–C tests. Cover two concurrent callers, unauthorized access, malformed output, stale versions and dependency substitution. Use synthetic fixtures only. Keep MD12 business operations disabled.
