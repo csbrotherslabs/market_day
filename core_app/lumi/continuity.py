@@ -259,7 +259,7 @@ def issue(request, conversation, *, inbound_key=None, intent=None, stopped=False
 
 
 @transaction.atomic
-def resume(request, task, token, args, *, stopped=False):
+def resume(request, task, token, args, *, stopped=False, cancel=False):
     _enabled()
     require(
         type(task) is UUID
@@ -283,10 +283,13 @@ def resume(request, task, token, args, *, stopped=False):
         require(_source(actor, task)[0] == intent)
     c = event.conversation
     require(
-        _workspace(request, c, intent, stopped) == event.version
-        and type(args) is dict
-        and set(args) == set(FIELDS[intent])
+        _workspace(request, c, intent, stopped) == event.version and type(args) is dict
     )
+    if cancel is True:
+        require(not args and channel == "wa")
+        engine._append(event, "cancelled")
+        return dict(task=task, conversation=c, intent=intent, result=None)
+    require(cancel is False and set(args) == set(FIELDS[intent]))
     engine._append(event, "authorized")
     engine._append(event, "executing")
     read = {

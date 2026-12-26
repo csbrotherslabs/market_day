@@ -6,21 +6,25 @@
 <nav aria-label="Private chats"><h2>◒ Market Day</h2>
 <button class="primary" name="action" value="new">＋ New conversation</button>
 <input type="search" placeholder="Search chats" aria-label="Search private chat topics">
+{% if studio %}<button name="action" value="panel.tasks">☑ Task center</button>{% if active and not active.archived %}<button name="action" value="panel.desk">My work</button>{% endif %}{% endif %}
 <h4>Recent & archived</h4>
 {% for row,label,terms in history %}<a data-chat="{{ terms }}" href="?chat={{ row.pk }}" {% if row.pk == chat %}aria-current="page"{% endif %}>{{ label }} · {{ row.expires_at|timeuntil }} left {% if row.archived %}(archived){% endif %}</a>{% empty %}No recent chats{% endfor %}
 <p>{{ role|title }} workspace</p><a href="{% url workspace_home %}">← Return to workspace</a></nav>
 <main>
 <header><button type="button" data-toggle="nav" aria-label="Chat history">☰</button><strong><span>✦</span> Lumi</strong><small>{{ role|title }} · Demo</small>
 <button type="button" data-toggle="aside" aria-label="Chat settings">⚙</button><a class="expand" aria-label="Expand Lumi" href="{% url 'lumi_workspace' %}{% if chat %}?chat={{ chat }}{% endif %}">↗</a><a data-close aria-label="Close Lumi" href="{% url workspace_home %}">×</a></header>
-<section tabindex="-1" aria-label="Conversation" aria-live="polite">
+<section {% if panel_action or incoming %}data-panel{% endif %} tabindex="-1" aria-label="Conversation" aria-live="polite">
 {% if role == "DRIVER" %}<p class="warn">Park safely before using Lumi.</p>{% endif %}
+{% if studio %}{% include "lumi/panels.html" with v=panel %}{% endif %}
+{% if not panel_action and not incoming or not studio %}
 {% if incoming %}<input type="hidden" name="event" value="{{ incoming.pk }}"><button name="action" value="handoff">Continue WhatsApp demo in this private chat →</button>{% endif %}
-{% if not turns and not preview %}<h1>How can I help?</h1><p>Choose a demo or ask a question about your {{ role|lower }} workspace. No live actions.</p>{% endif %}
+{% if not turns and not preview %}<h1>How can I help?</h1><p>Choose a demo or ask a question about your {{ role|lower }} workspace. Mock providers only.</p>{% endif %}
 {% for turn in turns %}
 <p class="bubble">{% if turn.topic == "Shopping list" %}Can I buy 2 kg of tomatoes and 1 kg of onions for GH₵50?{% elif turn.topic == "Compare offers" %}Compare tomato offers{% elif turn.topic == "Order tracking" %}Where is my order?{% else %}{{ turn.topic }}{% endif %}</p>
 <strong>✦ Lumi</strong>
 {% if turn.sample %}{% include "lumi/card.html" %}{% else %}<p>{{ turn.text }}</p>{% if turn.checked %}<small>References checked {{ turn.checked }} · No live estimate</small>{% endif %}{% endif %}
 {% endfor %}
+{% endif %}
 {% if notice %}<p role="status">{{ notice }}</p>{% endif %}
 {% if preview %}<article><small class="warn">Preview only · <time data-countdown>02:00</time> left</small><h2>{{ preview.capability|title }}</h2>
 <p>{{ preview.preview_text }}</p><b>Amount charged now · GH₵0.00</b><p>Only your acknowledgement is recorded. Verified identity required.</p>
@@ -28,8 +32,8 @@
 </section>
 <footer>
 <div role="status" aria-live="polite" data-status></div>
-{% if active.archived %}Archived · Read only{% elif not preview %}
-<div class="chips">{% if bound %}<button name="action" value="read">Check state</button><button name="action" value="preview">Review details</button>{% endif %}
+{% if active.archived %}Archived · Read only{% elif not preview and not panel.review and not panel.transfer %}
+<div class="chips">{% if studio and chat %}<button name="action" value="panel.tasks">Task center</button>{% endif %}{% if bound %}<button name="action" value="read">Check state</button><button name="action" value="preview">Review details</button>{% endif %}
 {% for topic in topics %}<button type="submit" name="action" value="sample" data-topic="{{ topic }}">{{ topic }}</button>{% endfor %}</div>
 <input name="topic" type="hidden"><div class="compose"><input name="prompt" maxlength="256" aria-label="Ask Lumi" placeholder="Ask Lumi…" autocomplete="off"><button name="action" value="ask" aria-label="Send">↑</button></div>{% endif %}
 <small>Private · Demo only · Never share a PIN or OTP</small></footer></main>
@@ -37,5 +41,5 @@
 {% if last_topic == 'Shopping list' %}<h3>GH₵40 of GH₵50</h3><progress max="50" value="40"></progress><p>GH₵10 remaining · Demo</p>{% endif %}
 {% if active %}{% if not active.archived %}<button name="action" value="archive">Archive</button>{% endif %}<button name="action" value="forget">Delete chat</button>{% endif %}</article>
 {% if resource %}<details><summary>Open my {{ resource }}</summary><label>Market ID<input name="market" inputmode="numeric" maxlength="18"></label><label>{{ resource|title }} ID<input name="resource" inputmode="numeric" maxlength="18"></label><button name="action" value="bind">Start private review</button></details>{% endif %}
-<article><b>Privacy & display</b><p>Only topic summaries are saved.</p><label><input type="checkbox" name="memory" {% if brief %}checked{% endif %}> Compact cards for 30 days</label><button name="action" value="memory">Save preference</button><button type="button" data-theme-switch>Switch theme</button><button type="button" data-lite>Text only</button></article></aside>
+<article><b>Privacy & display</b><p>Private topics and validated list drafts expire with this chat.</p><label><input type="checkbox" name="memory" {% if brief %}checked{% endif %}> Compact cards for 30 days</label><button name="action" value="memory">Save preference</button><button type="button" data-theme-switch>Switch theme</button><button type="button" data-lite>Text only</button></article></aside>
 </form></body></html>

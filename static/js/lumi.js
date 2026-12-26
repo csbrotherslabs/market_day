@@ -24,11 +24,21 @@
       const btn=document.createElement('button');btn.name='action';btn.value='bind';btn.textContent='Review this record';f.querySelector('.chips')?.prepend(btn)
     }
    }
-   paint();const area=f.querySelector('section');area.scrollTop=area.scrollHeight;
+   paint();const area=f.querySelector('section');area.scrollTop=f.querySelector('[data-panel]')?0:area.scrollHeight;
+   const review=f.querySelector('[data-deadline]');
+   const expiry=Date.parse(review?.dataset.deadline);
+   function tick(){
+     if(!review)return;
+     const left=Math.max(0,Math.ceil((expiry-Date.now())/1000));
+     review.querySelector('[data-clock]').textContent=left?Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'Expired · Request a new review';
+     review.querySelectorAll('button').forEach(b=>b.disabled=!left||!navigator.onLine);
+   }
+   tick();
    if(dock)area.focus();
    const time=f.querySelector('time'),end=Math.min(Date.now()+120000,Date.parse(f.dataset.expiry)||Infinity);
    clearInterval(timer);
    timer=setInterval(()=>{
+    tick();
     if(f.dataset.expiry && Date.parse(f.dataset.expiry)<=Date.now()){clear();return}
     if(time){const s=Math.max(0,Math.ceil((end-Date.now())/1000));time.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');if(!s)f.querySelector('[value=confirm]').disabled=true}
    },1000);
@@ -38,6 +48,7 @@
  async function load(url,body){
    const old=root(),status=old?.querySelector('[data-status]');
    if(status)status.textContent='Loading…';
+   old?.setAttribute('aria-busy','true');
    job?.abort();const ctl=job=new AbortController();
    try{
     const res=await fetch(url,{method:body?'POST':'GET',body,cache:'no-store',signal:ctl.signal,redirect:'manual'});
@@ -52,7 +63,8 @@
    }catch(e){
     if(ctl.signal.aborted)return;
     if(!old){location.assign(url);return}
-    if(old.querySelector('[name=ticket]')){clear();return}
+    old.removeAttribute('aria-busy');
+    if(old.querySelector('[name=ticket],[data-deadline]')){clear();return}
     status.textContent='Unable to refresh. Check your history before resending. ';
     const retry=document.createElement('button');retry.type='button';retry.textContent='Reload chat';
     retry.onclick=()=>load(old.querySelector('.expand').href);status.append(retry);
@@ -65,6 +77,15 @@
   const f=root(),d=el.dataset;
   if(el.hasAttribute('data-close')&&dock){e.preventDefault();clear()}
   if(el.hasAttribute('data-chat')){e.preventDefault();load(f.getAttribute('action')+el.search)}
+  if(d.adjust && !f.hasAttribute('aria-busy')){
+    if(!navigator.onLine){network();return}
+    const row=el.closest('[data-line]').dataset;
+    const qty=Math.max(Number(row.min),Number(row.qty)+Number(row.step)*Number(d.adjust));
+    if(qty===Number(row.qty))return;
+    f.elements.list.value=Array.from(f.querySelectorAll('[data-line]'),l=>[l.dataset===row?String(qty):l.dataset.qty,l.dataset.unit,l.dataset.line].join(' ')).join(', ');
+    f.requestSubmit(f.querySelector('[value="panel.plan"]'));
+  }
+  if(d.jump)f.querySelector('#'+d.jump)?.focus();
   if(d.toggle){const name='show-'+d.toggle,open=!f.classList.contains(name);f.classList.remove('show-nav','show-aside');if(open){f.classList.add(name);f.querySelector(d.toggle+' button')?.focus()}}
   if(el.hasAttribute('data-theme-switch')){night=!night;paint()}
   if(el.hasAttribute('data-lite')){lite=!lite;paint()}
@@ -75,10 +96,20 @@
  document.addEventListener('submit',e=>{
   const f=root();if(e.target!==f)return;
   e.preventDefault();if(!navigator.onLine){network();return}
-  const b=e.submitter,action=b?.value||'ask',data=new FormData(f);
+  if(f.hasAttribute('aria-busy'))return;
+  const b=e.submitter,data=new FormData(f);
+  let action=b?.value||'ask';
+  if(action==='ask' && f.elements.list && /^(?:i need |buy |please buy |add |budget |ghs|gh₵|[0-9])/i.test(data.get('prompt')?.trim()||'')){
+    action='panel.plan';data.set('list',data.get('prompt').trim());data.delete('budget')
+  }
+  if(b?.dataset.choice)data.set('choice',b.dataset.choice);
+  if(b?.dataset.amount)data.set('amount',b.dataset.amount);
+  if(!['panel.approve','panel.reject'].includes(action))data.delete('proof');
+  if(!['panel.continue','panel.withdraw'].includes(action))for(const k of [...data.keys()])if(k==='secret'||k==='transfer'||k.startsWith('wa_'))data.delete(k);
+  if(action!=='panel.plan'){data.delete('list');data.delete('budget')}
   data.set('action',action);data.set('topic',b?.dataset.topic||'');
   if(action!=='ask')data.delete('prompt');
-  else if(!data.get('prompt').trim()){f.querySelector('[name=prompt]').focus();return}
+  else if(!data.get('prompt')?.trim()){f.querySelector('[name=prompt]')?.focus();return}
   if(action==='forget'&&!confirm('Delete this private chat?'))return;
   load(f.getAttribute('action'),data)
  });

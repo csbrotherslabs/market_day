@@ -4,7 +4,7 @@ from datetime import timedelta
 from uuid import UUID, uuid4
 from django.contrib.auth.decorators import login_required
 from django.core import signing
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction, DatabaseError
 from django.http import Http404, HttpResponse
 from django.shortcuts import render
@@ -17,7 +17,7 @@ from core_app.models import LumiMemory, LumiInboundIntent, AuditEvent
 from core_app.grants import actor_role
 from core_app.services import record_audit
 from core_app.communications import lumi as inbound
-from . import context, tools, safety
+from . import context, tools, safety, panels, continuity
 from .policy import owner
 from .config import enabled
 from .orchestration import interpret
@@ -44,8 +44,10 @@ HANDOFF = {
 }
 
 
-def latest(user):
-    if not inbound.enabled() or not inbound.eligible(user):
+def latest(user, role="BUYER"):
+    if not inbound.enabled() or not inbound.metadata_allowed(
+        user, "SELLER_BRIEFING" if role == "SELLER" else "ORDER_STATUS"
+    ):
         return None
     now = timezone.now()
     return (
@@ -56,6 +58,7 @@ def latest(user):
             disposition="PWA_REQUIRED",
             received_at__range=(now - timedelta(minutes=5), now),
         )
+        .exclude(pk__in=panels.LumiTaskEvent.objects.filter(actor=user).values("task"))
         .exclude(
             pk__in=AuditEvent.objects.filter(actor=user, action="lumi.handoff").values(
                 "correlation_id"
@@ -113,11 +116,33 @@ def page(request):
     selected = p.get("chat") if request.method == "POST" else request.GET.get("chat")
     chat = UUID(selected) if selected else None
     now = timezone.now()
-    incoming = latest(user) if role == "BUYER" else None
+    studio = panels.enabled()
+    incoming = (
+        latest(user, role) if role == "BUYER" or (studio and role == "SELLER") else None
+    )
+    intent = ""
+    if incoming and studio:
+        try:
+            intent, _ = continuity._source(user, incoming.pk)
+        except PermissionDenied:
+            incoming = None
+    panel = {}
+    panel_action = ""
     notice = ""
     preview = None
     ticket = ""
-    if action == "new":
+    if action.startswith("panel."):
+        panel_action = action[6:]
+        try:
+            chat, panel = panels.dispatch(
+                request, role, chat, guard, panel_action, incoming
+            )
+            if panel_action in ("connect", "continue"):
+                incoming = None
+        except (PermissionDenied, ValueError, ValidationError, signing.BadSignature):
+            panel = {"error": True}
+            notice = "Request unavailable. Check your entries, permissions and expiry. Refresh the task before trying again."
+    elif action == "new":
         chat = context.start(actor, channel)
     elif action == "bind":
         resource = RESOURCE.get(role)
@@ -132,7 +157,7 @@ def page(request):
             actor, channel, {"market": int(p["market"]), resource: int(p["resource"])}
         )
     elif action == "handoff":
-        context.require(incoming and str(incoming.pk) == p.get("event"))
+        context.require(not studio and incoming and str(incoming.pk) == p.get("event"))
         chat = context.start(actor, channel)
         record_audit(user, "lumi.handoff", incoming, correlation_id=incoming.pk)
         notice = (
@@ -148,9 +173,12 @@ def page(request):
         context.archive(actor, channel, chat)
     elif action == "memory":
         on = p.get("memory") == "on"
-        context.preferences(
-            actor, channel, opt_in=on, values={"interaction": "brief"} if on else None
-        )
+        values = context.preferences(actor, channel)
+        if on:
+            values["interaction"] = "brief"
+        else:
+            values.pop("interaction", None)
+        context.preferences(actor, channel, opt_in=bool(values), values=values or None)
         notice = "Compact cards enabled for 30 days." if on else "Preference removed."
     elif action in ("ask", "sample"):
         if not chat:
@@ -222,6 +250,7 @@ def page(request):
     else:
         context.require(not action)
     history = []
+    task_chats = []
     turns = []
     active = None
     for row in LumiMemory.objects.filter(
@@ -232,10 +261,19 @@ def page(request):
         except PermissionDenied:
             continue
         display = data.get("display", [])
+        if studio and not row.archived and data["refs"].get("market"):
+            label = (
+                "Shopping list" if data.get("shopping") else role.title() + " workspace"
+            )
+            task_chats.append((row.pk, label, row.expires_at))
         history.append(
             (
                 row,
-                display[-1]["topic"] if display else "Private chat",
+                (
+                    display[-1]["topic"]
+                    if display
+                    else ("Shopping list" if data.get("shopping") else "Private chat")
+                ),
                 " ".join(t["topic"] for t in display),
             )
         )
@@ -250,10 +288,22 @@ def page(request):
     bound = (
         active and not active.archived and bool(tools.discover(actor, channel, chat))
     )
+    choices = []
+    if studio and (not panel_action or panel.get("error") or panel.get("outcome")):
+        try:
+            choices = panels.locations(request, role, grant)
+        except PermissionDenied:
+            pass
     return render(
         request,
         "lumi/workspace.html",
         dict(
+            task_chats=task_chats,
+            choices=choices,
+            studio=studio,
+            panel=panel,
+            panel_action=panel_action,
+            intent=intent,
             last_topic=turns[-1]["topic"] if turns else "",
             role=role,
             guard=guard,

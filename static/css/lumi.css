@@ -56,3 +56,33 @@
 @media(max-height:520px){#lumi .chips,#lumi footer small{display:none}}
 #lumi [hidden]{display:none!important}
 #lumi.brief article{padding:10px;margin:6px 0}#lumi.brief article div{padding:5px 0}#lumi.brief img{width:34px;height:34px}
+
+/* The dock and narrow workspace share the same single-column layout. */
+#lumi nav{background:var(--card);color:var(--ink);border-right:1px solid var(--line)}
+#lumi nav :is(button,a){text-align:left;font-weight:600;background:transparent;color:inherit}
+#lumi nav .primary,#lumi nav a[aria-current]{background:var(--accent);color:var(--bg)}
+#lumi nav h2,#lumi h1{letter-spacing:-.035em}
+#lumi header span{background:transparent;color:var(--accent);padding:0}
+#lumi header small{background:var(--soft);color:var(--ink);border-radius:30px;padding:5px 10px}
+#lumi aside{border-left:1px solid var(--line)}
+#lumi article{box-shadow:0 4px 16px #17392c09}
+#lumi article.launch{background:linear-gradient(125deg,var(--card),var(--soft))}
+#lumi article div{flex-wrap:wrap}
+#lumi :is(select,summary,.park,article label){display:block;min-height:44px;padding:9px 0;cursor:pointer}
+#lumi select{max-width:100%;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px}
+#lumi label input:not([type=checkbox]){display:block;background:var(--bg);margin:5px 0}
+#lumi input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:var(--accent)}
+#lumi article button{margin:4px 0}
+#lumi .park{font-weight:650}
+#lumi [aria-live] :focus-visible{outline-offset:-3px}
+#lumi section a{text-decoration:underline;color:var(--accent)}
+#lumi article[data-deadline]{border:2px solid var(--accent)}
+#lumi.compact article[data-deadline] button{display:block;width:100%}
+#lumi button:disabled,#lumi[aria-busy] button{opacity:.62;cursor:wait}
+#lumi [role=status]:not(:empty){padding:10px;background:var(--soft);border-radius:12px}
+#lumi.compact main{grid-template-rows:auto minmax(0,1fr) auto}
+#lumi.compact footer{max-height:36dvh}
+#lumi.compact.show-nav nav,#lumi.compact.show-aside aside{background:var(--card)}
+#lumi:not(.compact) header{flex-wrap:wrap}
+#lumi:not(.compact){grid-template-columns:minmax(190px,18%) minmax(0,1fr) minmax(235px,22%)}
+#lumi:not(.compact) h1{font-size:clamp(26px,3vw,44px)}
