@@ -1,0 +1,20 @@
+{% load l10n %}
+<h1>Market basket</h1><small>{{ v.market }} · Edit quantities or ask Lumi to plan a list</small>
+<article><label>Shopping list<input name="list" maxlength="1000" value="{{ v.query }}" placeholder="2 kg tomatoes, 1 kg onions"></label>
+<label>Budget GH₵ · optional<input inputmode="decimal" name="budget" value="{{ v.budget }}"></label>
+<button name="action" value="panel.plan" class="primary">Compare sellers</button></article>
+{% if v.plan %}{% for q in v.plan.clarify %}<p class="warn">{{ q.1 }} {{ q.2|default:"" }}</p>{% endfor %}
+{% for line in v.plan.lines %}<article><h3>{% if line.image %}<img data-src="{{ line.image }}" alt="">{% endif %} {{ line.name }} · {{ line.quantity }} {{ line.unit }}</h3>
+{% if not v.plan.clarify %}<div data-line="{{ line.code }}" data-unit="{{ line.unit }}" data-qty="{{ line.quantity|unlocalize }}" data-step="{{ line.step }}" data-min="{{ line.minimum }}">
+<button type="button" data-adjust="-1" aria-label="Reduce {{ line.name }}">−</button>{{ line.quantity }} {{ line.unit }}
+<button type="button" data-adjust="1" aria-label="Increase {{ line.name }}">＋</button></div>{% endif %}
+{% for offer in line.offers %}<div>{{ offer.store }} · GH₵{{ offer.unit_price }}/{{ offer.unit }} <b>GH₵{{ offer.subtotal }}</b>
+<button name="action" data-choice="{{ offer.offer }}" data-amount="{{ line.quantity|unlocalize }}" value="panel.add">Review addition</button></div>{% endfor %}</article>{% endfor %}
+{% if v.plan.total != None %}<article class="launch"><h3>Lowest available combination</h3>Items GH₵{{ v.plan.subtotal }} · Estimated delivery GH₵{{ v.plan.delivery_fee }}
+<div>Total <b>GH₵{{ v.plan.total }}</b></div>
+{% if v.plan.budget != None %}{% if v.plan.budget %}<progress aria-label="Budget used" max="{{ v.plan.budget|unlocalize }}" value="{{ v.plan.total|unlocalize }}"></progress>{% endif %}GH₵{{ v.plan.remaining }} remaining {% if not v.plan.affordable %}· Over budget{% endif %}{% endif %}
+<p>Estimate for this list only. Delivery is recalculated for your full cart.</p></article>{% endif %}{% endif %}
+{% if v.basket %}<article><h2>Checkout preview</h2>
+{% if v.basket.unavailable %}Review unavailable items in your cart.{% else %}{% for line in v.basket.terms.lines %}<div>{{ line.product_name }} · {{ line.quantity }} {{ line.unit }} <b>GH₵{{ line.line_total }}</b>
+<button name="action" value="panel.remove" data-choice="{{ line.offer_id }}">Review removal</button></div>{% empty %}Cart empty{% endfor %}
+<p>Subtotal GH₵{{ v.basket.terms.subtotal }} · Delivery GH₵{{ v.basket.terms.delivery_fee }} · Total GH₵{{ v.basket.terms.total }}</p>{% endif %}No charge. Final address and fees are checked at checkout. <a href="{% url 'buyer_cart' %}">Open cart</a></article>{% endif %}

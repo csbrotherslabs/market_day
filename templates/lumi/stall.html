@@ -1,0 +1,15 @@
+{% load l10n %}
+{% if v.item %}<article><h2>{{ v.item.stock.name }}</h2>
+<div>Available {{ v.item.stock.available }} {{ v.item.stock.unit }} · Reserved {{ v.item.stock.reserved }}</div>
+<div>Current GH₵{{ v.item.price }} · Effective GH₵{{ v.item.effective }}</div>
+{% for row in v.item.references %}<div>Market reference GH₵{{ row.reference.ghs }}/{{ row.reference.unit }} · {{ row.reference.as_of }}</div>{% empty %}Insufficient verified reference data{% endfor %}
+<input type="hidden" name="unit" value="{{ v.item.stock.unit }}"><input type="hidden" name="before" value="{{ v.item.price|unlocalize }}">
+<label>Proposed price GH₵<input name="after" inputmode="decimal"></label>
+<button class="primary" name="action" value="panel.price" data-choice="{{ v.item.stock.offer }}">Review price change</button></article>
+{% else %}<h1>{{ v.store }}</h1><small>{{ v.market }} · Private seller view</small><article class="launch"><h3>Today’s sales · GH₵{{ v.business.sales.0.gmv }}</h3>
+{{ v.orders|length }} pending orders {% if v.pinned %}<button name="action" value="panel.daily">Daily briefing</button><button name="action" value="panel.unpin">Forget market</button>{% else %}<button name="action" value="panel.pin">Remember this market for private briefings · 30 days</button>{% endif %}</article>
+<article><h2>Inventory</h2>{% for item in v.stock %}<div>{{ item.name }} · {{ item.available }} {{ item.unit }}
+<b class="{% if item.review or item.state == 'Low stock' or item.state == 'Out of stock' %}warn{% endif %}">{{ item.state }}</b>
+<button name="action" value="panel.detail" data-choice="{{ item.offer }}">Review listing</button></div>{% empty %}No eligible listings{% endfor %}</article>
+<details><summary>Pending orders</summary>{% for order in v.orders %}<p>#{{ order.group }} · {{ order.stage }} · {{ order.items|length }} lines</p>{% empty %}No pending orders{% endfor %}</details>
+<details><summary>Settlements</summary>{% for row in v.business.statements %}<p>{{ row.date }} · GH₵{{ row.amount }} · {{ row.status }}</p>{% empty %}No statement lines{% endfor %}</details>{% endif %}

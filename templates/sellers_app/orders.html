@@ -1,3 +1,22 @@
-{% extends 'base.html' %}
-{% block title %}Seller Orders{% endblock %}
-{% block content %}<div class='card'><div class='section-head'><h3>Incoming orders</h3><span class='pill'>Seller</span></div><div class='stack-list'>{% for order in orders %}<a class='list-card' href='{% url "seller_order_detail" order.id %}'><div><h4>Order #{{ order.id }}</h4><p>{{ order.delivery_address }}</p></div><span class='pill'>{{ order.get_status_display }}</span></a>{% empty %}<div class='empty-state'>No orders found.</div>{% endfor %}</div></div>{% endblock %}
+{% extends "sellers_app/workspace_base.html" %}
+{% block title %}Seller orders{% endblock %}
+{% block seller_content %}
+<div class="md-order-page">
+<header class="shop-heading"><div><h1>Orders</h1><p>Confirm your products, prepare stock and hand off to quality assurance.</p></div></header>
+<div class="seller-metrics md-queue-metrics">
+  <a class="shop-panel md-metric" href="?status=incoming"><span><i class="fa-solid fa-inbox" aria-hidden="true"></i> New orders</span><strong>{{ metrics.incoming }}</strong></a>
+  <a class="shop-panel md-metric" href="?status=preparing"><span><i class="fa-solid fa-basket-shopping" aria-hidden="true"></i> Preparing</span><strong>{{ metrics.preparing }}</strong></a>
+  <a class="shop-panel md-metric" href="?status=handed-off"><span><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> Ready / handed off</span><strong>{{ metrics.ready }}</strong></a>
+  <a class="shop-panel md-metric" href="?status=issues"><span><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i> Needs review</span><strong>{{ metrics.issues }}</strong></a>
+</div>
+<section class="shop-panel md-order-toolbar">
+  <form class="md-order-search" method="get"><label for="seller-order-search">Search your orders</label><div><input type="search" id="seller-order-search" name="q" value="{{ search }}" maxlength="100" placeholder="Order number, your product or store"><input type="hidden" name="status" value="{{ status }}"><button class="shop-primary" type="submit"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Search</button></div></form>
+  <nav class="buyer-filters md-order-filters" aria-label="Order filters">{% for key,label in filters.items %}<a href="?status={{ key }}&amp;q={{ search|urlencode }}" {% if status == key %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+</section>
+<div class="shop-section-head md-results"><p class="shop-muted">{{ page.paginator.count }} order{{ page.paginator.count|pluralize }} · Your merchandise only</p>{% if search or status != "all" %}<a class="shop-back" href="{% url 'seller_orders' %}">Clear filters</a>{% endif %}</div>
+<section class="md-seller-orders-grid" aria-label="Seller orders">
+{% for order in page %}{% include "sellers_app/includes/order_row.html" %}{% empty %}<div class="shop-panel seller-empty md-empty"><span class="shop-empty-icon"><i class="fa-solid fa-receipt" aria-hidden="true"></i></span><h2>No orders in this view</h2><p>Try another filter or search.</p><a class="shop-secondary" href="{% url 'seller_orders' %}">All orders</a></div>{% endfor %}
+</section>
+{% include "sellers_app/includes/pagination.html" %}
+</div>
+{% endblock %}

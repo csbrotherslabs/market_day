@@ -1,0 +1,30 @@
+{% extends 'core_app/identity_workspace.html' %}
+{% block title %}Staff security{% endblock %}
+{% block content %}
+<div class="identity-workspace narrow">
+  <header class="identity-page-head"><div><h1>Staff authenticator</h1><p class="identity-subtitle">Protect access to sensitive staff tools.</p></div><a class="identity-link" href="{% url 'profile' %}">My account</a></header>
+  {% if error %}<p class="identity-notice error" role="alert">{{ error }}</p>{% endif %}
+  {% if recovery_codes %}
+    <section class="identity-panel"><div><span class="identity-status" data-state="ACTIVE">Authenticator enrolled</span><h2>Save these one-time recovery codes</h2><p class="identity-subtitle">Store offline in a secure location. These codes will not be displayed again.</p></div>
+      <ul class="identity-recovery-codes">{% for code in recovery_codes %}<li><code>{{ code }}</code></li>{% endfor %}</ul>
+      <div class="identity-actions"><a class="btn btn-primary" href="{% url 'profile' %}">Return to account</a></div>
+    </section>
+  {% elif enabled %}
+    <section class="identity-panel"><div class="identity-row-head"><div><h2>Verify staff access</h2><p>{% if satisfied %}Staff verification is active for this session.{% else %}Enter your current password and authenticator code.{% endif %}</p></div><span class="identity-status" data-state="{% if satisfied %}ACTIVE{% else %}PENDING{% endif %}">{% if satisfied %}Session verified{% else %}Verification required{% endif %}</span></div>
+      <form method="post" class="identity-form">{% csrf_token %}<label>Current password<input name="password" type="password" autocomplete="current-password" required maxlength="4096"></label><label>Authenticator code<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label><button class="btn btn-primary identity-submit" name="action" value="verify">Verify staff access</button></form>
+    </section>
+    <details class="identity-detail"><summary>Lost your authenticator?</summary><p>Use a saved recovery code and your password. This signs out all sessions and requires a new authenticator.</p>
+      <form method="post" class="identity-form">{% csrf_token %}<label>Current password<input name="password" type="password" autocomplete="current-password" maxlength="4096" required></label><label>Recovery code<input name="code" maxlength="128" required autocomplete="off"></label><button class="btn btn-secondary identity-danger-btn" name="action" value="recover">Reset authenticator</button></form>
+    </details>
+  {% else %}
+    <section class="identity-panel">
+      <div class="identity-row-head"><div><h2>Set up your authenticator</h2><p>Verify your current email first. Use an authenticator app with six-digit, time-based codes.</p></div><span class="identity-status" data-state="PENDING">Not enrolled</span></div>
+      {% if secret %}<div class="identity-secret"><div class="identity-subtitle">Enter this setup key manually in your app.</div><code>{{ secret }}</code></div>{% elif pending %}<p class="identity-notice">Use the setup key you generated earlier, or generate a replacement.</p>{% endif %}
+      {% if not pending %}<form method="post" class="identity-form">{% csrf_token %}<label>Current password<input name="password" type="password" autocomplete="current-password" maxlength="4096" required></label><button class="btn btn-primary identity-submit" name="action" value="enroll">Generate setup key</button></form>{% else %}
+        <form method="post" class="identity-form">{% csrf_token %}<label>Current password<input name="password" type="password" autocomplete="current-password" maxlength="4096" required></label><label>Authenticator code<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label><button class="btn btn-primary identity-submit" name="action" value="confirm">Confirm enrollment</button></form>
+        <details class="identity-detail"><summary>Need a new setup key?</summary><p>The new key replaces the pending enrollment.</p><form method="post" class="identity-form">{% csrf_token %}<label>Current password<input name="password" type="password" autocomplete="current-password" maxlength="4096" required></label><button class="btn btn-secondary" name="action" value="enroll">Generate setup key</button></form></details>
+      {% endif %}
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

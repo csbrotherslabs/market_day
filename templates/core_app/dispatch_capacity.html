@@ -1,0 +1,7 @@
+{% extends "core_app/fulfillment_base.html" %}
+{% block title %}Delivery capacity{% endblock %}
+{% block procurement_content %}
+<header class="fulfillment-hero"><div><h1>Delivery capacity</h1><p>Declare concurrent order and sealed-package limits. These are not verified vehicle weight or volume ratings.</p></div></header>
+<section class="shop-panel proc-panel"><h2>Current load</h2><p>{{ load.0 }} active order(s) · {{ load.1 }} known packages{% if not load.2 %} · Unknown legacy load; resolve before configuring{% endif %}</p><form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ capacity.revision|default:0 }}"><label for="max_orders">Maximum orders (1–8)</label><input id="max_orders" name="max_orders" type="number" min="1" max="8" value="{{ capacity.max_orders|default:1 }}" required><label for="max_packages">Maximum packages (1–80)</label><input id="max_packages" name="max_packages" type="number" min="1" max="80" value="{{ capacity.max_packages|default:1 }}" required><label><input type="checkbox" name="available" value="yes" {% if profile.available %}checked{% endif %}> Available for new assignments</label><button class="shop-primary">Save capacity</button></form></section>
+<section class="shop-panel proc-panel"><h2>Current runs</h2>{% for run in runs %}<p><a href="{% url 'driver_dispatch_run' run.pk %}">Run #{{ run.pk }}</a></p>{% empty %}<p>No active delivery runs.</p>{% endfor %}</section>
+{% endblock %}

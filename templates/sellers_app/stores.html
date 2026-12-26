@@ -1,0 +1,6 @@
+{% extends "sellers_app/workspace_base.html" %}
+{% block title %}My stores{% endblock %}
+{% block seller_content %}
+<header class="shop-heading"><div><h1>My stores</h1><p>Manage your storefronts and designs.</p></div><a class="shop-primary" href="{% url 'seller_store_setup' %}">Create store</a></header>
+<div class="seller-stores">{% for store in page %}{% include "sellers_app/includes/store_card.html" %}{% empty %}<div class="shop-panel seller-empty">No stores yet. Create a store to start selling.</div>{% endfor %}</div>{% include "sellers_app/includes/pagination.html" %}
+{% endblock %}

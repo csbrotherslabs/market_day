@@ -1,0 +1,57 @@
+{% load static %}
+{% if role == "DRIVER" %}<label class="park"><input type="checkbox" name="parked" value="yes"> I’m parked safely</label>{% endif %}
+{% if incoming %}<article><small>Mock WhatsApp → Market Day</small><h2>Continue WhatsApp request</h2>
+<p>{{ intent }} · Single use. Messages stay in WhatsApp.</p><input type="hidden" name="event" value="{{ incoming.pk }}">
+{% if active and not active.archived %}<button name="action" value="panel.connect">Continue in this workspace</button>{% else %}Open your market or store to continue.{% endif %}</article>{% endif %}
+{% if not panel_action or v.error or v.outcome %}
+{% if v.outcome %}<h2 role="status">{{ v.outcome }}</h2>{% endif %}
+{% if not active.archived %}<article class="launch"><small>✦ Lumi · Synthetic workspace</small>
+<h2>{% if role == 'BUYER' %}Plan a market basket{% elif role == 'SELLER' %}My stall{% elif role == 'DRIVER' %}My deliveries{% elif role == 'ADMIN_STAFF' %}Support desk{% elif role == 'QA' %}Inspection & packing{% else %}Procurement{% endif %}</h2>
+<label>{% if role == "SELLER" %}Store{% else %}Market{% endif %}{% if choices %}<select name="location">{% for place in choices %}<option value="{{ place.id }}">{{ place.name }} · #{{ place.id }}</option>{% endfor %}</select>{% else %} ID<input name="location" maxlength="18" inputmode="numeric">{% endif %}</label>
+<button class="primary" name="action" value="panel.open">Open workspace</button>
+{% if chat %}<button name="action" value="panel.desk">Resume current work</button>{% endif %}</article>{% endif %}
+{% elif v.review %}
+<article role="region" aria-label="Action review" data-deadline="{{ v.deadline|date:'c' }}">
+<small>{{ role|title }} approval required · This session only</small>
+{% with x=v.review.preview %}
+{% if v.change == "price" %}<h2>Review price change</h2><p>{{ v.review.store }} · {{ x.name }} · {{ x.available }} {{ x.unit }} available</p>
+<div>Current GH₵{{ x.price }} → <b>Proposed GH₵{{ x.target }}/{{ x.unit }}</b></div><p>Effective GH₵{{ x.effective_price }} · {{ x.consequence }}</p>
+{% elif v.change == "add" or v.change == "remove" %}<h2>Review cart change</h2><p>Current quantities · {% for offer,qty in x.before.items %}#{{ offer }} × {{ qty }} {% empty %}Empty cart{% endfor %}</p><h3>Proposed basket</h3>
+{% for line in x.terms.lines %}<div>{{ line.product_name }} · {{ line.store_name }} · {{ line.quantity }} {{ line.unit }} <b>GH₵{{ line.line_total }}</b></div>{% endfor %}
+<p>{% if v.change == "add" %}Adding {{ v.params.quantity }} to{% else %}Removing{% endif %} offer #{{ v.params.offer }}. Delivery estimate GH₵{{ x.terms.delivery_fee }} · New total GH₵{{ x.terms.total }}. No payment.</p>
+{% elif v.change == "incident" %}<h2>Report incident</h2>Assignment #{{ v.params.job }} · {{ v.params.reason }} · Submit to operations
+{% else %}<h2>Review case #{{ x.case }}</h2>{{ x.category }} · {{ x.status }} → {{ v.change }} · No refund{% endif %}
+{% endwith %}
+<p class="warn">Nothing changed yet · Expires in <span data-clock></span></p>
+<input type="hidden" name="proof" value="{{ v.proof }}">
+<button class="primary" name="action" value="panel.approve">Confirm {% if v.change == 'price' %}price change{% elif v.change == 'add' %}cart addition{% elif v.change == "remove" %}cart removal{% else %}{{ v.change|lower }}{% endif %}</button>
+<button name="action" value="panel.reject">Cancel</button></article>
+{% elif v.transfer %}
+<article data-deadline="{{ v.deadline|date:'c' }}"><h2>Secure handoff</h2>{{ v.intent }} · Signed in as {{ role|title }} · Single use
+<p>Expires in <span data-clock></span>. Request a new link in mock WhatsApp if expired. Sign in again if your session ends.</p>
+<input type="hidden" name="transfer" value="{{ v.transfer.task }}"><input type="hidden" name="secret" value="{{ v.transfer.token }}">
+{% if v.intent == "ORDER_STATUS" or v.intent == "SUPPORT" %}<label>Order ID<input name="wa_order"></label>{% endif %}
+{% if v.intent == "SHOPPING_LIST" %}<label>Budget GH₵<input name="wa_budget"></label>{% endif %}
+{% if v.intent == "MARKET_PRICES" %}<label>Catalog ID<input name="wa_product"></label><input type="hidden" name="wa_source" value="field">{% endif %}
+{% if v.intent == "SUPPORT" or v.intent == "SHOPPING_LIST" or v.intent == "PRODUCT_SEARCH" %}<label>Enter details here<input name="wa_text"></label>{% endif %}
+<button name="action" value="panel.continue" class="primary">Continue in Market Day</button>
+<button name="action" value="panel.withdraw">Cancel handoff</button></article>
+{% elif v.received %}
+<article><h2>{{ v.received }}</h2>
+{% if v.received == 'PRODUCT_SEARCH' %}{% for product in v.result %}<h3>{{ product.name }}</h3>{% for offer in product.offers %}<div>{{ offer.store }} · GH₵{{ offer.unit_price }}/{{ offer.unit }}</div>{% empty %}No offers{% endfor %}{% empty %}No matching products{% endfor %}
+{% elif v.received == 'SELLER_BRIEFING' %}Sales GH₵{{ v.result.private.sales.gmv }} · {{ v.result.private.decisions }} pending · {{ v.result.private.exceptions }} exceptions
+{% elif v.received == 'MARKET_PRICES' %}{% if v.result.available %}GH₵{{ v.result.first.point.ghs }}/{{ v.result.first.point.unit }} · {{ v.result.first.point.as_of }}{% else %}Insufficient verified prices{% endif %}
+{% else %}{{ v.result.status }} {{ v.result.category }} {{ v.result.evidence }}{% if v.result.category %} · Draft only{% endif %}{% endif %}</article>
+{% elif panel_action == "tasks" %}
+<h1>Task center</h1>
+{% if task_chats %}<details {% if not chat %}open{% endif %}><summary>Choose a private workspace</summary>
+{% for key,label,expiry in task_chats %}<button name="action" value="panel.tasks" data-choice="{{ key }}" {% if key == chat %}aria-current="true"{% endif %}>{{ label }} · {{ expiry|timeuntil }} left</button>{% endfor %}</details>{% endif %}<button type="button" data-jump="current">Active</button> <button type="button" data-jump="past">History</button>
+<article id="current" tabindex="-1">{% if v.draft %}<div>Shopping list · Draft <button name="action" value="panel.resume">Resume draft</button></div>{% endif %}
+{% for task in v.open_tasks %}<div>{{ task.label }} · {{ task.at|time }} <b class="warn">{{ task.state }}</b></div>{% empty %}{% if not v.draft %}<img alt="" data-src="{% static 'images/lumi-cart.webp' %}"> No active tasks in this chat.{% endif %}{% endfor %}
+<p>Approvals stay in the original session. Reopen the workspace for a fresh review.</p>{% if chat %}<button name="action" value="panel.desk">My work</button>{% endif %}</article>
+<h2 id="past" tabindex="-1">Execution history</h2>{% for task in v.done_tasks %}<p>{{ task.at|time }} · {{ task.label }} · {{ task.state }}</p>{% empty %}No finished tasks yet.{% endfor %}
+{% elif role == "BUYER" %}{% include "lumi/basket.html" %}
+{% elif role == "SELLER" %}{% include "lumi/stall.html" %}
+{% else %}{% include "lumi/field.html" %}{% endif %}
+{% if panel_action and not v.review and not v.transfer %}<p><a data-chat="" href="?chat={{ chat|default:'' }}">← Back to chat</a></p>{% endif %}
+{% if incoming or v.transfer or v.error %}<a href="{% url 'communication_preferences' %}">Communication preferences</a><small>Payments and approvals are unavailable in WhatsApp.</small>{% endif %}

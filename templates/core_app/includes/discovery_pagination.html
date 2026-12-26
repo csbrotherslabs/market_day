@@ -1,0 +1,5 @@
+{% if page.has_other_pages %}<nav class="md-discovery-pagination" aria-label="Results pages">
+  {% if page.has_previous %}<a href="?{{ page_query }}&amp;page={{ page.previous_page_number }}" rel="prev">Previous</a>{% endif %}
+  <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a href="?{{ page_query }}&amp;page={{ page.next_page_number }}" rel="next">Next</a>{% endif %}
+</nav>{% endif %}
