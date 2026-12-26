@@ -52,11 +52,16 @@ class MapboxRouteAdapter:
         if not callable(transport):raise GeocodingUnavailable("Routing unavailable.")
         self.transport=transport
 
+    @staticmethod
+    def directions_request(points):
+        """Build a private navigation request without credentials or transport."""
+        return ("/directions/v5/mapbox/driving/"+_path(points),
+                {"overview":"false","steps":"false","alternatives":"false"})
+
     def directions(self,points):
-        path=_path(points)
+        path,params=self.directions_request(points)
         try:
-            data=self.transport("/directions/v5/mapbox/driving/"+path,
-                {"overview":"false","steps":"false","alternatives":"false"},timeout=3.0)
+            data=self.transport(path,params,timeout=3.0)
             if data["code"]!="Ok" or len(data["routes"])!=1:raise ValueError
             return _estimate(data["routes"][0])
         except Exception:raise GeocodingUnavailable("Road route unavailable.") from None
