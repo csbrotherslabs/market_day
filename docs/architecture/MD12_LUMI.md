@@ -116,3 +116,37 @@ The founder approved the eight paired F.1 desktop and mobile boards and recommen
 - F.8. A signed mock intent opens an authenticated, short-lived, single-use continuation. Enter details inside Market Day. Cancellation closes the task. A user must request a fresh mock event after expiry. No chat bodies, access links or authorization proofs in URLs. Communication preferences remain under MD8.
 - F.9. Single-column dock and small-screen layouts, theme and text-only controls, focus restoration, loading and offline messages. Retry reloads the conversation without replaying the command. A local empty-state cart illustration is decorative. No offline mutation queue.
 - F.10. Run core_app.md12_browser_acceptance explicitly with a local Chromium binary via MD1_CHROMIUM_EXECUTABLE. Fixtures use synthetic data and block external browser traffic. The earlier fulfillment fixtures run with payment execution disabled. Do not use these rehearsal checks as evidence of production readiness.
+
+## Batch G • Synthetic acceptance and MD13 handover
+
+F approved at 3fd90a1131257e1deb22424ed575712870e7f765. Use the draft qualification PR for the exact candidate SHA, final suite counts, Actions run and outstanding findings. A passing structural check alone never authorizes release.
+
+### G.1–G.5 • Evidence matrix
+
+| Principal | Authority rechecked | Acceptance evidence |
+|---|---|---|
+| Buyer | SELF, active market, owned order, cart version, session, quote | test_md12_buyer, test_md12_panels and test_md12_acceptance exercise discovery through synthetic checkout and reorder, stale approvals and cross-account denial |
+| Seller | OWNED store, active listing, pricing and reservation revisions | test_md12_seller exercises stock contention, commercial isolation, orders, statement and price proposals |
+| Errand | Approved market grant, MFA, live assignment, commitment and evidence | test_md12_personnel covers spending, receipt replay, exceptions and withdrawal |
+| QA | Market grant, MFA, assigned plan and independent inspection | Inspection, package manifest, discrepancy and custody checks in test_md12_personnel and inherited MD6 |
+| Driver | Active assigned driver, current dispatch and safe stop | test_md12_personnel and md12_browser_acceptance cover custody, mock directions, evidence and incidents |
+| Operations | Market, staff MFA and explicit desk permissions | test_md12_operations covers scoped support, intelligence, discrepancies and separate finance review |
+| Mock WhatsApp | Verified claim and signed intent, authenticated destination, single use | test_md12_operations and test_md12_panels cover replay, expiry, cancellation and session changes |
+| Worker | Recovery only | md8_worker_acceptance checks duplicate mock delivery, Lumi idempotency and two expiry sweeps. No user mutation replay |
+
+The deterministic G fixture passed seven intent labels, four valid and six clarifying quantity cases, one grounded order lookup and four unsupported or restricted requests. These are scripted cases. They do not estimate real-world model accuracy. MD11 intent tests separately cover entity extraction and ambiguous markets. MD12 plan tests cover capability restrictions, payload changes, concurrency, worker interruption and partial execution. Confirmations require their original scope even when a draft can be resumed elsewhere.
+
+### G.6–G.9 • Reproduction and limits
+
+Use isolated local PostgreSQL and mock settings. Apply all migrations. On an empty disposable copy only, migrate core_app back to 0057 and reapply 0058. On retained data the reverse guard must refuse. Run check_market_intelligence --integrated --require-complete-images --require-mock-config, check_lumi_foundation and check_lumi_tasks on a quiescent copy. The latter streams records using the original application signing configuration and checks trigger, constraints, sequence, transitions, linked audit records, seals and overdue heads. No repair writes. Diagnose failures before resuming workers.
+
+Run the functional and browser labels in the qualification workflow, the explicit worker fixture with loopback Redis, the Mapbox Node contract, marketplace_acceptance --enforce-demo-budget and the unfiltered dependency audit. Preserve check_geospatial_integrity --require-postgis as a separate strict release check. CI uses plain PostgreSQL and a starter catalog. Verify approved media separately using the reviewed archive outside Git.
+
+Local PostgreSQL 16.2 observations, single synthetic run under load. Order read 42 queries / 0.244 s, cart add 73 / 0.492 s and checkout 114 / 0.997 s including preview and confirmation. The read remains under 60 queries and two seconds. Five overdue drafts expired once across two Celery passes and a queue barrier in 0.196 s on loopback Redis 6.2.14. These observations are not sustained throughput or production percentiles. One mock usage unit for the grounded read, zero paid tokens or pesewas. No external model. Maintain request limits, timeout, circuit breaker and zero-cost controls. Retest with realistic data volumes before capacity claims.
+
+### G.10 • Containment and private alpha proposal
+
+1. Stop new requests with MD11_LUMI_STOP=1 and MD12_SYNTHETIC=0. Restart web and worker processes. Preserve database, keys and audit evidence. Revoke compromised grants and sessions independently.
+2. Check scoped domain records and immutable task evidence against the last verified backup. Never replay approvals or delete history to force downgrade. Restore only to an isolated database for verification. Prefer a compatible forward fix on retained databases.
+3. Require a remediated Pillow build with clean audit and a qualified PostGIS extension and spatial index before release. Retain real-device, screen reader, low-bandwidth, background GPS, Ghana map/provider, recovery, operating policy and staffing gates. No live traffic, funds, notifications, alpha invitations or merge authorized.
+4. Proposed MD13 order after founder approval: reproduce exact candidate and clear blockers, rehearse restoration, run physical-device accessibility and low-connectivity journeys, stage a supervised internal synthetic pilot, then review incident response and entry criteria before any invitation. Separate authorization is required for real services or data.

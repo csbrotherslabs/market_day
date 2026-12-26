@@ -89,6 +89,7 @@ class CommunicationWorkerAcceptance(TransactionTestCase):
                 finally:
                     barrier.forget()
                 self.assertEqual(LumiExecution.objects.get(request=request).result,"guide")
+                self.verify_task_recovery(claim.user, app, queue)
             finally:
                 worker.terminate()
                 try:worker.wait(timeout=10)
@@ -98,3 +99,31 @@ class CommunicationWorkerAcceptance(TransactionTestCase):
                 with app.connection_for_write() as conn:
                     conn.default_channel.queue_delete(queue)
                 app.close()
+
+    def verify_task_recovery(self, actor, app, queue):
+        """Two recovery passes must expire each overdue draft exactly once."""
+        from datetime import timedelta
+        from django.utils import timezone
+        from core_app.lumi import execution
+        from core_app.management.commands.check_lumi_tasks import inspect
+
+        now = timezone.now()
+        for _ in range(5):
+            event = execution.Event(actor=actor, task=uuid4(), conversation=uuid4(),
+                action="pwa.SHOPPING_LIST", sequence=0, version=execution._hash(["fixture"]),
+                payload_hash=execution._hash(["read","SHOPPING_LIST"]),
+                expires_at=now-timedelta(seconds=1))
+            execution._append(event, "proposed")
+            execution._append(event, "drafted")
+        started = time.monotonic()
+        for _ in range(2):
+            app.send_task("core_app.lumi.execution.expire_tasks", queue=queue, ignore_result=True)
+        barrier = app.send_task("celery.accumulate", args=[1], queue=queue)
+        try:
+            self.assertEqual(barrier.get(timeout=30), [1])
+        finally:
+            barrier.forget()
+        elapsed = time.monotonic()-started
+        self.assertEqual(execution.Event.objects.filter(state="expired").count(),5)
+        self.assertEqual(inspect(),(5,15,0,0))
+        print(f"MD12 recovery 5 drafts, two passes and barrier in {elapsed:.3f}s")

@@ -105,7 +105,11 @@ jobs:
           core_app.test_md11_foundation core_app.test_md11_context
           core_app.test_md11_intents core_app.test_md11_tools
           core_app.test_md11_safety core_app.test_md11_workspace
-          core_app.test_md11_acceptance --noinput
+          core_app.test_md11_acceptance
+          core_app.test_md12_tasks core_app.test_md12_buyer
+          core_app.test_md12_seller core_app.test_md12_personnel
+          core_app.test_md12_operations core_app.test_md12_panels
+          core_app.test_md12_acceptance --noinput
       - name: Seed isolated demonstration database and enforce budgets
         env:
           DJANGO_ENV: development
@@ -117,6 +121,7 @@ jobs:
           python manage.py check_financial_readiness --require-postgresql
           python manage.py check_market_intelligence
           python manage.py check_lumi_foundation
+          python manage.py check_lumi_tasks
       - name: Explicit mock financial configuration integrity
         env:
           MD9_PAYMENT_MODE: mock
@@ -166,6 +171,7 @@ jobs:
           core_app.financial_browser_acceptance
           core_app.md10_browser_acceptance
           core_app.lumi_browser_acceptance
+          core_app.md12_browser_acceptance
           --noinput
       - name: Mocked Mapbox overlay contract
         run: node --test core_app/tests/js/test_md7_mapbox_overlay.cjs
