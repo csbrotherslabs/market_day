@@ -577,4 +577,10 @@ Django 5.2.20 and PostgreSQL 16.2. Django check, migration drift check, migratio
 
 ### New story handoff
 
-Continue csbrotherslabs/market_day on feature/md11-unified-lumi-assistant. Verify HEAD and parent before editing. Read AGENTS.md, this checkpoint, DEVELOPMENT_ROADMAP.md, MD11_UNIFIED_LUMI.md and MD11_LUMI.md. Batch A implemented. Await founder approval for B. Keep mocks only, targeted local tests, CI frozen through F, no merge or deployment. Review mobile and desktop mockups before F implementation. Retain MD12 business tools and MD16 advanced AI boundaries.
+Continue csbrotherslabs/market_day on feature/md11-unified-lumi-assistant. Verify HEAD and parent before editing. Read AGENTS.md, this checkpoint, DEVELOPMENT_ROADMAP.md, MD11_UNIFIED_LUMI.md and MD11_LUMI.md. Batch A approved. Batch B implemented. Await founder approval for C. Keep mocks only, targeted local tests, CI frozen through F, no merge or deployment. Review mobile and desktop mockups before F implementation. Retain MD12 business tools and MD16 advanced AI boundaries.
+
+## 2026-12-25 | MD11 B.1–B.10 | feature/md11-unified-lumi-assistant
+
+Approved A parent c6950cb3699b8453b4895b919082e3c4fcac1cd7. See [private context decisions](../architecture/MD11_LUMI.md) for authority, identity, lifecycle, reference policy, bounded memory, preferences, encryption and cleanup. Locate with git log -1 --grep='MD11.B private conversation context'. Additive 0057_lumi_context. Local PostgreSQL checks, migration drift, forward, empty reverse and reapply passed. Both Lumi triggers verified with zero invalid links or overdue requests. Initial retained worker fixture contaminated counts and a direct phone fixture failed the MD8 guard. Reused mock OTP enrollment and cleared test state. Final targeted PostgreSQL run passed 36/36 in 8.482s across core_app.test_md11_context, core_app.test_md11_foundation and core_app.tests.test_md8_support_experience.SupportExperienceTests.test_signed_lumi_boundary.
+
+Service only. Keep live operations disabled and all inherited gates including Pillow 13.0.0 CVE-2026-137940 mandatory. No CI, merge or deployment. Full testing deferred to G. Next C requires approval.

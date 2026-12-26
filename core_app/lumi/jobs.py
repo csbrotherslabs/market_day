@@ -56,3 +56,20 @@ def recover():
     )
     for key in list(pending.values_list("pk", flat=True)[:10]):
         process(key)
+
+
+@shared_task(ignore_result=True)
+def expire_memory():
+    from django.db import transaction
+    from core_app.models import LumiMemory
+    from .context import remove
+
+    with transaction.atomic():
+        rows = list(
+            LumiMemory.objects.select_for_update(skip_locked=True)
+            .filter(expires_at__lte=timezone.now())
+            .order_by("expires_at", "pk")[:100]
+        )
+        for row in rows:
+            remove(row, "expire")
+        return len(rows)

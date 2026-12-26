@@ -258,3 +258,4 @@ MD10_MOCK_BRIEFINGS = DJANGO_ENV in ("test", "development") and os.environ.get("
 # Both switches are required. No real provider mode exists.
 from core_app.lumi.config import load as load_lumi_config
 MD11_LUMI_MODE, MD11_LUMI_STOP = load_lumi_config(DJANGO_ENV, os.environ)
+MD11_CONTEXT_KEY = os.environ.get("MD11_CONTEXT_KEY", "")

@@ -275,7 +275,7 @@ class Retention(TransactionTestCase):
             a, b = pool.map(send, range(2))
         self.assertEqual(a, b)
         self.assertEqual(LumiExecution.objects.count(), 1)
-        with self.assertRaisesMessage(RuntimeError, "Preserve Lumi evidence"):
+        with self.assertRaisesMessage(RuntimeError, "Preserve Lumi evidence"), transaction.atomic():
             MigrationExecutor(connection).migrate(
                 [("core_app", "0055_morning_digests")]
             )
