@@ -177,6 +177,7 @@ def acknowledge(actor, channel, identifier, preview_key, payload, *, session=Non
         target_id=str(row.pk),
     )
     require(not events.filter(action="lumi.ack").exists())
+    require(not AuditEvent.objects.filter(actor=actor,action="lumi.cancel",correlation_id=preview_key).exists())
     resource = {
         "BUYER": "order",
         "SELLER": "store",

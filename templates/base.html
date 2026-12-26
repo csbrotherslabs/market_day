@@ -129,7 +129,7 @@
   <script defer src="{% static 'js/app.js' %}"></script>
   <script defer src="{% static 'core_app/js/location.js' %}"></script>
   <script defer src="{% static 'js/pwa.js' %}"></script>
-{% block extra_scripts %}{% endblock %}</body>
+{% block extra_scripts %}{% endblock %}{% include 'lumi/entry.html' %}</body>
 </html>
 
 

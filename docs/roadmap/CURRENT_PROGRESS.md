@@ -577,7 +577,7 @@ Django 5.2.20 and PostgreSQL 16.2. Django check, migration drift check, migratio
 
 ### New story handoff
 
-Continue csbrotherslabs/market_day on feature/md11-unified-lumi-assistant. Verify HEAD and parent before editing. Read AGENTS.md, this checkpoint, DEVELOPMENT_ROADMAP.md, MD11_UNIFIED_LUMI.md and MD11_LUMI.md. D approved. E implemented. Await founder approval and mockup review for F. Keep mocks only, targeted local tests, CI frozen through F, no merge or deployment. Review mobile and desktop mockups before F implementation. Retain MD12 business tools and MD16 advanced AI boundaries.
+Continue csbrotherslabs/market_day on feature/md11-unified-lumi-assistant. Verify HEAD and parent before editing. Read AGENTS.md, this checkpoint, DEVELOPMENT_ROADMAP.md, MD11_UNIFIED_LUMI.md and MD11_LUMI.md. E and F designs approved. F implemented. Await founder approval for G. Keep mocks only, targeted local tests, CI frozen through F, no merge or deployment. Retain MD12 business tools and MD16 advanced AI boundaries.
 
 ## 2026-12-25 | MD11 B.1–B.10 | feature/md11-unified-lumi-assistant
 
@@ -596,3 +596,7 @@ Verified C parent 05778fca4285396c26efe919fe53fe3e5a88be02. See [D decisions](..
 ## 2026-12-25 | MD11 E.1–E.10 | feature/md11-unified-lumi-assistant
 
 Verified D parent 52d7ad33b47c7d5df66da81a9299a5be9dce334c. See [E threat model and recovery](../architecture/MD11_LUMI.md). PostgreSQL targeted safety, tools, intents, context and foundation passed 64/64 in 18.910s including market isolation, stale identity, replay and recovery. Compilation, system check and migration drift passed. No migration. Rehearsal only. Keep mandatory Pillow 13.0.0 CVE-2026-137940 gate. No CI or merge. Full regression deferred to G. Next F requires desktop and mobile mockup review before implementation.
+
+## 2026-12-25 | MD11 F.1–F.10 | feature/md11-unified-lumi-assistant
+
+Verified parent eea3cbfb99070f0c5a9d8ba1a9c062e4e9db7015. See [F workspace and safety boundaries](../architecture/MD11_LUMI.md). Founder approved three mockups and eight recommendations. Initial browser test caught form control shadowing of the action URL. Fixed explicit URL access. Final targeted PostgreSQL run passed 20/20 in 14.889s across core_app.test_md11_workspace, core_app.test_md11_safety, the MD8 signed Lumi boundary and core_app.lumi_browser_acceptance. Chromium covered 320, 390, 768, 1024 and 1440 px, history, focus, theme, text-only, offline and failed refresh recovery. Django checks, migration drift, Python compilation and JS syntax passed. No migration. No CI, live providers, merge or deployment. Retain Pillow 13.0.0 CVE-2026-137940 as mandatory release gate. Await G approval.

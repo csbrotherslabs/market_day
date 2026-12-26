@@ -96,3 +96,15 @@ Set MD11_SUSPENDED_USERS to comma-separated positive decimal account IDs without
 ### E.10 | Verification
 
 Run core_app.test_md11_safety with the four prior Lumi modules on PostgreSQL. Preserve the MD8 OTP fixture and database guards. The finance scenario now expects zero provider units and human review. Full security, integrated worker and browser qualification remain in G.
+
+## F | Approved Lumi workspace
+
+F.1–F.3. The founder approved the expanded desktop view, contextual panel, mobile designs and eight recommendations. The shared entry in base.html and public_base.html opens a native dialog with the same private form as /assistant/. Mobile and docked layouts use compact navigation. The expanded desktop view exposes search, chat and context together. The theme follows the existing preference or operating system and can be switched locally. No third-party requests are required by the Lumi page.
+
+F.4–F.5. Keep B's limits and encrypted storage. Search the topic labels of up to ten current conversations, including archives. Retain at most six structured display turns per conversation. No raw prompt history. Demo cards are controlled illustrations using local catalog images. Synthetic Makola prices, fictional offers and the sample timeline are independent of live seller, MD10 and order records. User-entered questions go through C and E. Text-only mode suppresses product image loading. The brief preference compacts cards.
+
+F.6–F.7. Where a page provides the relevant order, store or delivery assignment, offer contextual review. Otherwise select a record by market and resource ID in settings. B and D independently revalidate ownership and scope. Never trust launch attributes. Only a current D receipt can enter preview. The signed ticket expires within two minutes and binds the workspace session, conversation and exact E payload. Cancellation invalidates the acknowledgement. No price change, charge, dispatch, external approval or business write. Driver views instruct the user to park safely. QA and internal staff receive guidance only.
+
+F.8. Signed MD8 mock metadata can surface as a private continuation for five minutes for an authenticated eligible buyer with the same active mock OTP claim. A locked POST records consumption once and opens an empty private conversation with a topic hint. No bearer link, customer communication, automatic login or import of WhatsApp text.
+
+F.9–F.10. Keep the feature disabled by default. Local mock switches and a distinct context key are required. Private no-store responses, CSRF, current grant and session binding, generation checks and conversation expiration apply. No offline queue or local chat persistence. Failed refresh offers a GET retry without replaying POST. The UI uses keyboard-accessible controls, focus restoration and live regions. Rehearse with core_app.test_md11_workspace and core_app.lumi_browser_acceptance alongside E and the MD8 signed boundary. Full device, assistive technology, all-role and integrated acceptance remain in G.

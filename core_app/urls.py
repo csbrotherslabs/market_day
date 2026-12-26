@@ -1,9 +1,11 @@
+from .lumi.workspace import workspace as lumi_workspace
 from django.urls import path
 from . import views, api, personnel_views, staff_mfa_views, identity_views, procurement_views, procurement_spending_views, procurement_exception_views, procurement_handoff_views, qa_inspection_views, quality_exception_views, packaging_views
 
 from . import custody_views, location_views, zone_views, dispatch_views, tracking_views, logistics_views
 
 urlpatterns = [
+    path("assistant/", lumi_workspace, name="lumi_workspace"),
     path("operations/logistics/", logistics_views.command_center, name="logistics_command"),
     path("operations/logistics/fleet/", logistics_views.fleet_status, name="logistics_fleet"),
     path("delivery/communication/<int:order_id>/<str:role>/", logistics_views.send_message, name="delivery_communication"),
