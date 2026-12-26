@@ -39,7 +39,7 @@ class CommunicationWorkerAcceptance(TransactionTestCase):
         notice=BusinessNotification.objects.get(kind="support_update")
         queue="md8-qualification-"+uuid4().hex
         db=connection.settings_dict
-        env=dict(os.environ,DJANGO_ENV="test",DJANGO_DEBUG="0",DJANGO_SECRET_KEY=settings.SECRET_KEY,
+        env=dict(os.environ,MD11_LUMI_MODE="mock",MD11_LUMI_STOP="0",DJANGO_ENV="test",DJANGO_DEBUG="0",DJANGO_SECRET_KEY=settings.SECRET_KEY,
             DB_ENGINE="postgresql",POSTGRES_DB=str(db["NAME"]),POSTGRES_USER=str(db["USER"]),
             POSTGRES_PASSWORD=str(db["PASSWORD"]),POSTGRES_HOST=str(db["HOST"]),POSTGRES_PORT=str(db["PORT"]),
             MD8_COMMUNICATION_MODE="mock",MD8_DAILY_ATTEMPT_LIMIT=str(settings.MD8_COMMUNICATION.daily_attempt_limit),
@@ -75,6 +75,20 @@ class CommunicationWorkerAcceptance(TransactionTestCase):
                 self.assertEqual((message.attempts,message.delivery_attempts.count()),(1,1))
                 self.assertEqual(CommunicationOutbox.objects.filter(event_key=notice.pk).count(),1)
                 self.assertEqual(message.state,"accepted")
+                # Queue the same private request twice, then wait for the solo worker barrier.
+                from core_app.lumi.conversations import accept
+                from core_app.models import LumiExecution
+                with override_settings(MD11_LUMI_MODE="mock", MD11_LUMI_STOP=False):
+                    request, created = accept(claim.user, {"key":str(uuid4()),"topic":"guide","channel":"pwa"})
+                self.assertTrue(created)
+                for _ in range(2):
+                    app.send_task("core_app.lumi.jobs.execute", args=[str(request.pk)], queue=queue, ignore_result=True)
+                barrier = app.send_task("celery.accumulate", args=[1], queue=queue)
+                try:
+                    self.assertEqual(barrier.get(timeout=20), [1])
+                finally:
+                    barrier.forget()
+                self.assertEqual(LumiExecution.objects.get(request=request).result,"guide")
             finally:
                 worker.terminate()
                 try:worker.wait(timeout=10)
