@@ -109,7 +109,7 @@ jobs:
           core_app.test_md12_tasks core_app.test_md12_buyer
           core_app.test_md12_seller core_app.test_md12_personnel
           core_app.test_md12_operations core_app.test_md12_panels
-          core_app.test_md12_acceptance --noinput
+          core_app.test_md12_acceptance --noinput --parallel 4
       - name: Seed isolated demonstration database and enforce budgets
         env:
           DJANGO_ENV: development

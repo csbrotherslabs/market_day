@@ -8,7 +8,7 @@ from core_app.tests.test_cart_governance import fixtures
 
 class RehearsalBrowser(StaticLiveServerTestCase):
     def test_responsive_and_offline(self):
-        from playwright.sync_api import sync_playwright
+        from playwright.sync_api import expect, sync_playwright
         buyer, product = fixtures()
         self.client.force_login(buyer)
         session = self.client.session
@@ -51,13 +51,17 @@ class RehearsalBrowser(StaticLiveServerTestCase):
             self.assertEqual(cached, ["/pwa/offline/"])
             posts = []
             page.on("request", lambda r: posts.append(1) if r.method == "POST" else None)
+            status = page.locator(".md-pwa-tools").get_by_role("status")
             context.set_offline(True)
             page.wait_for_function("!navigator.onLine")
+            expect(status).to_contain_text("You are offline")
             page.locator("[data-step='1']").first.click()
-            self.assertIn("offline", page.locator(".md-pwa-tools").inner_text().lower())
+            expect(status).to_contain_text("You are offline")
             context.set_offline(False)
             page.wait_for_function("navigator.onLine")
-            self.assertIn("Connection restored", page.locator(".md-pwa-tools").inner_text())
+            # The network flag changes before the online event updates the live region.
+            expect(status).to_have_text("Connection restored. Review your changes before submitting again.")
+            expect(status).to_be_visible()
             self.assertFalse(posts)
             context.set_offline(True)
             page.goto(base + reverse("buyer_checkout"))

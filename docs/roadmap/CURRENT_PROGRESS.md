@@ -708,3 +708,13 @@ Founder approved Batch E at e2a98c071b54880779578ceda1ce4113099a37e8. The commit
 ## MD13 G · Integrated qualification candidate
 
 Founder approved F at 6ac6676b141d4700f48b74b6481f454615b3b7e2. Continue on feature/md13-private-alpha-operational-readiness. Full regression, CI, integrity and capacity authorized. Introduced independent rehearsal event checks, verified restored schema and images, extended keyboard and text-size coverage, and added MD13 and isolated PostGIS checks to qualification. Keep mocked providers only. Pillow and PostGIS remain mandatory. Pending evidence means NO-GO. No deployment, invitations or merge.
+
+## MD13 G · Final qualification and MD14 handover
+
+See [G.1–G.10 evidence and next steps](../architecture/MD13_QUALIFICATION.md) and [draft PR 27](https://github.com/csbrotherslabs/market_day/pull/27) for SHA-specific results. The initial serial CI functional and concurrency selection passed. Retain the complete selection on four isolated Django databases for the final run. Exercise actual GiST use, exact nearby results and geodesic distance on the disposable PostGIS service.
+
+Local full browser acceptance passed 31/31. Focused operator and keyboard checks passed 12/12. The 25-session 30-minute workload passed with p95 reads 1.963 s and writes 2.161 s. The integrated structural audit, worker and mock founder simulation passed. The dependency audit found Pillow CVE-2026-137940. Strict plain PostgreSQL checks fail as expected without PostGIS. Device acceptance, 15 founder groups, off-host recovery, staffed operations and target qualification remain pending.
+
+NO-GO for invitations or deployment. Both release gates mandatory. No merge or authorization for MD14.
+
+Initial [CI run](https://github.com/csbrotherslabs/market_day/actions/runs/52005668186) passed 905 functional tests, spatial setup, integrated checks and worker acceptance. The reconnect test sampled the old offline notice after navigator.onLine changed. The final revision waits for the accessible live region to display the complete recovery instruction and keeps the no-POST assertion. Pillow remains unsuppressed. See PR 27 for final verification.

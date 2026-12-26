@@ -14,3 +14,4 @@ export DJANGO_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_hex(4
 python manage.py migrate --noinput
 python manage.py configure_md7_postgis --apply
 python manage.py check_geospatial_integrity --require-postgresql --require-postgis
+python manage.py md13_spatial_sample
