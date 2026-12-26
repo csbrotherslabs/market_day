@@ -268,3 +268,13 @@ MD12_SUSPEND = tuple(os.environ.get("MD12_SUSPEND", "").split(","))
 if DJANGO_ENV == "alpha":
     from .alpha import configure
     configure(globals(), os.environ)
+
+MD13_TELEMETRY = env_bool("MD13_TELEMETRY", DJANGO_ENV == "alpha")
+MD13_EMERGENCY_STOP = env_bool("MD13_EMERGENCY_STOP")
+if MD13_TELEMETRY or MD13_EMERGENCY_STOP:
+    MIDDLEWARE.insert(0, "core_app.md13_ops.OperationsMiddleware")
+    LOGGING = {
+        "version": 1, "disable_existing_loggers": False,
+        "handlers": {"ops": {"class": "logging.StreamHandler"}},
+        "loggers": {"marketday.operations": {"handlers": ["ops"], "level": "INFO", "propagate": False}},
+    }
