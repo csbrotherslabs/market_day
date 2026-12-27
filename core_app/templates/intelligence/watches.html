@@ -1,0 +1,29 @@
+{% load static %}<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market watch · Market Day</title>
+<link rel="stylesheet" href="{% static 'intelligence/collection.css' %}"></head><body>
+<header><div><strong>Market Day</strong><a style="color:inherit" href="{% url 'communication_preferences' %}">Notifications</a></div></header>
+<main><a href="{% url "price_center" %}">Market intelligence</a><br><small>Mock preview · No real messages</small>
+{% if seller %}
+<h1>My market insights</h1>
+<p>Daily references for products you currently offer. Your prices stay under your control.</p>
+<div class="layout">{% for line in lines %}<section><small>{{ line.market }}</small>{% include 'intelligence/digest_line.html' %}</section>{% empty %}<section>No current reference for your active offers.</section>{% endfor %}</div>
+{% else %}
+<h1>Market watch</h1>
+<p>Choose your market and WhatsApp consent in <a href="{% url 'communication_preferences' %}">notification preferences</a>. Watching a product does not grant messaging permission.</p>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if selection %}<div class="layout">
+<section><small>{{ selection.market.name }}</small><h2>Set a daily watch</h2>
+<form method="post">{% csrf_token %}<input type="hidden" name="market" value="{{ selection.market_id }}">
+<label>Product<select name="product" required><option value="">Choose a product</option>{% for product in products %}<option value="{{ product.pk }}">{{ product.name }} · {{ product.unit }}</option>{% endfor %}</select></label>
+<label>Source<select name="source"><option value="field">Field quotes</option><option value="offer">Seller offers</option></select></label>
+<label>Alert on a rise or fall of at least (%)<input type="number" min="1" max="100" value="5" name="threshold" required></label>
+<label><input type="checkbox" name="only" value="yes"> Only include this product when the threshold is met</label>
+<button name="action" value="save">Save watch</button></form>
+<p>One morning digest, from 06:00 to noon Ghana time. Changes apply to the next scheduled edition.</p></section>
+<section><h2>Watching · {{ watches|length }}/10</h2>
+{% for w in watches %}<article><div><b>{{ w.catalog.name }}</b><br>{{ w.source|capfirst }} · {{ w.threshold }}% · {% if w.alerts_only %}Alerts only{% else %}Daily{% endif %}</div>
+<form method="post">{% csrf_token %}<input type="hidden" name="market" value="{{ w.market_id }}"><input type="hidden" name="product" value="{{ w.catalog_id }}"><button name="action" value="stop" class="quiet" aria-label="Stop watching {{ w.catalog.name }}">Stop</button></form></article>
+{% empty %}<p>No products watched at this market.</p>{% endfor %}</section></div>
+{% else %}<section>Choose a Ghana market before adding products.</section>{% endif %}
+{% endif %}</main></body></html>

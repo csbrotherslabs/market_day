@@ -1,0 +1,19 @@
+{% load static tz %}<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>{{ title|default:"Market intelligence" }} · Market Day</title>
+<link rel="stylesheet" href="{% static 'intelligence/collection.css' %}">
+<link rel="stylesheet" href="{% static 'intelligence/workspace.css' %}">
+</head><body>
+<header><div><strong>Market Day</strong><nav aria-label="Workspace">
+{% if desk %}<a href="{% url 'collection_markets' %}">My markets</a>{% else %}
+<a href="{% url 'price_center' %}">Overview</a>
+{% if not seller %}<a href="{% url 'price_watches' %}">Watchlist</a>{% endif %}
+<a href="{% url 'communication_preferences' %}">Inbox</a>{% endif %}
+</nav></div></header>
+{% timezone "Africa/Accra" %}<main>
+<small>Private rehearsal · {{ day|date:"D, j M Y" }} · Ghana</small>
+{% block workspace %}{% endblock %}
+<footer>Mock data workspace · No live alerts or price changes. Reconnect and refresh for current information.</footer>
+</main>{% endtimezone %}</body></html>

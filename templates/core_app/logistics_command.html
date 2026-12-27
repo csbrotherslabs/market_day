@@ -1,0 +1,37 @@
+{% extends "core_app/fulfillment_base.html" %}{% load static %}
+{% block title %}Logistics command center{% endblock %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/md7-logistics.css' %}">{% endblock %}
+{% block procurement_content %}
+<section class="md7-logistics">
+<header class="shop-heading"><div><h1>Logistics command center</h1><p>{{ market.name }} · Delivery operations</p></div><a class="shop-primary" href="{% url 'dispatch_workspace' %}?market={{ market.pk }}">Plan dispatch</a></header>
+<form method="get" class="md7-filter shop-panel shop-section"><label for="md7-market">Market</label><select id="md7-market" name="market">{% for entry in markets %}<option value="{{ entry.pk }}" {% if entry.pk == market.pk %}selected{% endif %}>{{ entry.name }}</option>{% endfor %}</select><label for="md7-days">Order cohort</label><select id="md7-days" name="days"><option value="7" {% if days == 7 %}selected{% endif %}>Last 7 days</option><option value="30" {% if days == 30 %}selected{% endif %}>Last 30 days</option></select><button class="shop-secondary">Apply</button></form>
+<div class="md7-kpis">
+ <article class="shop-panel"><small>Awaiting dispatch</small><strong>{{ metrics.pending }}</strong><a href="{% url 'dispatch_workspace' %}?market={{ market.pk }}">Open planning</a></article>
+ <article class="shop-panel"><small>Out for delivery</small><strong>{{ metrics.underway }}</strong><span>Current orders</span></article>
+ <article class="shop-panel"><small>On hold / disputed</small><strong>{{ metrics.held }}</strong><span>Current orders</span></article>
+ <article class="shop-panel"><small>Departure over 60 min</small><strong>{{ metrics.delayed }}</strong><span>Review indicator, not SLA</span></article>
+</div>
+<div class="md7-layout">
+ <section class="shop-panel shop-section"><div class="md7-section-title"><h2>Fleet and service coverage</h2><button type="button" class="shop-secondary" id="md7-fleet-refresh">Refresh</button></div>
+ {{ zones|json_script:"md7-zones" }}
+ <div id="md7-fleet-map" class="md7-map" role="img" aria-label="Coarse coverage and consented driver area grid. See fleet table for status."></div>
+ <div class="md7-map-toolbar"><button type="button" class="shop-secondary" data-map-action="out" aria-label="Zoom out">−</button><button type="button" class="shop-secondary" data-map-action="in" aria-label="Zoom in">+</button><button type="button" class="shop-secondary" data-map-action="reset">Fit view</button><span data-map-scale class="shop-muted"></span></div>
+ <div class="md7-legend"><span><i class="md7-dot"></i> Coverage reference</span><span><i class="md7-area"></i> Consented driver area</span></div>
+ <p class="shop-muted">Coarse coordinate grid, not service-zone boundaries or road routes. At most 20 active delivery rows. No tracking without separate driver consent.</p>
+ <div id="md7-fleet" data-url="{% url 'logistics_fleet' %}?market={{ market.pk }}"><p id="md7-fleet-state" role="status" aria-live="polite">Loading fleet status…</p><ul id="md7-fleet-rows" class="md7-rows"></ul></div>
+ </section>
+ <aside class="shop-panel shop-section"><h2>Delivery performance</h2><p class="shop-muted">MD6 orders placed in the last {{ days }} days; current outcomes.</p>
+ <dl class="md7-metric-list"><div><dt>Orders placed</dt><dd>{{ metrics.total }}</dd></div><div><dt>Geographic destinations</dt><dd>{{ metrics.geographic }}</dd></div><div><dt>Delivered</dt><dd>{{ metrics.delivered }}</dd></div><div><dt>Delivery completion share</dt><dd>{{ metrics.completion_pct|default_if_none:"—" }}{% if metrics.completion_pct != None %}%{% endif %}</dd></div><div><dt>Disputed</dt><dd>{{ metrics.disputed }}</dd></div><div><dt>Cancelled</dt><dd>{{ metrics.cancelled }}</dd></div><div><dt>Mean pickup-to-delivery</dt><dd>{{ metrics.mean_minutes|default_if_none:"—" }}{% if metrics.mean_minutes != None %} min{% endif %}</dd></div><div><dt>Duration sample</dt><dd>{{ metrics.duration_count }}</dd></div><div><dt>Enabled delivery zones</dt><dd>{{ metrics.zones }}</dd></div></dl>
+ <p class="shop-muted">Order counts measure recorded demand, not latent demand or availability. Completion share is delivered / all placed cohort orders, including open and cancelled. No on-time metric without a governed SLA.</p>
+ </aside>
+</div>
+<div class="md7-layout">
+<section class="shop-panel shop-section"><h2>Recorded order demand</h2><p class="shop-muted">Daily placed orders within the selected market and cohort. Dates without orders are omitted.</p><ul class="md7-rows">{% for row in metrics.daily %}<li><span>{{ row.day|date:"j M" }}</span><strong>{{ row.total }}</strong></li>{% empty %}<li>No recorded orders in this period.</li>{% endfor %}</ul></section>
+<section class="shop-panel shop-section"><h2>Active route runs</h2><ul class="md7-rows">{% for run in runs %}<li><strong>Run #{{ run.pk }}</strong><a class="shop-secondary" href="{% url 'dispatch_run' run.pk %}">Review route</a></li>{% empty %}<li>No active route runs.</li>{% endfor %}</ul><p class="shop-muted">Up to 10 runs with current assigned or held custody.</p></section>
+</div>
+<section class="shop-panel shop-section"><h2>Active orders and exceptions</h2><ul class="md7-rows">{% for order in page %}<li><div><strong>Order #{{ order.pk }}</strong><span>{{ order.get_status_display }} · updated {{ order.updated_at|date:"j M, H:i" }}{% if order.incident_reason %} · Incident: {{ order.incident_reason }}{% endif %}</span></div><a class="shop-secondary" href="{% url 'admin_order_detail' order.pk %}">Review order</a></li>{% empty %}<li>No active orders for this market.</li>{% endfor %}</ul>
+<nav class="md7-map-toolbar" aria-label="Order pages">{% if page.has_previous %}<a class="shop-secondary" href="?market={{ market.pk }}&days={{ days }}&page={{ page.previous_page_number }}">Previous</a>{% endif %}<span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a class="shop-secondary" href="?market={{ market.pk }}&days={{ days }}&page={{ page.next_page_number }}">Next</a>{% endif %}</nav>
+<p class="shop-muted">Use existing governed dispatch, custody and exception actions in the order workspace. This dashboard does not change assignments or delivery status.</p></section>
+</section>
+<script src="{% static 'js/md7-map.js' %}" defer></script><script src="{% static 'js/md7-fleet.js' %}" defer></script>
+{% endblock %}

@@ -1,0 +1,61 @@
+/* Private C.22 operations surface using shared commerce theme tokens. */
+.ops-page{max-width:1380px}
+.ops-page p{font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.ops-nav,.ops-tabs{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:9px;border-bottom:1px solid var(--border);margin-bottom:18px}
+.ops-nav a,.ops-tabs a{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:8px 13px;color:var(--muted);text-decoration:none;border-radius:10px;font-weight:750;font-size:13px}
+.ops-nav a[aria-current],.ops-tabs a[aria-current],.ops-nav a:hover,.ops-tabs a:hover{color:var(--primary);background:var(--primary-soft)}
+.ops-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.ops-metrics a{display:grid;align-content:start;gap:8px;padding:17px;text-decoration:none;color:var(--text)}
+.ops-metrics span{font-size:13px;font-weight:700;color:var(--muted)}
+.ops-metrics strong{font-size:clamp(22px,3vw,32px);font-variant-numeric:tabular-nums;line-height:1.15}
+.ops-section{padding:18px;display:grid;align-content:start;gap:14px;min-width:0}
+.ops-page h2{font-size:18px;font-weight:800}
+.ops-page h3{font-size:15px}
+.ops-split{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ops-link,.ops-row a:not(.shop-secondary),.ops-case a{color:var(--primary);text-decoration:none;font-weight:750}
+.ops-link{font-size:13px;min-height:44px;display:inline-flex;align-items:center}
+.ops-queues{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ops-queue{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;min-height:62px;padding:12px;border:1px solid var(--border);border-radius:12px;color:var(--text);text-decoration:none;background:var(--secondary-soft)}
+.ops-queue span{font-size:13px;font-weight:700}
+.ops-queue strong{font-size:20px;font-variant-numeric:tabular-nums}
+.ops-queue i{color:var(--muted);font-size:12px}
+.ops-queue:hover{background:var(--primary-soft)}
+.ops-insights,.ops-dashboard-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
+.ops-dashboard-grid{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+.ops-figures{display:grid;gap:10px}
+.ops-figures>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.ops-figures dt{font-size:13px;color:var(--muted)}.ops-figures dd{margin:0;font-size:16px;font-weight:800;font-variant-numeric:tabular-nums;text-align:right}
+.ops-figures a{color:var(--primary)}
+.ops-row{display:grid;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--border)}
+.ops-row strong,.ops-item strong{font-size:14px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.ops-row p,.ops-case p,.ops-item p,.ops-timeline p{color:var(--muted);font-size:12px;margin-top:3px}
+.ops-order-row,.ops-directory-row{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr) auto}
+.ops-dashboard-grid .ops-order-row,.ops-insights .ops-order-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ops-audit-row{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ops-simple-row{grid-template-columns:minmax(0,1fr) auto}
+.ops-state{display:inline-flex;align-items:center;justify-self:start;padding:6px 9px;border-radius:8px;background:var(--primary-soft);color:var(--primary);font-size:12px;font-weight:750;line-height:1.3;max-width:100%}
+.ops-state[data-status="DISPUTED"],.ops-state[data-status="QA_PARTIAL"],.ops-state[data-status="QA_REJECTED"],.ops-state[data-status="CANCELLED"]{background:var(--secondary-soft);color:var(--text);border:1px solid var(--border)}
+.ops-case,.ops-timeline{border-top:1px solid var(--border);padding-top:11px;min-width:0}
+.ops-empty{padding:18px;text-align:center;color:var(--muted)}
+.ops-filters{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto;gap:10px;align-items:end}
+.ops-filters-four{grid-template-columns:minmax(0,1.5fr) repeat(2,minmax(0,1fr)) auto}
+.ops-form{display:grid;gap:12px}
+.ops-page label{display:grid;gap:5px;font-size:13px;font-weight:700;color:var(--muted)}
+.ops-page input:not([type=checkbox]),.ops-page select,.ops-page textarea{width:100%;min-height:44px;border:1px solid var(--border);border-radius:10px;background:var(--panel-strong);color:var(--text);font:inherit;font-size:16px;padding:9px}
+.ops-page .ops-check{display:flex;align-items:center;gap:9px;min-height:44px;color:var(--text)}
+.ops-check input{width:20px;height:20px;flex-shrink:0;accent-color:var(--primary)}
+.ops-pagination{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;font-size:13px}
+.ops-detail-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px;align-items:start}
+.ops-stack{display:grid;gap:14px;min-width:0}
+.ops-product,.ops-item{display:flex;align-items:center;gap:10px;min-width:0}
+.ops-product .shop-thumb,.ops-item .shop-thumb{width:52px}
+.ops-item{border-top:1px solid var(--border);padding-top:12px}
+.ops-item>div:nth-child(2){flex:1}
+.ops-item>strong{max-width:32%;text-align:right}
+.ops-candidate{width:100%;max-width:320px;aspect-ratio:1;object-fit:contain;border:1px solid var(--border);border-radius:14px}
+.ops-notes{white-space:pre-wrap;overflow-wrap:anywhere}
+.ops-id{font-size:10px!important;overflow-wrap:anywhere}
+.ops-page :focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+@media(max-width:1100px){.ops-dashboard-grid,.ops-detail-grid{grid-template-columns:1fr}}
+@media(max-width:720px){.ops-metrics,.ops-queues{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ops-metrics a,.ops-section{padding:12px}.ops-nav a,.ops-tabs a{flex:1;padding:8px;font-size:12px}.ops-insights{grid-template-columns:1fr}.ops-filters,.ops-filters-four{grid-template-columns:repeat(2,minmax(0,1fr))}.ops-filters label:first-of-type,.ops-filters button{grid-column:1/-1}.ops-order-row,.ops-directory-row,.ops-audit-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ops-audit-row>div:last-child{grid-column:1/-1}.ops-page .shop-heading{flex-wrap:wrap}}
+@media(max-width:370px){.ops-queues{grid-template-columns:1fr}.ops-split{flex-wrap:wrap}.ops-row .shop-secondary{padding:8px 4px;font-size:12px}}

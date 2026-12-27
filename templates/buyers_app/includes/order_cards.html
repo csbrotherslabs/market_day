@@ -1,0 +1,18 @@
+{% for order in orders %}
+<article class="buyer-order-card shop-panel md-order-card">
+  <header class="buyer-order-head">
+    <div><a class="buyer-order-id" href="{% url 'buyer_order_detail' order.id %}">Order #{{ order.id }}</a><p>{{ order.created_at|date:"j M Y, H:i" }}{% if order.market %} · {{ order.market.name }}{% endif %}</p></div>
+    <span class="buyer-status md-order-badge" data-status="{{ order.status }}">{{ order.get_status_display }}</span>
+  </header>
+  <div class="buyer-order-body">
+    <div class="buyer-previews">{% for item in order.preview_items %}{% include 'buyers_app/includes/product_thumbnail.html' with product=item.product %}{% endfor %}</div>
+    <div class="buyer-order-copy"><strong>{{ order.item_count }} product{{ order.item_count|pluralize }}{% if order.group_count %} · {{ order.group_count }} seller group{{ order.group_count|pluralize }}{% endif %}</strong>
+      <p>{% for item in order.preview_items %}{{ item.product_name_snapshot|default:item.product.name }}{% if not forloop.last %}, {% endif %}{% empty %}No recorded products{% endfor %}{% if order.item_count > 3 %}…{% endif %}</p>
+      {% if order.has_cancellation_request %}<p class="buyer-case-flag"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Cancellation request open</p>{% elif order.has_open_case %}<p class="buyer-case-flag"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Support request open</p>{% endif %}
+    </div>
+  </div>
+  <footer class="buyer-order-footer"><div class="buyer-order-value"><small>Original order total</small><strong>GH₵{{ order.total|floatformat:2 }}</strong></div><a class="shop-secondary" href="{% url 'buyer_order_detail' order.id %}">{% if order.status == 'DELIVERED' or order.status == 'CANCELLED' %}View order{% else %}Track order{% endif %} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></footer>
+</article>
+{% empty %}
+<section class="shop-panel buyer-empty"><div class="shop-empty-icon"><i class="fa-solid fa-receipt" aria-hidden="true"></i></div><h2>No orders found</h2><p>{% if search or selected and selected != 'all' %}Try changing your filters.{% else %}Your purchases will appear here when you place an order.{% endif %}</p>{% if search or selected and selected != 'all' %}<a class="shop-secondary" href="{% url 'buyer_orders' %}">Clear filters</a>{% else %}<a class="shop-primary" href="{% url 'product_collection' 'all' %}">Explore products</a>{% endif %}</section>
+{% endfor %}

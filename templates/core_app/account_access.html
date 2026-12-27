@@ -1,0 +1,12 @@
+{% extends 'core_app/identity_workspace.html' %}
+{% block title %}My access{% endblock %}
+{% block content %}
+<div class="identity-workspace narrow">
+  <header class="identity-page-head"><div><h1>My access</h1><p class="identity-subtitle">Your assigned roles, access scopes and retained grant history.</p></div>{% if can_govern %}<a class="btn btn-primary" href="{% url 'staff_governance' %}">Staff access governance</a>{% endif %}</header>
+  {% include 'core_app/identity_nav.html' %}
+  <section class="identity-panel"><div class="identity-row-head"><div><h2>Role grants</h2><p>{{ page.paginator.count }} records</p></div></div>
+    <div class="identity-record-list">{% for grant in page %}{% include 'core_app/access_grant_record.html' %}{% empty %}<p class="identity-empty">No grants recorded.</p>{% endfor %}</div>
+    {% include 'core_app/personnel_pagination.html' %}
+  </section>
+</div>
+{% endblock %}

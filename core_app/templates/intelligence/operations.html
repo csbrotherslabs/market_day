@@ -1,0 +1,28 @@
+{% extends "intelligence/workspace.html" %}
+{% block workspace %}
+<h1>{{ title }}</h1><h2>{{ market.name }}{% if market.city %} · {{ market.city }}{% endif %}</h2>
+<div class="layout">
+{% if desk == "collection" or desk == "command" %}
+<section class="feature"><small>Today's visits</small><h2>{{ done }} of {{ total }} collected</h2>
+<progress aria-label="Visits collected" value="{{ done }}" max="{{ total|default:1 }}"></progress>
+<a href="{% url route market.pk %}">{% if desk == "command" %}Manage assignments{% else %}All visits{% endif %}</a></section>
+{% endif %}
+{% if desk == "collection" %}
+<section><h2>Next visits</h2>{% for visit in upcoming %}<article>{{ visit.catalog.name }} · {{ visit.seller.stall_name|default:"Stall" }} #{{ visit.seller_id }}
+<a href="{% url route market.pk %}?task={{ visit.pk }}">Record quote</a></article>
+{% empty %}<p>No open visits today.</p>{% endfor %}<a href="{% url 'price_corrections' market.pk %}">Review correction requests</a></section>
+{% elif desk == "review" %}
+<section class="feature"><small>Outstanding evidence</small><h2>{{ pending }} pending</h2>
+<a href="{% url route market.pk %}">Verify independently</a></section>
+<section><h2>{{ held }} held or rejected</h2><p>Review previous decisions before requesting corrections.</p><a href="{% url route market.pk %}?queue=held">Inspect held evidence</a></section>
+{% else %}
+<section><h2>Today's snapshots</h2><article>Awaiting preview <b>{{ waiting }}</b></article><article>Approved previews <b>{{ previews }}</b></article>
+<article>Withdrawn <b>{{ withdrawn }}</b></article>
+{% if desk == 'release' %}<a href="{% url route market.pk %}">Inspect and schedule</a>{% else %}<a href="{% url 'price_references' market.pk %}">Analytics and preparation</a>{% endif %}</section>
+<section><h2>Morning edition</h2>{% if edition %}<p>Scheduled for {{ edition.scheduled_at|date:"H:i" }} · Dispatch closes at noon.</p>
+{% if desk == 'command' %}<p>Recipient scan {% if finished %}closed{% else %}incomplete{% endif %}. Delivery tracked separately.</p>{% endif %}
+{% else %}<p>No edition scheduled.</p>{% endif %}</section>
+{% if desk == 'command' %}<section><h2>Quality · Last 24 hours</h2>{% for row in summary %}<article><b>{{ row.source|capfirst }} · {{ row.total }} observations</b>
+<span>{{ row.confirmed }} confirmed · {{ row.pending }} pending · {{ row.held }} held</span></article>{% empty %}<p>No recent observations.</p>{% endfor %}<a href="{% url 'price_monitor' market.pk %}">Source quality</a></section>{% endif %}
+{% endif %}</div>
+{% endblock %}

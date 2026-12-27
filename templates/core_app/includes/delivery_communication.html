@@ -1,0 +1,14 @@
+{% if communication %}
+<section class="shop-panel shop-section md7-communication">
+<h2>Delivery coordination</h2>
+<p class="shop-muted">Send a predefined message to the assigned delivery partner. No payment, handoff or exception is confirmed by a message. Refresh to view new messages; no SMS or WhatsApp notification is sent.</p>
+{% for message in communication.messages %}
+<div class="md7-message"><div><strong>{{ message.get_role_display }}</strong> <span class="shop-muted">{{ message.created_at|date:"j M, H:i" }}</span></div><p>{{ message.get_code_display }}</p></div>
+{% empty %}<p class="shop-muted">No coordination messages yet.</p>{% endfor %}
+<form method="post" action="{% url 'delivery_communication' order.pk communication.role %}" class="md7-message-form">
+{% csrf_token %}<input type="hidden" name="key" value="{{ communication.key }}"><input type="hidden" name="version" value="{{ communication.version|stringformat:'s' }}"><input type="hidden" name="dispatch_id" value="{{ communication.dispatch_id|stringformat:'s' }}">
+<label for="md7-message-code">Choose a message</label><select id="md7-message-code" name="code" required><option value="">Select message</option>{% for code,label in communication.choices %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select>
+<button class="shop-primary" type="submit">Send message</button>
+</form>
+</section>
+{% endif %}

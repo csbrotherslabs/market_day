@@ -1,0 +1,20 @@
+{% extends 'core_app/identity_workspace.html' %}
+{% block title %}{% if operations %}Communication command center{% else %}Customer support{% endif %}{% endblock %}
+{% block content %}
+<div class="identity-workspace md8-workspace">
+  <header class="identity-page-head"><div><h1>{% if operations %}Communication command center{% else %}Customer support{% endif %}</h1><p class="identity-subtitle">Synthetic order support · Does not change orders, payments or refunds.</p></div><div class="identity-actions">{% if operations %}<a class="btn" href="{% url 'admin_dashboard' %}">Operations</a>{% else %}<a class="btn" href="{% url 'communication_preferences' %}">Notifications</a>{% endif %}</div></header>
+  {% if operations %}
+  <section class="identity-panel"><form method="get" class="md8-market-filter"><label>Market<select name="market">{% for m in markets %}<option value="{{ m.pk }}" {% if m.pk == market.pk %}selected{% endif %}>{{ m.name }}</option>{% endfor %}</select></label><button class="btn" type="submit">View market</button></form>
+    <h2>Support queues</h2><div class="md8-metrics">{% for s in statuses %}<div class="md8-stat"><span>{{ s.status|capfirst }}</span><strong>{{ s.total }}</strong></div>{% empty %}<p>No support cases for this market.</p>{% endfor %}</div>
+    <div class="md8-command-grid"><div><h3>Business notification projection</h3>{% for m in metrics %}<div class="md8-stat-row"><span>{{ m.outcome|capfirst }}</span><strong>{{ m.total }}</strong></div>{% empty %}<p>No recorded notices.</p>{% endfor %}</div><div><h3>Mock delivery outcomes</h3>{% for m in delivery %}<div class="md8-stat-row"><span>{{ m.state|capfirst }}</span><strong>{{ m.total }}</strong></div>{% empty %}<p>No scoped mock attempts.</p>{% endfor %}</div></div>
+    <p class="identity-subtitle">Market-scoped counts only; acceptance is not verified real delivery.</p>
+  </section>{% endif %}
+  <div class="md8-inbox-grid {% if operations %}md8-single{% endif %}">
+    <section class="identity-panel"><h2>{% if operations %}Case queue{% else %}My support cases{% endif %}</h2>{% for case in cases %}<a class="md8-case-row" href="{% url 'support_case' case.pk %}"><div><strong>{{ case.get_category_display }}</strong><small>Order #{{ case.order_id }} · {{ case.updated_at|date:"M j, H:i" }}</small></div><span class="identity-status">{{ case.get_status_display }}</span></a>{% empty %}<div class="md8-empty">No support cases yet.</div>{% endfor %}<p class="identity-subtitle">Showing up to 50 recent cases.</p></section>
+    {% if not operations %}<section class="identity-panel"><h2>Open a support case</h2><p class="identity-subtitle">Choose an order you own. Support is a conversation, not a refund or order-change request. Do not enter payment details, passwords, OTPs or sensitive documents.</p>{% if orders %}
+      <form method="post" class="identity-form">{% csrf_token %}<input type="hidden" name="key" value="{{ key }}"><label>Order<select name="order" required>{% for o in orders %}<option value="{{ o.pk }}">Order #{{ o.pk }} — {{ o.created_at|date:"M j, Y" }}</option>{% endfor %}</select></label><label>Category<select name="category">{% for v,label in categories %}<option value="{{ v }}">{{ label }}</option>{% endfor %}</select></label><label>Message<textarea name="body" maxlength="1000" rows="4" required></textarea></label><button class="btn btn-primary" type="submit">Open case</button></form>
+      {% else %}<p>No eligible orders without an active support case.</p>{% endif %}</section>{% endif %}
+  </div>
+  {% if operations %}<section class="identity-panel"><h2>Template language readiness</h2>{% for row in locale_plan %}<div class="md8-stat-row"><span>{{ row.language }}</span><strong>{{ row.status }}</strong></div>{% endfor %}<p class="identity-subtitle">Lumi's signed mock intent intake redirects authority to the PWA. It does not respond to customers or perform actions.</p></section>{% endif %}
+</div>
+{% endblock %}

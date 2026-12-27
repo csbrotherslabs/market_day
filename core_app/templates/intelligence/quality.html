@@ -1,0 +1,62 @@
+{% load static %}<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }} · Market Day</title>
+<link rel="stylesheet" href="{% static 'intelligence/collection.css' %}">
+</head><body>
+<header><div><strong>Market Day</strong><a style="color:inherit" href="{% url 'collection_markets' %}">My markets</a></div></header>
+<main><small>{{ market.name }} · {{ day|date:"j M Y" }}</small>
+<h1>{{ title }}</h1>
+{% if management %}
+<p>Last 24 hours by time recorded. Replaced observations are excluded.</p>
+<div class="layout">{% for source in summary %}
+<section><h2>{{ source.source|capfirst }}</h2>
+<article>Received <b>{{ source.total }}</b></article>
+<article>Pending <b>{{ source.pending }}</b></article>
+<article>Verified under current rules <b>{{ source.confirmed }}</b></article>
+<article>Held <b>{{ source.held }}</b></article>
+</section>{% empty %}<section>No recent observations.</section>{% endfor %}</div>
+{% else %}
+{% if correction %}<p>Correct the quoted total only. The original measure and time stay on record.</p>
+{% else %}<nav><a href="?queue=pending">Pending</a> <a href="?queue=held">Held</a></nav>{% endif %}
+<div class="layout">
+{% if row %}
+<section><small>{{ row.source }} · {{ row.observed_at|date:"j M, H:i" }} Ghana</small>
+<h2>{{ row.catalog.name }}</h2>
+<p>GHS {{ row.price }} per {{ row.unit }}</p>
+{% if row.receipt %}<p>Original quote · GHS {{ row.receipt.amount }} for {{ row.receipt.quantity }} {{ row.receipt.unit }}</p>{% endif %}
+{% if row.corrects_id %}<p>Corrected total · GHS {{ row.amendment.amount }} for {{ row.corrects.receipt.quantity }} {{ row.corrects.receipt.unit }}. Previous total GHS {{ row.corrects.receipt.amount }}.</p>{% endif %}
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if held %}
+<p>{{ row.review.outcome|capfirst }} · {{ row.review.quality.reason|default:"Earlier review" }}</p>
+<p>Screening result · {{ row.review.quality.finding|default:"Unavailable" }}</p>
+{% else %}
+<form method="post">{% csrf_token %}<input type="hidden" name="item" value="{{ row.pk }}">
+{% if correction %}
+<label>Correct total (GHS)<input required type="number" min="0.01" step="0.01" name="amount" inputmode="decimal"></label>
+<label><input type="checkbox" name="attest" value="yes" required> I checked the original public retail quote.</label>
+<button>Send for fresh review</button>
+{% else %}
+<p><b>Screening · {{ finding.code|capfirst }}</b></p>
+{% if finding.blocked %}<p>Verification blocked. Hold or reject the evidence.</p>{% elif finding.code == "limited" %}<p>Too few independent peers for an anomaly check. Confirm the source separately.</p>{% endif %}
+<label>Decision<select required name="reason">
+<option value="">Choose a decision</option>
+{% if not finding.blocked %}<option value="confirmed">Verify independently checked evidence</option>{% endif %}
+{% if can_return %}<option value="wrong_price">Return for price correction</option>{% endif %}
+<option value="quarantine">Quarantine as outlier</option>
+<option value="wrong_measure">Reject · wrong measure</option>
+<option value="unconfirmed">Reject · unconfirmed</option>
+<option value="suspected_abuse">Reject · suspected manipulation</option>
+</select></label>
+<button>Record final decision</button>
+{% endif %}</form>
+{% endif %}</section>
+{% endif %}
+<section><h2>{{ queue.paginator.count }} observation{{ queue.paginator.count|pluralize }}</h2>
+{% for item in queue %}
+<article><div><b>{{ item.catalog.name }}</b><br>{{ item.source|capfirst }} · {{ item.observed_at|date:"j M H:i" }}</div>
+<a href="?queue={% if held %}held{% else %}pending{% endif %}&amp;page={{ queue.number }}&amp;item={{ item.pk }}">Inspect</a></article>
+{% empty %}<p>No observations in this queue.</p>{% endfor %}
+{% if queue.has_previous %}<a href="?queue={% if held %}held{% else %}pending{% endif %}&amp;page={{ queue.previous_page_number }}">Previous</a>{% endif %}
+{% if queue.has_next %}<a href="?queue={% if held %}held{% else %}pending{% endif %}&amp;page={{ queue.next_page_number }}">Next</a>{% endif %}
+</section></div>{% endif %}
+<footer>Private evidence · No prices published</footer></main></body></html>

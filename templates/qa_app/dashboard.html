@@ -1,5 +1,22 @@
-{% extends 'base.html' %}
-{% block title %}QA Dashboard{% endblock %}
-{% block content %}
-<div class="card"><div class="section-head"><h3>QA Queue</h3><span class="pill">Inspection</span></div><div class="stack-list">{% for order in orders %}<a class="list-card" href="{% url 'qa_order_review' order.id %}"><div><h4>Order #{{ order.id }}</h4><p>{{ order.delivery_address }}</p></div><span class="pill">{{ order.get_status_display }}</span></a>{% empty %}<div class="empty-state">No orders in the QA queue.</div>{% endfor %}</div></div>
+{% extends "qa_app/workspace_base.html" %}
+{% block title %}Quality assurance{% endblock %}
+{% block qa_content %}
+<header class="shop-heading"><div><h1>Quality assurance</h1><p>{% if scoped_qa %}Approved market assignments · Fulfillment workspace{% elif profile.active and profile.region %}{{ profile.region }} · Inspection and packaging{% else %}No active regional assignment{% endif %}</p></div></header>
+{% if not scoped_qa and not profile.active or not scoped_qa and not profile.region %}<div class="shop-notice">Contact operations to activate or assign your inspection region.</div>{% endif %}
+{% if scoped_qa %}<section class="shop-panel qa-section"><h2>Fulfillment workspace</h2><div class="qa-nav" aria-label="Versioned fulfillment"><a href="{% url 'qa_inspection_queue' %}">Assigned inspections</a><a href="{% url 'qa_exception_queue' %}">Quality exceptions</a><a href="{% url 'qa_package_queue' %}">Packaging</a><a href="{% url 'custody_qa_queue' %}">Custody handoff</a></div></section>{% else %}<a class="shop-secondary" href="{% url 'qa_inspection_queue' %}">Assigned inspections</a>{% endif %}
+<div class="qa-metrics">
+<a class="shop-panel" href="?status=inspect"><span>Awaiting inspection</span><strong>{{ metrics.inspect }}</strong><small>Regional queue</small></a>
+<a class="shop-panel" href="?status=pack"><span>Awaiting packaging</span><strong>{{ metrics.pack }}</strong><small>Regional queue</small></a>
+<a class="shop-panel" href="?status=history"><span>My inspections</span><strong>{{ metrics.recent }}</strong><small>Last 7 days</small></a>
+<a class="shop-panel" href="?status=exceptions"><span>My exceptions</span><strong>{{ metrics.exceptions }}</strong><small>Last 7 days</small></a>
+</div>
+<nav class="qa-nav" aria-label="Inspection queue filters"><a href="?status=inspect" {% if status == 'inspect' %}aria-current="page"{% endif %}>Inspect</a><a href="?status=pack" {% if status == 'pack' %}aria-current="page"{% endif %}>Package</a><a href="?status=history" {% if status == 'history' %}aria-current="page"{% endif %}>My history</a><a href="?status=exceptions" {% if status == 'exceptions' %}aria-current="page"{% endif %}>Exceptions</a></nav>
+<section class="shop-panel qa-section">
+<div class="qa-split"><h2>{% if status == "pack" %}Packaging queue{% elif status == "history" %}My inspections and packaging{% elif status == "exceptions" %}My exceptions{% else %}Inspection queue{% endif %}</h2><span class="shop-muted">{{ page.paginator.count }} orders</span></div>
+<form method="get" class="qa-search"><input type="hidden" name="status" value="{{ status }}"><label for="orderSearch">Find an order</label><div><input id="orderSearch" name="q" placeholder="Order number or market" value="{{ query }}" maxlength="100"><button class="shop-secondary">Search</button></div></form>
+{% for order in page %}
+<article class="qa-queue-row"><div class="qa-order-id"><a href="{% url 'qa_order_review' order.pk %}">Order #{{ order.pk }}</a><p>{{ order.market.name }} · {{ order.created_at|date:"M j, H:i" }}</p></div><div><strong>{{ order.item_count }} items</strong><p>{{ order.seller_count }} seller{{ order.seller_count|pluralize }}</p></div><div><span class="qa-state" data-status="{{ order.status }}">{{ order.get_status_display }}</span>{% if order.qareport %}<p>{{ order.qareport.get_result_display }} · {{ order.qareport.created_at|date:"M j, H:i" }}</p>{% endif %}</div><a class="shop-primary" href="{% url 'qa_order_review' order.pk %}">{% if status == 'inspect' %}Inspect{% elif status == 'pack' %}Package{% else %}View{% endif %}</a></article>
+{% empty %}<div class="qa-empty"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i><h3>No matching orders</h3><p>{% if query %}Try a different search.{% elif status == 'inspect' %}New seller handoffs will appear here.{% elif status == 'pack' %}Fully approved inspections will appear here.{% else %}Your completed reviews will appear here.{% endif %}</p></div>{% endfor %}
+{% if page.paginator.num_pages > 1 %}<nav class="qa-pagination" aria-label="Pagination">{% if page.has_previous %}<a class="shop-secondary" href="?{{ page_query }}&amp;page={{ page.previous_page_number }}">Previous</a>{% endif %}<span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a class="shop-secondary" href="?{{ page_query }}&amp;page={{ page.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
+</section>
 {% endblock %}

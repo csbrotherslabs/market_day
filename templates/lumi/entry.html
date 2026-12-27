@@ -1,0 +1,5 @@
+{% load static %}{% if show_lumi %}
+<link rel="stylesheet" href="{% static 'css/lumi.css' %}">
+<a id="askLumi" {% if active_role == "BUYER" and order.market_id %}data-resource="{{ order.pk }}" data-market="{{ order.market_id }}"{% elif active_role == "SELLER" and store.market_id %}data-resource="{{ store.pk }}" data-market="{{ store.market_id }}"{% elif active_role == "DRIVER" and assignment.order.market_id %}data-resource="{{ assignment.pk }}" data-market="{{ assignment.order.market_id }}"{% endif %} href="{% url 'lumi_workspace' %}" aria-haspopup="dialog">✦ Ask Lumi</a>
+<dialog id="lumiDock" aria-label="Lumi assistant"></dialog>
+<script defer src="{% static 'js/lumi.js' %}"></script>{% endif %}

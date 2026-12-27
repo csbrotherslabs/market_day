@@ -1,14 +1,18 @@
-from decimal import Decimal
-from django.conf import settings
+from core_app.catalog_policy import eligible_offers, eligible_stores, ghana_markets, eligible_catalog
+from core_app.discovery import (bounded_id, category_options, effective_price_expression, filters, filter_context, normalize_query, paginate, summary, store_options)
+from core_app.merchandising import scoped_markets, location
+from decimal import Decimal, DecimalException
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
-from django.db.models import Q, Sum
+from django.db import IntegrityError, transaction, models
+from django.db.models import Q, Sum, F, Case, When
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
+from django.views.decorators.debug import sensitive_post_parameters
 from .models import (
     Category,
     DeliveryAssignment,
@@ -18,12 +22,17 @@ from .models import (
     Order,
     OrderItem,
     Product,
+    Profile,
     QAProfile,
     QAReport,
     SellerProfile,
     SellerStore,
 )
-from .utils.uploads import reverse_geocode_coordinates, validate_image_upload
+from .geo_discovery import reverse_geocode_coordinates
+from .account_forms import AccountSettingsForm, RegistrationForm
+from .auth_security import allowed, issue_challenge, public_origin, email_verified
+from .grants import WORKSPACE_SESSION_KEY, workspace_roles, lock_actor
+from .services import record_audit
 
 
 def _get_user_city(request):
@@ -39,96 +48,17 @@ def _redirect_authenticated_user(user):
 
 
 def home(request):
-    selected_city = _get_user_city(request)
-    all_markets = Market.objects.filter(active=True)
-    markets = all_markets
-    no_city_match = False
-    if selected_city:
-        city_markets = all_markets.filter(city__iexact=selected_city)
-        if city_markets.exists():
-            markets = city_markets
-        else:
-            no_city_match = True
-
-    products = Product.objects.filter(
-        active=True,
-        available_qty__gt=0,
-        store__active=True,
-    ).select_related('seller', 'seller__user', 'store', 'store__market', 'category').order_by('-created_at')
-
-    local_products = products
-    if selected_city:
-        city_products = products.filter(store__market__city__iexact=selected_city)
-        if city_products.exists():
-            local_products = city_products
-
-    categories = []
-    seen_categories = set()
-    for product in local_products:
-        if product.category and product.category_id not in seen_categories:
-            categories.append(product.category)
-            seen_categories.add(product.category_id)
-        if len(categories) == 10:
-            break
-
-    featured_stores = SellerStore.objects.filter(active=True).select_related(
-        'seller', 'seller__user', 'market'
-    ).order_by('-created_at')
-    if selected_city and markets.exists():
-        featured_stores = featured_stores.filter(market__in=markets)
-
-    featured_products = local_products.filter(featured=True)[:8]
-
-    # Rotate the top homepage experience without randomness: the standard Market Day
-    # hero appears on one visit, then a featured-product spotlight on the next.
-    # The spotlight itself cycles through eligible featured products.
-    hero_visit = request.session.get('marketplace_hero_visit', 0)
-    featured_hero_candidates = list(local_products.filter(featured=True, image__isnull=False)[:8])
-    featured_hero_product = None
-    show_featured_hero = bool(featured_hero_candidates) and hero_visit % 2 == 1
-    if show_featured_hero:
-        spotlight_index = (hero_visit // 2) % len(featured_hero_candidates)
-        featured_hero_product = featured_hero_candidates[spotlight_index]
-    request.session['marketplace_hero_visit'] = hero_visit + 1
-    request.session.modified = True
-
-    discounted_products = local_products.filter(discount_price__isnull=False)[:8]
-    promoted_products = local_products.filter(promoted=True)[:8]
-    wholesale_products = local_products.filter(is_wholesale=True)[:8]
-    made_in_ghana_products = local_products.filter(made_in_ghana=True)[:8]
-    new_products = local_products[:8]
-
-    # Until enough order history exists for a ranking model, availability and recency
-    # provide a deterministic local fallback for this discovery rail.
-    popular_products = local_products.order_by('-available_qty', '-created_at')[:8]
-
-    cart = request.session.get('cart', {})
-    context = {
-        'markets': markets[:8],
-        'categories': categories,
-        'featured_products': featured_products,
-        'show_featured_hero': show_featured_hero,
-        'featured_hero_product': featured_hero_product,
-        'discounted_products': discounted_products,
-        'fresh_products': local_products[:8],
-        'popular_products': popular_products,
-        'promoted_products': promoted_products,
-        'featured_stores': featured_stores[:6],
-        'wholesale_products': wholesale_products,
-        'made_in_ghana_products': made_in_ghana_products,
-        'new_products': new_products,
-        'no_city_match': no_city_match,
-        'selected_city': selected_city,
-        'cart_count': sum(cart.values()) if cart else 0,
-    }
-    return render(request, 'core_app/home.html', context)
+    from .merchandising import homepage_context
+    return render(request, 'core_app/home.html', homepage_context(request))
 
 
 MARKETPLACE_COLLECTIONS = {
+    'daily': ('Products of the day', 'Daily rotating selection of available products.'),
+    'all': ('Browse products', 'Explore available marketplace inventory.'),
     'featured': ('Featured Products', 'Products selected for extra visibility on Market Day.'),
     'deals': ("Today's Deals", 'Current products with seller discounts.'),
     'fresh': ('Fresh From the Market', 'Recently listed products currently in stock.'),
-    'popular': ('Popular Near You', 'Well-stocked local products worth discovering.'),
+    'popular': ('Well-stocked products', 'Available inventory worth discovering.'),
     'promoted': ('Promoted Products', 'Sponsored placements from Market Day sellers.'),
     'wholesale': ('Wholesale & Bulk Deals', 'Larger quantities for traders, restaurants and businesses.'),
     'made-in-ghana': ('Made in Ghana', 'Products from Ghanaian producers and businesses.'),
@@ -137,77 +67,47 @@ MARKETPLACE_COLLECTIONS = {
 
 
 def _marketplace_products(request):
-    products = Product.objects.filter(
-        active=True, available_qty__gt=0, store__active=True
-    ).select_related('seller', 'seller__user', 'store', 'store__market', 'category')
-    city = _get_user_city(request)
-    if city:
-        local = products.filter(store__market__city__iexact=city)
-        if local.exists():
-            products = local
-    return products
+    from .merchandising import scoped_products
+    return scoped_products(request)
 
 
-def _apply_product_filters(request, products):
-    query = request.GET.get('q', '').strip()
-    market_id = request.GET.get('market', '').strip()
-    sort = request.GET.get('sort', 'recommended')
-    if query:
-        products = products.filter(
-            Q(name__icontains=query) | Q(description__icontains=query) |
-            Q(store__name__icontains=query) | Q(store__market__name__icontains=query)
-        )
-    if market_id.isdigit():
-        products = products.filter(store__market_id=int(market_id))
-    category_id = request.GET.get('category', '').strip()
-    if category_id.isdigit():
-        products = products.filter(category_id=int(category_id))
-    if request.GET.get('deals') == '1':
-        products = products.filter(discount_price__isnull=False)
-    if request.GET.get('ghana') == '1':
-        products = products.filter(made_in_ghana=True)
-    if request.GET.get('wholesale') == '1':
-        products = products.filter(is_wholesale=True)
-    if sort == 'price-low':
-        products = products.order_by('price', '-created_at')
-    elif sort == 'price-high':
-        products = products.order_by('-price', '-created_at')
-    elif sort == 'newest':
-        products = products.order_by('-created_at')
-    else:
-        products = products.order_by('-featured', '-promoted', '-available_qty', '-created_at')
-    return products, query, sort
+def _listing(request, base, *, collection=None, category=None, market=None):
+    products, values, errors = filters(request, base, daily=collection == "daily")
+    if values["sort"] == "recommended" and not values["q"]:
+        if collection in ("fresh", "new"):
+            products = products.order_by("-created_at", "pk")
+        elif collection == "popular":
+            products = products.order_by("-available_qty", "-created_at", "pk")
+    stats = summary(products)
+    page = paginate(request, products, values, total=stats["total"])
+    # One query for the hero, three aggregate counts in one statement.
+    hero = products.filter(catalog__image_approved=True).exclude(catalog__image="").order_by("-featured", "-created_at", "pk").first()
+    title, subtitle = MARKETPLACE_COLLECTIONS[collection] if collection else (
+        (category.name, "Browse available products in this category.") if category else
+        (market.name, f"{market.city} · {market.region}"))
+    return render(request, "core_app/product_listing.html", {
+        **page, **filter_context(values, errors), "page_title": title, "page_subtitle": subtitle,
+        "collection": collection, "category": category, "market": market,
+        "collection_product_count": stats["total"], "collection_market_count": stats["markets"],
+        "collection_store_count": stats["stores"], "collection_hero_product": hero,
+        "category_product_count": stats["total"], "category_market_count": stats["markets"],
+        "category_store_count": stats["stores"], "category_hero_product": hero,
+        "markets": scoped_markets(request).order_by("name", "pk")[:100] if not market else [],
+        "categories": category_options(base) if not category else [],
+        "stores": store_options(base) if market else [],
+        "comparison_enabled": True, "comparison_market": market.pk if market else values.get("market", ""),
+        "is_sponsored_collection": collection == "promoted",
+    })
 
 
 def public_storefront(request, store_id):
-    store = get_object_or_404(
-        SellerStore.objects.select_related('seller', 'seller__user', 'market'),
-        id=store_id,
-        active=True,
-        seller__active=True,
-    )
-    base_products = Product.objects.filter(
-        store=store, active=True, available_qty__gt=0
-    ).select_related('seller', 'seller__user', 'store', 'store__market', 'category')
-    categories = (
-        base_products.filter(category__isnull=False)
-        .values('category_id', 'category__name')
-        .distinct()
-        .order_by('category__name')
-    )
-    products, query, sort = _apply_product_filters(request, base_products)
-    return render(request, 'core_app/public_storefront.html', {
-        'store': store,
-        'seller': store.seller,
-        'products': products,
-        'categories': categories,
-        'query': query,
-        'sort': sort,
-        'selected_category': request.GET.get('category', '').strip(),
-        'deals': request.GET.get('deals') == '1',
-        'ghana': request.GET.get('ghana') == '1',
-        'wholesale': request.GET.get('wholesale') == '1',
-        'result_count': products.count(),
+    store = get_object_or_404(eligible_stores().select_related("seller", "seller__user", "seller__user__profile", "market"), id=store_id)
+    base = eligible_offers().filter(store=store)
+    products, values, errors = filters(request, base)
+    return render(request, "core_app/public_storefront.html", {
+        **paginate(request, products, values), **filter_context(values, errors),
+        "store": store, "seller": store.seller, "categories": category_options(base),
+        "comparison_enabled": True, "comparison_market": store.market_id,
     })
 
 
@@ -215,72 +115,66 @@ def product_collection(request, collection):
     if collection not in MARKETPLACE_COLLECTIONS:
         raise Http404
     products = _marketplace_products(request)
-    if collection == 'featured':
-        products = products.filter(featured=True)
-    elif collection == 'deals':
-        products = products.filter(discount_price__isnull=False)
-    elif collection == 'promoted':
-        products = products.filter(promoted=True)
-    elif collection == 'wholesale':
+    if collection in ("featured", "promoted"):
+        products = products.filter(**{collection: True})
+    elif collection == "deals":
+        products = products.filter(discount_price__gte=0, discount_price__lt=F("price"))
+    elif collection == "wholesale":
         products = products.filter(is_wholesale=True)
-    elif collection == 'made-in-ghana':
+    elif collection == "made-in-ghana":
         products = products.filter(made_in_ghana=True)
-    elif collection == 'popular':
-        products = products.order_by('-available_qty', '-created_at')
-    else:
-        products = products.order_by('-created_at')
-    collection_products_base = products
-    collection_product_count = collection_products_base.count()
-    collection_market_count = collection_products_base.values('store__market_id').distinct().count()
-    collection_store_count = collection_products_base.values('store_id').distinct().count()
-    collection_hero_product = collection_products_base.filter(image__isnull=False).order_by('-featured', '-created_at').first()
-    products, query, sort = _apply_product_filters(request, collection_products_base)
-    title, subtitle = MARKETPLACE_COLLECTIONS[collection]
-    return render(request, 'core_app/product_listing.html', {
-        'page_title': title,
-        'collection_product_count': collection_product_count,
-        'collection_market_count': collection_market_count,
-        'collection_store_count': collection_store_count,
-        'collection_hero_product': collection_hero_product,
-        'page_subtitle': subtitle,
-        'products': products,
-        'markets': Market.objects.filter(active=True).order_by('name'),
-        'query': query,
-        'sort': sort,
-        'collection': collection,
-        'is_sponsored_collection': collection == 'promoted',
-    })
+    return _listing(request, products, collection=collection)
 
 
 def category_products(request, category_id):
     category = get_object_or_404(Category, id=category_id, active=True)
-    category_products_base = _marketplace_products(request).filter(category=category)
-    category_product_count = category_products_base.count()
-    category_market_count = category_products_base.values('store__market_id').distinct().count()
-    category_store_count = category_products_base.values('store_id').distinct().count()
-    category_hero_product = category_products_base.filter(image__isnull=False).order_by('-featured', '-created_at').first()
-    products, query, sort = _apply_product_filters(request, category_products_base)
-    return render(request, 'core_app/product_listing.html', {
-        'page_title': category.name,
-        'page_subtitle': 'Browse available products in this category.',
-        'products': products,
-        'category_product_count': category_product_count,
-        'category_market_count': category_market_count,
-        'category_store_count': category_store_count,
-        'category_hero_product': category_hero_product,
-        'markets': Market.objects.filter(active=True).order_by('name'),
-        'query': query,
-        'sort': sort,
-        'category': category,
+    return _listing(request, _marketplace_products(request).filter(category=category), category=category)
+
+
+def compare_products(request, catalog_id):
+    catalog = get_object_or_404(eligible_catalog().select_related("category"), pk=catalog_id)
+    market = None
+    market_raw = request.GET.get("market", "")
+    if market_raw:
+        market_id = bounded_id(market_raw)
+        if market_id is None:
+            raise Http404
+        market = get_object_or_404(ghana_markets(), pk=market_id)
+    # A direct chosen Ghana market is explicit browsing; otherwise use location scope.
+    base = eligible_offers().filter(store__market=market) if market else _marketplace_products(request)
+    base = base.filter(catalog=catalog, unit=catalog.unit)
+    products, values, errors = filters(request, base, comparison=True)
+    comparison = products.annotate(comparison_price=effective_price_expression()).aggregate(
+        offers=models.Count("pk"), shops=models.Count("store_id", distinct=True),
+        lowest=models.Min("comparison_price"), highest=models.Max("comparison_price"))
+    return render(request, "core_app/compare_products.html", {
+        **paginate(request, products, values, total=comparison["offers"]), **filter_context(values, errors),
+        "comparison": comparison, "catalog": catalog, "market": market, "comparison_enabled": False, "comparison_view": True,
+        "comparison_market": market.pk if market else "",
     })
 
 
+def market_directory(request):
+    all_markets = request.GET.get("scope") == "all"
+    base = ghana_markets() if all_markets else scoped_markets(request)
+    query = normalize_query(request.GET.get("q", ""))
+    if query:
+        base = base.filter(Q(name__icontains=query) | Q(city__icontains=query) | Q(region__icontains=query))
+    available = eligible_offers().filter(store__market_id=models.OuterRef("pk"))
+    base = base.annotate(has_offers=models.Exists(available))
+    from core_app.geo_discovery import rank_markets, request_nearby_ids
+    base = base.order_by("name", "pk") if all_markets else rank_markets(request,base)
+    page = paginate(request, base, {"scope": "all" if all_markets else "local", "q": query})
+    return render(request, "core_app/market_directory.html", {**page, "query": query, "all_markets": all_markets, "selected_location": location(request), "nearby_mode": not all_markets and request_nearby_ids(request) is not None})
+
+
+@sensitive_post_parameters("password")
 def login_view(request):
     if request.user.is_authenticated:
         return _redirect_authenticated_user(request.user)
 
     if request.method == 'POST':
-        login_value = request.POST.get('username', '').strip()
+        login_value = request.POST.get('username', '').strip(' ')
         password = request.POST.get('password', '')
         user = authenticate(request, username=login_value, password=password)
         if user:
@@ -288,88 +182,45 @@ def login_view(request):
             messages.success(request, f'Welcome back, {user.first_name or user.username}.')
             return _redirect_authenticated_user(user)
         messages.error(request, 'Invalid username/email or password.')
-    return render(request, 'core_app/login.html')
+    from core_app.communications.otp import otp_enabled
+    return render(request, 'core_app/login.html', {'phone_otp': otp_enabled()})
 
 
+@sensitive_post_parameters("password", "confirm_password")
 def register_view(request):
     if request.user.is_authenticated:
         return _redirect_authenticated_user(request.user)
 
-    markets = Market.objects.filter(active=True)
-    errors = {}
-    if request.method == 'POST':
-        first_name = request.POST.get('first_name', '').strip()
-        last_name = request.POST.get('last_name', '').strip()
-        username = request.POST.get('username', '').strip()
-        email = request.POST.get('email', '').strip().lower()
-        password = request.POST.get('password', '')
-        confirm_password = request.POST.get('confirm_password', '')
-        role = request.POST.get('role', 'BUYER')
-        phone = request.POST.get('phone', '').strip()
-
-        if not first_name:
-            errors['first_name'] = 'First name is required.'
-        if not username:
-            errors['username'] = 'Username is required.'
-        if User.objects.filter(username=username).exists():
-            errors['username'] = 'Username already exists.'
-        if not email:
-            errors['email'] = 'Email is required.'
-        elif User.objects.filter(email__iexact=email).exists():
-            errors['email'] = 'An account with this email already exists.'
-        if password != confirm_password:
-            errors['password'] = 'Passwords do not match.'
-        if len(password) < 6:
-            errors['password'] = 'Password must be at least 6 characters.'
-
-        if not errors:
-            user = User.objects.create_user(
-                username=username,
-                email=email,
-                password=password,
-                first_name=first_name,
-                last_name=last_name,
-            )
-            user.profile.role = role
-            user.profile.phone = phone
-            user.profile.save()
-            login(request, user)
-            messages.success(request, 'Account created successfully.')
-            return _redirect_authenticated_user(user)
-    return render(request, 'core_app/register.html', {'markets': markets, 'errors': errors})
-
-
-def temporary_password_reset(request):
-    # Development-only shortcut. Production must use an authenticated reset method
-    # such as Django's signed email token flow.
-    if not settings.DEBUG:
-        raise Http404
-
-    if request.method == 'POST':
-        email = request.POST.get('email', '').strip().lower()
-        new_password = request.POST.get('new_password', '')
-        confirm_password = request.POST.get('confirm_password', '')
-
-        if not email:
-            messages.error(request, 'Email is required.')
-        elif len(new_password) < 6:
-            messages.error(request, 'Password must be at least 6 characters.')
-        elif new_password != confirm_password:
-            messages.error(request, 'Passwords do not match.')
+    form = RegistrationForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and not allowed(request, "register", request.POST.get("email", "")):
+        messages.error(request, "Account could not be created. Try again later.")
+        return render(request, "core_app/register.html", {"form": RegistrationForm()})
+    if request.method == "POST" and form.is_valid():
+        data = form.cleaned_data
+        try:
+            with transaction.atomic():
+                user = User.objects.create_user(
+                    username=data["username"], email=data["email"], password=data["password"],
+                    first_name=data["first_name"], last_name=data["last_name"],
+                )
+                # Only buyer self-service is permitted; personnel activation follows MD2.D.
+                profile = user.profile
+                profile.phone = data["phone"]
+                profile.save(update_fields=["phone"])
+                issue_challenge(user, profile, user.email, "verify", public_origin(request))
+        except IntegrityError:
+            # Validation is advisory; the database is the final concurrent arbiter.
+            form.add_error(None, "Account could not be created. Check your identifiers and try again.")
         else:
-            user = User.objects.filter(email__iexact=email).first()
-            if not user:
-                messages.error(request, 'No account was found with that email address.')
-            else:
-                user.set_password(new_password)
-                user.save(update_fields=['password'])
-                messages.success(request, 'Password reset successfully. You can now sign in.')
-                return redirect('login')
-
-    return render(request, 'core_app/password_reset_form.html')
+            login(request, user, backend="core_app.auth_backends.UsernameOrEmailBackend")
+            messages.success(request, "Account created. Check your email to verify your address.")
+            return _redirect_authenticated_user(user)
+    from core_app.communications.phone_identity import enabled as phone_enabled
+    return render(request, "core_app/register.html", {"form": form, "errors": form.errors, "phone_preview": phone_enabled()})
 
 
 @login_required
+@require_POST
 def logout_view(request):
     logout(request)
     messages.success(request, 'You have been logged out.')
@@ -377,46 +228,131 @@ def logout_view(request):
 
 
 @login_required
+@require_POST
+@transaction.atomic
+def switch_workspace(request):
+    lock_actor(request.user)
+    role = request.POST.get("role", "")
+    if role not in workspace_roles(request.user):
+        messages.error(request, "Workspace is not available.")
+        return redirect("profile")
+    request.session[WORKSPACE_SESSION_KEY] = role
+    record_audit(request.user, "identity.workspace.selected", request.user, reason=role)
+    messages.success(request, "Workspace updated.")
+    return redirect("profile")
+
+
+@login_required
+@sensitive_post_parameters("current_password")
 def profile_view(request):
+    if request.method == "POST":
+        try:
+            with transaction.atomic():
+                # Revalidate the password and identity against the locked account.
+                user = User.objects.select_for_update().get(pk=request.user.pk)
+                profile = Profile.objects.select_for_update().get(user=user)
+                form = AccountSettingsForm(request.POST, request.FILES, user=user)
+                if form.is_valid():
+                    data = form.cleaned_data
+                    profile.refresh_from_db()
+                    changing_email = data["email"] != user.email.strip().lower()
+                    if changing_email and not allowed(request, "email-change", user.pk):
+                        messages.error(request, "Unable to request email change. Try again later.")
+                        return redirect("/accounts/profile/?view=settings")
+                    for field in ("first_name", "last_name"):
+                        setattr(user, field, data[field])
+                    user.save(update_fields=["first_name", "last_name"])
+                    if changing_email:
+                        issue_challenge(user, profile, data["email"], "change", public_origin(request))
+                        messages.info(request, "Confirm the new email address using the link sent to it. Your current email remains unchanged.")
+                    profile.phone = data["phone"]
+                    profile.theme_preference = data["theme_preference"]
+                    fields = ["phone", "theme_preference"]
+                    if data["profile_image"]:
+                        profile.profile_image = data["profile_image"]
+                        fields.append("profile_image")
+                    profile.save(update_fields=fields)
+                    messages.success(request, "Account information updated successfully.")
+                else:
+                    for errors in form.errors.values():
+                        for error in errors:
+                            messages.error(request, error)
+        except IntegrityError:
+            messages.error(request, "Account update could not be completed. Check your identifiers and try again.")
+        return redirect("/accounts/profile/?view=settings")
     profile = request.user.profile
-    if request.method == 'POST':
-        request.user.first_name = request.POST.get('first_name', '').strip(); request.user.last_name = request.POST.get('last_name', '').strip(); request.user.email = request.POST.get('email', '').strip().lower(); request.user.save()
-        profile.phone = request.POST.get('phone', '').strip(); profile.theme_preference = request.POST.get('theme_preference', profile.theme_preference)
-        image = request.FILES.get('profile_image')
-        err = validate_image_upload(image)
-        if err:
-            messages.error(request, err)
-            return redirect('profile')
-        if image: profile.profile_image = image
-        profile.save(); messages.success(request, 'Account information updated successfully.'); return redirect('/accounts/profile/?view=settings')
+    from core_app.staff_mfa import eligible as staff_mfa_eligible
+    from core_app.models import StaffMFA
+    from core_app.grants import grants_for
+    eligible = staff_mfa_eligible(request.user)
+    from core_app.communications.phone_identity import enabled as phone_enabled, eligible as phone_eligible
+    from core_app.communications.notifications import enabled as notifications_enabled
     return render(request, 'core_app/profile.html', {
         'profile': profile,
+        'phone_preview': phone_enabled() and phone_eligible(request.user),
+        'notification_preview': notifications_enabled(),
         'settings_view': request.GET.get('view') == 'settings',
+        'email_verified': email_verified(request.user, profile),
+        'staff_mfa_eligible': eligible,
+        'staff_mfa_enabled': eligible and StaffMFA.objects.filter(user=request.user, enabled_at__isnull=False).exists(),
+        'can_govern': grants_for(request.user, 'STAFF_GOVERNOR').filter(source='APPROVED', scope='GLOBAL').exists(),
     })
 
 
 def market_detail(request, market_id):
-    market = get_object_or_404(Market, id=market_id, active=True)
-    products = Product.objects.filter(seller__market=market, active=True).select_related('seller', 'category')
-    return render(request, 'core_app/market_detail.html', {'market': market, 'products': products})
+    market = get_object_or_404(ghana_markets(), id=market_id)
+    return _listing(request, eligible_offers().filter(store__market=market), market=market)
+
+
+def _save_location(request, geo):
+    values = {f"current_{key}": geo[key] for key in ("city", "region", "country", "latitude", "longitude")}
+    if request.user.is_authenticated:
+        Profile.objects.filter(user=request.user).update(**values)
+    # A manual selection replaces coordinates in both stores; never combine
+    # a new city with a previous precise position.
+    request.session.update({key: str(value) if isinstance(value, Decimal) else value for key, value in values.items()})
 
 
 @require_POST
 def location_update(request):
-    geo = reverse_geocode_coordinates(request.POST.get('latitude'), request.POST.get('longitude'))
-    if request.user.is_authenticated:
-        p = request.user.profile
-        p.current_city = geo['city']; p.current_region = geo['region']; p.current_country = geo['country']; p.current_latitude = geo['latitude']; p.current_longitude = geo['longitude']; p.save()
-    else:
-        request.session.update({'current_city': geo['city'], 'current_region': geo['region'], 'current_country': geo['country'], 'current_latitude': str(geo['latitude']), 'current_longitude': str(geo['longitude'])})
-    return JsonResponse(geo)
+    try:
+        coordinates = []
+        for name, bound in (("latitude", 90), ("longitude", 180)):
+            raw = request.POST.get(name, "")
+            if len(raw) > 32:
+                raise ValueError
+            value = Decimal(raw)
+            if not value.is_finite() or value < -bound or value > bound:
+                raise ValueError
+            coordinates.append(value.quantize(Decimal("0.000001")))
+    except (DecimalException, ValueError):
+        return JsonResponse({"error": "Enter valid location coordinates."}, status=400)
+    geo = reverse_geocode_coordinates(*coordinates)
+    if not geo["city"] or geo["city"] == "Unknown Location":
+        return JsonResponse({"error": "Location unavailable. Enter your city manually."}, status=503)
+    for field in ("city", "region", "country"):
+        geo[field] = str(geo[field] or "")[:120]
+    reference = geo.pop("reference_market", None)
+    request.session.pop("md7_shopping_point", None)
+    if reference:
+        from core_app.models import GeoLocation
+        point = GeoLocation.objects.filter(kind="MARKET", market_id=reference, country_id="GH").first()
+        if point:
+            request.session["md7_shopping_point"] = [str(point.latitude), str(point.longitude)]
+    _save_location(request, geo)
+    response = JsonResponse(geo)
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 @require_POST
 def manual_location_update(request):
-    city = request.POST.get('city', '').strip() or 'Unknown Location'; region = request.POST.get('region', '').strip(); country = request.POST.get('country', '').strip()
-    if request.user.is_authenticated:
-        p = request.user.profile; p.current_city = city; p.current_region = region; p.current_country = country; p.save()
-    else:
-        request.session.update({'current_city': city, 'current_region': region, 'current_country': country})
-    return JsonResponse({'city': city, 'region': region, 'country': country, 'latitude': None, 'longitude': None})
+    geo = {key: request.POST.get(key, "").strip() for key in ("city", "region", "country")}
+    if not geo["city"] or any(len(value) > 120 for value in geo.values()):
+        return JsonResponse({"error": "Enter a city and use at most 120 characters per field."}, status=400)
+    geo.update(latitude=None, longitude=None)
+    request.session.pop("md7_shopping_point", None)
+    _save_location(request, geo)
+    response = JsonResponse(geo)
+    response["Cache-Control"] = "private, no-store"
+    return response

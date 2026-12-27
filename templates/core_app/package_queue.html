@@ -1,0 +1,9 @@
+{% extends "core_app/fulfillment_base.html" %}
+{% block title %}Packaging workspace{% endblock %}
+{% block procurement_content %}
+<header class="fulfillment-hero"><div><h1>Packaging workspace</h1><p>Approved inspections, original product allocations and sealed package release.</p></div><span class="fulfillment-tag">Synthetic workflow</span></header>
+{% include "core_app/includes/fulfillment_nav.html" %}
+{% include "core_app/includes/fulfillment_filters.html" with list_title="Approved orders" %}
+{% for plan in page %}<article class="fulfillment-row"><div class="fulfillment-order"><div><h3>Order #{{ plan.order_id }}</h3><p>{{ plan.order.market.name }}</p></div></div><div><span class="fulfillment-status" data-status="{{ plan.order.status }}">{{ plan.order.get_status_display }}</span></div><a class="shop-primary" href="{% if operations %}{% url 'qa_package_ops_detail' plan.pk %}{% else %}{% url 'qa_package_detail' plan.pk %}{% endif %}">Open manifest</a></article>{% empty %}<div class="proc-empty"><i class="fa-solid fa-box" aria-hidden="true"></i><h3>No approved inspections in your scope.</h3><p>Change the search or stage to see other eligible orders.</p><a class="shop-secondary" href="?">Clear filters</a></div>{% endfor %}
+{% include "core_app/includes/fulfillment_pagination.html" %}</section>
+{% endblock %}

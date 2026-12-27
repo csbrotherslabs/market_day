@@ -1,0 +1,12 @@
+<article class="identity-record">
+  <div class="identity-row-head"><div><h3>{% if show_account %}{{ grant.user.username }} · {% endif %}{{ grant.get_role_display }}</h3><p>{{ grant.get_scope_display }}{% if grant.market %}: {{ grant.market.name }}{% elif grant.country %}: {{ grant.country.name }}{% elif grant.region %}: {{ grant.region }}{% endif %}</p></div><span class="identity-status" data-state="{{ grant.status }}">{{ grant.get_status_display }}</span></div>
+  <dl class="identity-fieldlist">
+    {% if show_account %}<div><dt>Account ID</dt><dd>{{ grant.user_id }}</dd></div>{% endif %}
+    <div><dt>Source</dt><dd>{{ grant.get_source_display }}</dd></div>
+    <div><dt>Issued</dt><dd>{{ grant.created_at|date:"M j, Y" }}</dd></div>
+    {% if grant.expires_at %}<div><dt>Expires</dt><dd>{{ grant.expires_at|date:"M j, Y H:i" }}</dd></div>{% endif %}
+    {% if grant.revoked_at %}<div><dt>Revoked</dt><dd>{{ grant.revoked_at|date:"M j, Y H:i" }}</dd></div>{% endif %}
+  </dl>
+  {% if grant.currently_live %}{% if grant.requires_staff_verification %}<p class="identity-subtitle">Staff verification required before using this grant.</p>{% else %}<p class="identity-subtitle">Current grant. Actions remain subject to scope and security checks.</p>{% endif %}{% else %}<p class="identity-subtitle">Not currently eligible for access.</p>{% endif %}
+  {% if grant.capabilities.all %}<div class="identity-capabilities" aria-label="Operational permissions">{% for capability in grant.capabilities.all %}<span>{{ capability.get_code_display }}</span>{% endfor %}</div>{% endif %}
+</article>

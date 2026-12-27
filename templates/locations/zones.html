@@ -1,0 +1,8 @@
+{% extends 'base.html' %}{% load static %}
+{% block title %}Delivery coverage | Market Day{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/locations.css' %}">{% endblock %}
+{% block content %}
+<section class="geo-workspace"><header class="geo-heading"><div><h1>Delivery coverage</h1><p>Configure circular service zones for authorized markets. Coverage is not a road route or proof of delivery.</p></div><a class="btn btn-secondary" href="{% url 'delivery_zones' %}">New zone</a></header>
+<div class="geo-editor"><section class="geo-card"><h2>{% if zone %}Edit zone{% else %}Create zone{% endif %}</h2><form method="post">{% csrf_token %}{{ form.non_field_errors }}{% for field in form.hidden_fields %}{{ field }}{{ field.errors }}{% endfor %}<div class="geo-fields">{% for field in form.visible_fields %}<div>{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}</div><p>Disabling the last active zone blocks geographic checkout. Existing orders are not changed.</p><button class="btn btn-primary">Save zone</button></form></section>
+<section class="geo-card"><h2>Market zones</h2>{% for row in page %}<article><h3>{{ row.label }} · {{ row.market.name }}</h3><p>{{ row.radius_m }} m · {% if row.active %}Active{% else %}Inactive{% endif %} · Revision {{ row.revision }}</p><a href="{% url 'delivery_zone_edit' row.pk %}">Edit zone</a></article>{% empty %}<p>No zones configured.</p>{% endfor %}{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">Previous</a>{% endif %}{% if page.has_next %}<a href="?page={{ page.next_page_number }}">Next</a>{% endif %}</section></div></section>
+{% endblock %}

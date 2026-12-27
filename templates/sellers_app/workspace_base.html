@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/shopping.css' %}"><link rel="stylesheet" href="{% static 'css/seller-workspace.css' %}"><link rel="stylesheet" href="{% static 'css/order-experience.css' %}">{% endblock %}
+{% block content %}<div class="shop-page seller-page"><nav class="seller-nav" aria-label="Seller workspace">
+<a href="{% url 'seller_dashboard' %}" {% if request.resolver_match.url_name == 'seller_dashboard' %}aria-current="page"{% endif %}><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Overview</a>
+<a href="{% url 'seller_products' %}" {% if request.resolver_match.url_name == 'seller_products' or request.resolver_match.url_name == 'add_product' or request.resolver_match.url_name == 'edit_product' %}aria-current="page"{% endif %}><i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i> Inventory</a>
+<a href="{% url 'seller_orders' %}" {% if request.resolver_match.url_name == 'seller_orders' or request.resolver_match.url_name == 'seller_order_detail' %}aria-current="page"{% endif %}><i class="fa-solid fa-receipt" aria-hidden="true"></i> Orders</a>
+<a href="{% url 'seller_stores' %}" {% if request.resolver_match.url_name == 'seller_stores' %}aria-current="page"{% endif %}><i class="fa-solid fa-store" aria-hidden="true"></i> Stores</a>
+</nav>{% block seller_content %}{% endblock %}</div>{% endblock %}

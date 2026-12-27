@@ -1,0 +1,32 @@
+{% extends "base.html" %}{% load static %}
+{% block title %}{% if location %}Edit location{% else %}Add location{% endif %} | Market Day{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/locations.css' %}">{% endblock %}
+{% block content %}
+<section class="geo-workspace">
+  <header class="geo-heading"><div><a href="{% url 'geo_locations' %}">← Locations</a><h1>{% if location %}Edit location{% else %}Add location{% endif %}</h1><p>Choose a point, add address details and confirm before saving.</p></div></header>
+  <form method="post" id="geo-form" data-lookup="{% url 'geo_location_lookup' %}" class="geo-editor">
+    {% csrf_token %}{{ form.non_field_errors }}
+    {% for field in form.hidden_fields %}{{ field }}{{ field.errors }}{% endfor %}
+    <section class="geo-card geo-picker"><h2>Select a location</h2>
+      <div class="geo-actions"><button type="button" id="geo-gps" class="btn btn-primary">Use current location</button><button type="button" id="geo-reverse" class="btn btn-secondary">Find nearby market reference</button></div>
+      <label for="geo-search">Search place or market name</label><div class="geo-search"><input id="geo-search" maxlength="120" placeholder="e.g. Adenta"><button type="button" id="geo-find" class="btn btn-secondary">Search</button></div>
+      <p class="geo-hint">Search uses existing market references only; it cannot resolve every street or locality.</p>
+      <div id="geo-results" class="geo-results"></div>
+      <div id="geo-map" class="geo-map" tabindex="0" aria-label="Pin viewport. Drag or press arrow keys to adjust point." {% if local_tiles and tile_attribution %}data-local-tiles="{% static 'geo-tiles/' %}" data-attribution="{{ tile_attribution }}"{% endif %}>
+        <div id="geo-tiles" aria-hidden="true"></div>
+        <div class="geo-crosshair" aria-hidden="true">📍</div><span id="geo-map-caption" class="geo-map-caption">Coordinate grid · street map unavailable</span>
+      </div>
+      <div class="geo-actions"><button type="button" id="geo-zoom-in" class="btn btn-secondary">Zoom in</button><button type="button" id="geo-zoom-out" class="btn btn-secondary">Zoom out</button><span id="geo-scale"></span></div>
+      <div class="geo-fields"><div>{{ form.latitude.label_tag }}{{ form.latitude }}{{ form.latitude.errors }}</div><div>{{ form.longitude.label_tag }}{{ form.longitude }}{{ form.longitude.errors }}</div></div>
+      <p id="geo-status" role="status" aria-live="polite">Drag the grid, use arrow keys or enter coordinates. Location permission is optional.</p>
+      <noscript><p>Enter latitude and longitude manually. Search and GPS require JavaScript.</p></noscript>
+    </section>
+    <section class="geo-card"><h2>Address details</h2><div class="geo-fields">
+      {% for field in form.visible_fields %}{% if field.name != "latitude" and field.name != "longitude" and field.name != "confirmed" and field.name != "make_default" %}<div>{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endif %}{% endfor %}
+    </div>{% if not form.make_default.is_hidden %}<label class="geo-check">{{ form.make_default }} {{ form.make_default.label }}</label>{{ form.make_default.errors }}{% endif %}
+    <label class="geo-check">{{ form.confirmed }} {{ form.confirmed.label }}</label>{{ form.confirmed.errors }}
+    <button class="btn btn-primary" type="submit">Save confirmed location</button></section>
+  </form>
+</section>
+{% endblock %}
+{% block extra_scripts %}<script defer src="{% static 'js/location-selector.js' %}"></script>{% endblock %}

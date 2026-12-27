@@ -1,0 +1,23 @@
+{% load l10n %}
+<div class="seller-history-grid">
+<section class="shop-panel seller-section seller-history">
+  <div><h2>Recent price changes</h2><p>Last 10 observed changes in GHS / {{ product.unit }}. Bar scale: 0 to {{ price_chart_max|floatformat:2 }}. Unrecorded opening prices are not reconstructed.</p></div>
+  {% for event in price_events %}
+  <article class="seller-history-row">
+    <div class="seller-split"><strong>GHS {{ event.after_effective|floatformat:2 }}</strong><small>{{ event.created_at|date:"d M Y, H:i" }}</small></div>
+    <div class="seller-meter-pair"><label>Regular <meter min="0" max="{{ price_chart_max|unlocalize }}" value="{{ event.after_price|unlocalize }}">{{ event.after_price }}</meter></label><label>Effective <meter min="0" max="{{ price_chart_max|unlocalize }}" value="{{ event.after_effective|unlocalize }}">{{ event.after_effective }}</meter></label></div>
+    <p>Regular: {% if event.before_price != None %}{{ event.before_price|floatformat:2 }} → {% endif %}{{ event.after_price|floatformat:2 }} · Sale: {{ event.before_discount|default_if_none:"None" }} → {{ event.after_discount|default_if_none:"None" }}</p>
+  </article>
+  {% empty %}<p class="seller-empty">No recorded price changes yet.</p>{% endfor %}
+</section>
+<section class="shop-panel seller-section seller-history">
+  <div><h2>Recent stock movements</h2><p>Last 10 observed available-stock balances in {{ product.unit }}. Bar scale: 0 to {{ stock_chart_max }}. Reservations and returns reflect recorded movements only.</p></div>
+  {% for movement in stock_movements %}
+  <article class="seller-history-row">
+    <div class="seller-split"><strong>{{ movement.get_kind_display }}</strong><small>{{ movement.created_at|date:"d M Y, H:i" }}</small></div>
+    <p>{% if movement.before_qty != None %}{{ movement.before_qty }} → {% endif %}{{ movement.after_qty }} {{ movement.unit }}{% if movement.delta != None %} (change {{ movement.delta }}){% endif %}</p>
+    <meter aria-label="Available after movement" min="0" max="{{ stock_chart_max|unlocalize }}" value="{{ movement.after_qty|unlocalize }}">{{ movement.after_qty }}</meter>
+  </article>
+  {% empty %}<p class="seller-empty">No recorded stock movements yet.</p>{% endfor %}
+</section>
+</div>

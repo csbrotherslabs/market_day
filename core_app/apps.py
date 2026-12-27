@@ -6,3 +6,5 @@ class CoreAppConfig(AppConfig):
 
     def ready(self):
         import core_app.signals  # noqa
+        import core_app.checks  # noqa
+

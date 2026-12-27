@@ -1,12 +1,24 @@
 {% extends 'base.html' %}
-{% block title %}Buyer Dashboard{% endblock %}
+{% load static %}
+{% block title %}Buyer account · Market Day{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/shopping.css' %}"><link rel="stylesheet" href="{% static 'css/buyer-account.css' %}"><link rel="stylesheet" href="{% static 'css/order-experience.css' %}">{% endblock %}
 {% block content %}
-<section class="hero-grid">
-  <div class="card hero-card small-hero"><div class="eyebrow">Buyer workspace</div><h2>Shop local markets with a cleaner checkout and tracking experience.</h2></div>
-  <div class="card"><div class="section-head"><h3>Quick actions</h3><span class="pill">Buyer</span></div><div class="hero-actions"><a class="btn btn-primary" href="{% url 'buyer_cart' %}">Open cart</a><a class="btn btn-secondary" href="{% url 'buyer_orders' %}">View orders</a></div></div>
-</section>
-<section class="two-col-grid">
-<div class="card"><div class="section-head"><h3>Markets</h3><span class="pill">Browse</span></div><div class="stack-list">{% for market in markets %}<a class="list-card" href="{% url 'buyer_market_products' market.id %}"><div><h4>{{ market.name }}</h4><p>{{ market.city }}, {{ market.region }}</p></div><span class="pill">Shop</span></a>{% endfor %}</div></div>
-<div class="card"><div class="section-head"><h3>Recent orders</h3><span class="pill">Tracking</span></div><div class="stack-list">{% for order in orders %}<a class="list-card" href="{% url 'buyer_order_detail' order.id %}"><div><h4>Order #{{ order.id }}</h4><p>{{ order.get_status_display }} · GHS {{ order.total }}</p></div><span class="pill">Open</span></a>{% empty %}<div class="empty-state">You have no orders yet.</div>{% endfor %}</div></div>
+<section class="shop-page buyer-page md-order-page">
+  <header class="shop-heading"><div><h1>Buyer account</h1><p>Welcome, {{ user.first_name|default:user.username }}.</p></div><a class="shop-primary" href="{% url 'product_collection' 'all' %}">Shop markets</a></header>
+  <nav class="buyer-account-nav" aria-label="Buyer account"><a href="{% url 'buyer_dashboard' %}" aria-current="page">Overview</a><a href="{% url 'buyer_orders' %}">My purchases</a><a href="{% url 'profile' %}">Account settings</a></nav>
+  <div class="buyer-metrics md-buyer-metrics">
+    <a class="shop-panel md-metric" href="{% url 'buyer_orders' %}"><span><i class="fa-solid fa-receipt" aria-hidden="true"></i> All orders</span><strong>{{ counts.total }}</strong></a>
+    <a class="shop-panel md-metric" href="{% url 'buyer_orders' %}?status=active"><span><i class="fa-solid fa-box" aria-hidden="true"></i> In progress</span><strong>{{ counts.active }}</strong></a>
+    <a class="shop-panel md-metric" href="{% url 'buyer_orders' %}?status=delivered"><span><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Delivered</span><strong>{{ counts.delivered }}</strong></a>
+    <a class="shop-panel md-metric" href="{% url 'buyer_orders' %}?status=issues"><span><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i> Needs attention</span><strong>{{ counts.issues }}</strong></a>
+  </div>
+  {% if active_order %}<section class="shop-panel md-active-order"><span class="shop-confirm-icon"><i class="fa-solid fa-box" aria-hidden="true"></i></span><div><p class="md-meta">Latest active order</p><h2>Order #{{ active_order.pk }} · {{ active_order.get_status_display }}</h2><p class="shop-muted">{{ active_order.market.name|default:"Market not recorded" }} · GH₵{{ active_order.total|floatformat:2 }}</p></div><a class="shop-primary" href="{% url 'buyer_order_detail' active_order.pk %}">Track order <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></section>{% endif %}
+  <div class="shop-layout">
+    <section class="shop-stack"><div class="shop-section-head"><h2>Recent purchases</h2><a class="shop-back" href="{% url 'buyer_orders' %}">View all</a></div>{% include 'buyers_app/includes/order_cards.html' %}</section>
+    <aside class="shop-stack">
+      <section class="shop-panel shop-section"><h2>Recent order updates</h2><ul class="buyer-updates">{% for event in updates %}<li><a href="{% url 'buyer_order_detail' event.order_id %}"><strong>{{ event.get_status_display }}</strong><p>Order #{{ event.order_id }} · {{ event.created_at|date:"j M, H:i" }}</p></a></li>{% empty %}<li class="shop-muted">New recorded updates will appear here.</li>{% endfor %}</ul></section>
+      <section class="shop-panel shop-section"><h2>Open support requests</h2><ul class="buyer-updates">{% for case in open_cases %}<li><a href="{% url 'buyer_order_detail' case.order_id %}"><strong>{{ case.category }}</strong><p>Order #{{ case.order_id }} · {{ case.get_status_display }}</p></a></li>{% empty %}<li class="shop-muted">No open requests.</li>{% endfor %}</ul></section>
+    </aside>
+  </div>
 </section>
 {% endblock %}

@@ -1,0 +1,45 @@
+{% extends 'core_app/identity_workspace.html' %}
+{% block title %}Staff access governance{% endblock %}
+{% block content %}
+<div class="identity-workspace">
+  <header class="identity-page-head"><div><h1>Staff access governance</h1><p class="identity-subtitle">Inspect assignments and independent authority decisions.</p></div><a class="btn btn-secondary" href="{% url 'account_access' %}">My access</a></header>
+  <nav class="identity-subnav" aria-label="Governance sections">
+    <a href="?section=grants"{% if section == 'grants' %} aria-current="page"{% endif %}>Access directory</a>
+    <a href="?section=proposals"{% if section == 'proposals' %} aria-current="page"{% endif %}>Authority proposals</a>
+    <a href="?section=audit"{% if section == 'audit' %} aria-current="page"{% endif %}>Decision audit</a>
+  </nav>
+  <p class="identity-notice">Read-only governance view. Changes require the independent, authenticated two-governor workflow on the trusted host.</p>
+  <section class="identity-panel">
+  {% if section == 'grants' %}
+    <h2>Staff access directory</h2>
+    <form method="get" class="identity-form"><input type="hidden" name="section" value="grants">
+      <div class="identity-fields">
+        <label>Role<select name="role"><option value="">All staff roles</option>{% for key,label in roles %}<option value="{{ key }}" {% if role == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+        <label>Status<select name="status"><option value="all" {% if state == 'all' %}selected{% endif %}>All records</option>{% for key,label in states %}<option value="{{ key }}" {% if state == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+        <label class="full-span">Username<input type="search" name="q" value="{{ query }}" maxlength="100"></label>
+      </div><div class="identity-actions"><button class="btn btn-secondary">Filter</button><a class="identity-link" href="?section=grants">Clear filters</a></div>
+    </form>
+    <p class="identity-subtitle">{{ page.paginator.count }} matching grants</p>
+    <div class="identity-record-list">{% for grant in page %}{% include 'core_app/access_grant_record.html' with show_account=True %}{% empty %}<p class="identity-empty">No matching staff grants.</p>{% endfor %}</div>
+  {% elif section == 'proposals' %}
+    <h2>Authority proposals</h2>
+    <div class="identity-record-list">{% for change in page %}
+      <article class="identity-record"><div class="identity-row-head"><div><h3>{{ change.display_action }} · {{ change.user.username }}</h3><p>Proposal #{{ change.pk }} · {{ change.created_at|date:"M j, Y H:i" }}</p></div><span class="identity-status" data-state="{{ change.display_state }}">{{ change.display_state|title }}</span></div>
+        <dl class="identity-fieldlist"><div><dt>Proposed by</dt><dd>{{ change.proposed_by.username }}</dd></div><div><dt>Approved by</dt><dd>{{ change.approved_by.username|default:"Not decided" }}</dd></div>{% if change.display_role %}<div><dt>Role</dt><dd>{{ change.display_role }}</dd></div>{% endif %}{% if change.display_scope %}<div><dt>Scope</dt><dd>{{ change.display_scope }}{% if change.proposal.market %} · Market #{{ change.proposal.market }}{% elif change.proposal.country %} · {{ change.proposal.country }}{% endif %}</dd></div>{% endif %}{% if change.grant_id %}<div><dt>Grant</dt><dd>#{{ change.grant_id }}</dd></div>{% endif %}{% if change.decided_at %}<div><dt>Decision date</dt><dd>{{ change.decided_at|date:"M j, Y H:i" }}</dd></div>{% endif %}</dl>
+        {% if change.display_permissions %}<div class="identity-capabilities">{% for permission in change.display_permissions %}<span>{{ permission }}</span>{% endfor %}</div>{% endif %}
+      </article>
+    {% empty %}<p class="identity-empty">No authority proposals recorded.</p>{% endfor %}</div>
+  {% else %}
+    <h2>Authority decision audit</h2>
+    <div class="identity-record-list">{% for event in page %}
+      <article class="identity-record"><div class="identity-row-head"><div><h3>{% if event.action == 'staff.authority.proposed' %}Authority proposed{% elif event.action == 'staff.authority.approved' %}Authority approved{% else %}Governor bootstrap{% endif %}</h3><p>{{ event.created_at|date:"M j, Y H:i" }}</p></div></div><p>Actor: {{ event.actor.username|default:"Trusted host" }} · {% if event.target_type == 'RoleGrant' %}Grant{% else %}Proposal{% endif %} #{{ event.target_id }}</p></article>
+    {% empty %}<p class="identity-empty">No authority decision audit records.</p>{% endfor %}</div>
+  {% endif %}
+  {% if page.has_other_pages %}<nav class="identity-pager" aria-label="Governance pages">
+    {% if page.has_previous %}<a class="btn btn-secondary" href="?section={{ section }}&amp;page={{ page.previous_page_number }}{% if state %}&amp;status={{ state|urlencode }}{% endif %}{% if role %}&amp;role={{ role|urlencode }}{% endif %}{% if query %}&amp;q={{ query|urlencode }}{% endif %}">Previous</a>{% endif %}
+    <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="btn btn-secondary" href="?section={{ section }}&amp;page={{ page.next_page_number }}{% if state %}&amp;status={{ state|urlencode }}{% endif %}{% if role %}&amp;role={{ role|urlencode }}{% endif %}{% if query %}&amp;q={{ query|urlencode }}{% endif %}">Next</a>{% endif %}
+  </nav>{% endif %}
+  </section>
+</div>
+{% endblock %}

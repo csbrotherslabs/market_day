@@ -1,0 +1,29 @@
+:root{color-scheme:light dark;--ink:#15352f;--paper:#fff;--ground:#f0f5f1;--line:#cadbd2;--accent:#00664d;--warning:#9e2c12}
+@media(prefers-color-scheme:dark){:root{--ink:#e9f6ef;--paper:#132e29;--ground:#0d211d;--line:#37564c;--accent:#8df1c8;--warning:#ffb69e}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font:1rem/1.5 system-ui,sans-serif;background:var(--ground);color:var(--ink);overflow-wrap:anywhere}
+header{background:#093c34;color:white;border-bottom:3px solid #f0be54}
+header div,main{max-width:980px;margin:auto;padding:1rem}
+header div,article{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
+header strong{font-size:1.24rem;color:#a3f3cf}
+main{padding-top:2rem}
+small{font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+h1,h2{line-height:1.15;letter-spacing:-.035em;margin:.5rem 0}
+h1{font-size:clamp(1.8rem,5vw,3rem)}
+h2{font-size:1.35rem}
+.progress{margin:1.5rem 0}
+progress{display:block;width:100%;margin-top:.5rem;accent-color:#138961;height:.75rem}
+.layout{display:grid;gap:1rem;align-items:start}
+@media(min-width:720px){.layout{grid-template-columns:1fr 1fr}}
+section{background:var(--paper);padding:clamp(1rem,3vw,1.6rem);border:1px solid var(--line);border-radius:1.15rem}
+article{padding:1rem 0;border-bottom:1px solid var(--line)}
+article strong,a,[role=status]{color:var(--accent)}
+a{display:inline-flex;align-items:center;min-height:44px;font-weight:700;margin-right:.4rem}
+label{display:block;font-weight:600;margin-top:.85rem}
+input,select,button{font:inherit;min-height:46px;width:100%;border-radius:.65rem;padding:.65rem;margin-top:.35rem;border:1px solid var(--line);background:var(--paper);color:inherit}
+input[type=checkbox]{width:1.35rem;min-height:1.35rem;accent-color:#00765c;vertical-align:middle}
+button{font-weight:700;background:var(--accent);color:var(--paper);cursor:pointer;margin-top:1rem}
+.quiet{color:var(--accent);background:var(--ground)}
+:focus-visible{outline:3px solid #c47d00;outline-offset:2px}
+.errorlist,[role=alert]{color:var(--warning)}
+footer{padding:2rem 0;font-size:.9rem}

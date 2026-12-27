@@ -10,123 +10,124 @@ const mobileSidebar = document.getElementById('mobileSidebar');
 const mobileSidebarClose = document.getElementById('mobileSidebarClose');
 const mobileSidebarBackdrop = document.getElementById('mobileSidebarBackdrop');
 
-const savedTheme = localStorage.getItem('marketflow-theme');
-const savedSidebar = localStorage.getItem('marketflow-sidebar');
+const readPreference = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
+const writePreference = (key, value) => { try { localStorage.setItem(key, value); } catch (_) {} };
+const savedTheme = readPreference('marketflow-theme');
+const savedSidebar = readPreference('marketflow-sidebar');
 
-if (savedTheme === 'light') {
-  body.classList.add('light');
-}
+body.classList.toggle('light', savedTheme === 'light' || (!savedTheme && !window.matchMedia('(prefers-color-scheme: dark)').matches));
 
 if (savedSidebar === 'collapsed' && window.innerWidth > 900 && appShell) {
   appShell.classList.add('collapsed');
 }
 
 if (toggle) {
+  toggle.setAttribute('aria-pressed', String(body.classList.contains('light')));
   toggle.addEventListener('click', () => {
     body.classList.toggle('light');
-    localStorage.setItem('marketflow-theme', body.classList.contains('light') ? 'light' : 'dark');
+    toggle.setAttribute('aria-pressed', String(body.classList.contains('light')));
+    writePreference('marketflow-theme', body.classList.contains('light') ? 'light' : 'dark');
   });
 }
 
-const closeMobileSidebar = () => {
+const sidebarMedia = window.matchMedia('(max-width: 900px)');
+const accountMedia = window.matchMedia('(max-width: 700px)');
+const sidebarOpen = () => mobileSidebar?.classList.contains('mobile-open');
+const accountOpen = () => profileMenu && !profileMenu.classList.contains('hidden');
+
+function setBackdrop(backdrop, open) {
+  backdrop?.classList.toggle('hidden', !open);
+}
+function syncSidebar() {
   if (!mobileSidebar) return;
+  mobileSidebar.inert = sidebarMedia.matches && !sidebarOpen();
+  const location = mobileSidebar.querySelector('.location-chip-sidebar');
+  if (location) location.inert = !sidebarMedia.matches && appShell.classList.contains('collapsed');
+  collapseBtn?.setAttribute('aria-expanded', String(sidebarMedia.matches ? sidebarOpen() : !appShell.classList.contains('collapsed')));
+}
+function closeMobileSidebar(restore = true) {
+  if (!mobileSidebar) return;
+  const wasOpen = sidebarOpen();
   mobileSidebar.classList.remove('mobile-open');
   body.classList.remove('mobile-sidebar-open');
-  collapseBtn?.setAttribute('aria-expanded', 'false');
-  if (mobileSidebarBackdrop) {
-    mobileSidebarBackdrop.classList.add('hidden');
-    mobileSidebarBackdrop.setAttribute('aria-hidden', 'true');
-  }
-};
-
-const openMobileSidebar = () => {
-  if (!mobileSidebar) return;
+  if (wasOpen && restore) collapseBtn?.focus();
+  syncSidebar();
+  setBackdrop(mobileSidebarBackdrop, false);
+}
+function closeProfileMenu(restore = true) {
+  if (!profileMenu) return;
+  const wasOpen = accountOpen();
+  if (wasOpen && restore) profileMenuToggle?.focus();
+  profileMenu.classList.add('hidden');
+  profileMenu.inert = true;
+  profileMenuToggle?.setAttribute('aria-expanded', 'false');
+  body.classList.remove('account-drawer-open');
+  setBackdrop(accountDrawerBackdrop, false);
+}
+function openMobileSidebar() {
+  closeProfileMenu(false);
   mobileSidebar.classList.add('mobile-open');
   body.classList.add('mobile-sidebar-open');
-  collapseBtn?.setAttribute('aria-expanded', 'true');
-  if (mobileSidebarBackdrop) {
-    mobileSidebarBackdrop.classList.remove('hidden');
-    mobileSidebarBackdrop.setAttribute('aria-hidden', 'false');
-  }
-};
-
-if (collapseBtn && appShell) {
-  collapseBtn.setAttribute('aria-expanded', 'false');
-  collapseBtn.addEventListener('click', () => {
-    if (window.innerWidth <= 900) {
-      mobileSidebar?.classList.contains('mobile-open') ? closeMobileSidebar() : openMobileSidebar();
-      return;
-    }
-    appShell.classList.toggle('collapsed');
-    localStorage.setItem('marketflow-sidebar', appShell.classList.contains('collapsed') ? 'collapsed' : 'expanded');
-  });
+  syncSidebar();
+  setBackdrop(mobileSidebarBackdrop, true);
+  mobileSidebarClose?.focus();
 }
-mobileSidebarClose?.addEventListener('click', closeMobileSidebar);
-mobileSidebarBackdrop?.addEventListener('click', closeMobileSidebar);
-mobileSidebar?.querySelectorAll('a').forEach((link) => link.addEventListener('click', closeMobileSidebar));
-
-window.addEventListener('resize', () => {
-  if (!appShell) return;
-  if (window.innerWidth <= 900) {
-    appShell.classList.remove('collapsed');
-    closeMobileSidebar();
-  } else if (localStorage.getItem('marketflow-sidebar') === 'collapsed') {
-    appShell.classList.add('collapsed');
+function openProfileMenu() {
+  closeMobileSidebar(false);
+  profileMenu.classList.remove('hidden');
+  profileMenu.inert = false;
+  profileMenuToggle.setAttribute('aria-expanded', 'true');
+  body.classList.toggle('account-drawer-open', accountMedia.matches);
+  setBackdrop(accountDrawerBackdrop, accountMedia.matches);
+  const target = accountMedia.matches ? profileMenuClose : profileMenu.querySelector('a');
+  target?.focus();
+}
+function syncLayout() {
+  closeMobileSidebar(false);
+  if (appShell) appShell.classList.toggle('collapsed', !sidebarMedia.matches && readPreference('marketflow-sidebar') === 'collapsed');
+  syncSidebar();
+}
+syncLayout();
+sidebarMedia.addEventListener('change', syncLayout);
+accountMedia.addEventListener('change', () => closeProfileMenu());
+collapseBtn?.addEventListener('click', () => {
+  if (sidebarMedia.matches) {
+    sidebarOpen() ? closeMobileSidebar() : openMobileSidebar();
+  } else {
+    appShell.classList.toggle('collapsed');
+    writePreference('marketflow-sidebar', appShell.classList.contains('collapsed') ? 'collapsed' : 'expanded');
+    syncSidebar();
   }
 });
-
-if (profileMenuToggle && profileMenu) {
-  const isMobileAccountMenu = () => window.innerWidth <= 700;
-
-  const openProfileMenu = () => {
-    profileMenu.classList.remove('hidden');
-    profileMenuToggle.setAttribute('aria-expanded', 'true');
-    if (isMobileAccountMenu()) {
-      body.classList.add('account-drawer-open');
-      if (accountDrawerBackdrop) {
-        accountDrawerBackdrop.classList.remove('hidden');
-        accountDrawerBackdrop.setAttribute('aria-hidden', 'false');
-      }
-    }
-  };
-
-  const closeProfileMenu = () => {
-    profileMenu.classList.add('hidden');
-    profileMenuToggle.setAttribute('aria-expanded', 'false');
-    body.classList.remove('account-drawer-open');
-    if (accountDrawerBackdrop) {
-      accountDrawerBackdrop.classList.add('hidden');
-      accountDrawerBackdrop.setAttribute('aria-hidden', 'true');
-    }
-  };
-
-  profileMenuToggle.addEventListener('click', (event) => {
-    event.stopPropagation();
-    if (profileMenu.classList.contains('hidden')) {
-      openProfileMenu();
-    } else {
-      closeProfileMenu();
-    }
-  });
-
-  if (profileMenuClose) profileMenuClose.addEventListener('click', closeProfileMenu);
-  if (accountDrawerBackdrop) accountDrawerBackdrop.addEventListener('click', closeProfileMenu);
-
-  document.addEventListener('click', (event) => {
-    if (!isMobileAccountMenu() && !profileMenu.contains(event.target) && !profileMenuToggle.contains(event.target)) {
-      closeProfileMenu();
-    }
-  });
-
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !profileMenu.classList.contains('hidden')) closeProfileMenu();
-    if (event.key === 'Escape') closeMobileSidebar();
-  });
-
-  window.addEventListener('resize', () => {
-    if (!profileMenu.classList.contains('hidden')) closeProfileMenu();
-  });
-}
+mobileSidebarClose?.addEventListener('click', () => closeMobileSidebar());
+mobileSidebarBackdrop?.addEventListener('click', () => closeMobileSidebar());
+mobileSidebar?.querySelectorAll('a, #openLocationModal').forEach(link => link.addEventListener('click', () => closeMobileSidebar()));
+profileMenuToggle?.addEventListener('click', event => {
+  event.stopPropagation();
+  accountOpen() ? closeProfileMenu() : openProfileMenu();
+});
+profileMenuClose?.addEventListener('click', () => closeProfileMenu());
+accountDrawerBackdrop?.addEventListener('click', () => closeProfileMenu());
+document.addEventListener('click', event => {
+  if (accountOpen() && !accountMedia.matches && !profileMenu.contains(event.target) && !profileMenuToggle.contains(event.target)) closeProfileMenu(false);
+});
+document.addEventListener('keydown', event => {
+  // Do not intercept the independent location dialog.
+  if (document.getElementById('locationModal')?.classList.contains('hidden') === false) return;
+  if (event.key === 'Escape') {
+    if (accountOpen()) closeProfileMenu();
+    else if (sidebarOpen()) closeMobileSidebar();
+  }
+  const panel = sidebarOpen() ? mobileSidebar : accountOpen() && accountMedia.matches ? profileMenu : null;
+  if (event.key !== 'Tab' || !panel) return;
+  const items = [...panel.querySelectorAll('a[href], button:not([disabled]), input:not([disabled])')].filter(el => el.getClientRects().length);
+  const first = items[0], last = items[items.length - 1];
+  if (!first) return;
+  if (!panel.contains(document.activeElement) || (!event.shiftKey && document.activeElement === last) || (event.shiftKey && document.activeElement === first)) {
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
+  }
+});
 
 // Store-template selector enhancements: responsive actions + dedicated AI image slots.
 if (window.location.pathname.endsWith('/sellers/stores/add/')) {
@@ -420,8 +421,8 @@ document.addEventListener('submit', async (event) => {
       headers: {'X-Requested-With': 'XMLHttpRequest'},
       credentials: 'same-origin'
     });
-    if (!response.ok) throw new Error('Unable to add product');
     const data = await response.json();
+    if (!response.ok || !data.ok) throw new Error(data.error || 'Unable to add product');
 
     const count = document.getElementById('navbarCartCount');
     if (count) {
@@ -443,7 +444,7 @@ document.addEventListener('submit', async (event) => {
   } catch (error) {
     button.classList.remove('is-adding');
     button.classList.add('is-error');
-    button.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i><span>Try again</span>';
+    button.textContent = error.message || 'Try again';
     window.setTimeout(() => {
       button.classList.remove('is-error');
       button.innerHTML = original;
@@ -451,3 +452,5 @@ document.addEventListener('submit', async (event) => {
     }, 1600);
   }
 });
+
+

@@ -1,32 +1,34 @@
-{% extends 'base.html' %}
+{% extends 'sellers_app/workspace_base.html' %}
+{% load static l10n %}
 {% block title %}Add Product{% endblock %}
-{% block content %}
-<div class="card">
-  <div class="section-head"><h3>Add product</h3><span class="pill">Seller</span></div>
-  {% if stores %}
-    <form method="POST" enctype="multipart/form-data" class="form-grid two-col-form">
-      {% csrf_token %}
-      <label>
-        <span>Store</span>
-        <select name="store" required>
-          <option value="">Select store</option>
-          {% for store in stores %}
-            <option value="{{ store.id }}">{{ store.name }}{% if store.market %} · {{ store.market.name }}{% endif %}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <label><span>Name</span><input type="text" name="name" required></label>
-      <label><span>Price</span><input type="number" step="0.01" min="0" name="price" required></label>
-      <label><span>Unit</span><input type="text" name="unit" value="piece"></label>
-      <label><span>Available qty</span><input type="number" min="0" name="available_qty" value="0"></label>
-      <label><span>Category</span><select name="category"><option value="">Select category</option>{% for category in categories %}<option value="{{ category.id }}">{{ category.name }}</option>{% endfor %}</select></label>
-      <label><span>Image</span><input type="file" name="image" accept="image/*"></label>
-      <label class="full-span"><span>Description</span><textarea name="description" rows="4"></textarea></label>
-      <div class="full-span"><button class="btn btn-primary" type="submit">Create product</button></div>
-    </form>
-  {% else %}
-    <div class="empty-state">Create a store before adding your first product.</div>
-    <div class="hero-actions" style="margin-top:16px;"><a class="btn btn-primary" href="{% url 'seller_store_setup' %}">Create store</a></div>
-  {% endif %}
+{% block seller_content %}
+<header class="shop-heading seller-commercial-heading"><div><a class="shop-back" href="{% url 'seller_products' %}">← Inventory</a><h1>Add product</h1><p>Choose a master catalog product, then set your own price and available stock.</p></div></header>
+{% if stores %}
+<div class="shop-panel seller-section seller-form-panel seller-create-form">
+  <form method="POST" class="form-grid two-col-form">
+    {% csrf_token %}
+    <section class="full-span seller-form-group"><h2>Product and store</h2>
+      <div class="seller-picker-fields">
+      <label><span>Store</span><select name="store" required>
+        <option value="">Select store</option>
+        {% for store in stores %}<option value="{{ store.id }}"{% if values.store == store.id|stringformat:"s" %} selected{% endif %}>{{ store.name }}{% if store.market %} · {{ store.market.name }}{% endif %}</option>{% endfor %}
+      </select></label>
+      <label><span>Search catalog</span><input type="search" id="catalogSearch" placeholder="Name, alias, code or category" maxlength="120" aria-label="Search catalog"></label>
+      <label class="full-span"><span>Catalog product</span><select id="catalogSelect" name="catalog" required><option value="">Select product</option>{% for item in catalog_products %}<option value="{{ item.pk }}" data-unit="{{ item.unit }}" data-aliases="{{ item.aliases }}" data-code="{{ item.code }}" data-category="{{ item.category.name }}" data-minimum="{{ item.purchase_minimum|unlocalize }}" data-increment="{{ item.purchase_increment|unlocalize }}"{% if values.catalog == item.pk|stringformat:"s" %} selected{% endif %}{% if item.image_approved and item.image %} data-image="{{ item.image.url }}"{% endif %}>{{ item.name }} · per {{ item.unit }}</option>{% endfor %}</select><small id="catalogMatches" aria-live="polite">{{ catalog_products|length }} catalog products</small></label>
+      </div>
+      <div class="seller-catalog-preview" aria-live="polite"><div class="seller-catalog-picture"><img id="catalogPreview" hidden width="96" height="96" alt="Representative catalog image"><i id="catalogPlaceholder" class="fa-solid fa-basket-shopping" aria-hidden="true"></i></div><div><strong id="catalogName">Select a catalog product</strong><p id="catalogUnit">Product identity, measurement and representative image are managed by Market Day.</p><p id="catalogRule"></p></div></div>
+    </section>
+    <section class="full-span seller-form-group"><h2>Pricing and available stock</h2><div class="seller-picker-fields">
+      <label><span>Regular price (GHS per unit)</span><input type="number" step="0.01" min="0" name="price" value="{{ values.price }}" required></label>
+      <label><span>Sale price (optional, GHS per unit)</span><input type="number" step="0.01" min="0" name="discount_price" value="{{ values.discount_price }}"><small>Leave blank for regular pricing. Sale price must be lower.</small></label>
+      <label><span>Available stock (in catalog unit)</span><input type="number" min="0" step="0.001" name="available_qty" value="{{ values.available_qty }}"></label>
+      <label class="full-span"><span>Description</span><textarea name="description" rows="4">{{ values.description }}</textarea></label>
+    </div></section>
+    <div class="full-span seller-actions"><button class="shop-primary" type="submit">Create product</button><a class="shop-secondary" href="{% url 'seller_products' %}">Cancel</a></div>
+  </form>
 </div>
+{% else %}
+<div class="shop-panel seller-section"><p>Create a store before adding your first product.</p><a class="shop-primary" href="{% url 'seller_store_setup' %}">Create store</a></div>
+{% endif %}
+<script defer src="{% static 'js/catalog-picker.js' %}"></script>
 {% endblock %}

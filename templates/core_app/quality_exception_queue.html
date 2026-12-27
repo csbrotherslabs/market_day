@@ -1,0 +1,11 @@
+{% extends "core_app/fulfillment_base.html" %}
+{% block title %}Quality exceptions{% endblock %}
+{% block procurement_content %}
+<header class="fulfillment-hero"><div><h1>Quality exceptions</h1><p>Independent review and retained fulfillment holds.</p></div><span class="fulfillment-tag">Hold does not release</span></header>
+{% include "core_app/includes/fulfillment_nav.html" %}
+{% include "core_app/includes/fulfillment_filters.html" with list_title="Exception cases" %}
+{% for case in page %}
+<article class="fulfillment-row"><div class="fulfillment-order"><div><h3>{{ case.observation.line.order_item.product_name_snapshot }}</h3><p>Order #{{ case.observation.submission.plan.order_id }} · {{ case.observation.submission.plan.order.market.name }}</p></div></div><div><span class="fulfillment-status" data-status="DISPUTED">Hold remains</span><p>{{ case.codes|join:", " }}</p><p>{% if case.review.reinspection %}Reinspection recorded{% elif case.review %}{{ case.review.get_decision_display }}{% else %}Awaiting review{% endif %}</p></div><a class="shop-primary" href="{% if operations %}{% url 'qa_exception_ops_detail' case.pk %}{% else %}{% url 'qa_exception_detail' case.pk %}{% endif %}">Open exception</a></article>
+{% empty %}<div class="proc-empty"><i class="fa-solid fa-shield" aria-hidden="true"></i><h3>No quality exceptions in your scope.</h3><p>Change the search or stage to see other eligible cases.</p><a class="shop-secondary" href="?">Clear filters</a></div>{% endfor %}
+{% include "core_app/includes/fulfillment_pagination.html" %}</section>
+{% endblock %}

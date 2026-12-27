@@ -1,0 +1,27 @@
+<form class="md-discovery-filters" method="get" aria-label="Product discovery filters">
+  {% if filters.catalog %}<input type="hidden" name="catalog" value="{{ filters.catalog }}">{% endif %}
+  <div class="md-discovery-fields">
+    <label>Search products<input type="search" name="q" maxlength="120" value="{{ query }}" placeholder="Product, seller or market"></label>
+    {% if markets %}<label>Market<select name="market"><option value="">All markets in your location</option>{% for option in markets %}<option value="{{ option.pk }}"{% if filters.market == option.pk|stringformat:"s" %} selected{% endif %}>{{ option.name }} · {{ option.city }}</option>{% endfor %}</select></label>{% elif comparison_market %}<input type="hidden" name="market" value="{{ comparison_market }}">{% endif %}
+    {% if categories %}<label>Category<select name="category"><option value="">All categories</option>{% for option in categories %}<option value="{{ option.category_id }}"{% if selected_category == option.category_id|stringformat:"s" %} selected{% endif %}>{{ option.category__name }}</option>{% endfor %}</select></label>{% endif %}
+    {% if stores %}<label>Shop<select name="store"><option value="">All shops</option>{% for option in stores %}<option value="{{ option.store_id }}"{% if selected_store == option.store_id|stringformat:"s" %} selected{% endif %}>{{ option.store__name }}</option>{% endfor %}</select></label>{% endif %}
+    <label>Sort products<select name="sort"><option value="recommended"{% if sort == 'recommended' %} selected{% endif %}>Recommended</option><option value="newest"{% if sort == 'newest' %} selected{% endif %}>Newest</option><option value="price-low"{% if sort == 'price-low' %} selected{% endif %}>Listed unit price: low to high</option><option value="price-high"{% if sort == 'price-high' %} selected{% endif %}>Listed unit price: high to low</option><option value="rating"{% if sort == 'rating' %} selected{% endif %}>Seller rating</option></select></label>
+  </div>
+  <details{% if filters.unit or filters.min_price or filters.max_price or filters.rating or deals or ghana or wholesale or verified %} open{% endif %}>
+    <summary><i class="fa-solid fa-sliders" aria-hidden="true"></i> More filters</summary>
+    <div class="md-discovery-fields">
+      {% if not comparison_view %}<label>Measurement<select name="unit"><option value="">All measurements</option><option value="kg"{% if filters.unit == 'kg' %} selected{% endif %}>Kilogram</option><option value="litre"{% if filters.unit == 'litre' %} selected{% endif %}>Litre</option><option value="piece"{% if filters.unit == 'piece' %} selected{% endif %}>Piece</option></select></label>{% endif %}
+      <label>Minimum listed price (GH₵)<input name="min_price" inputmode="decimal" maxlength="16" value="{{ filters.min_price }}" placeholder="0.00"></label>
+      <label>Maximum listed price (GH₵)<input name="max_price" inputmode="decimal" maxlength="16" value="{{ filters.max_price }}" placeholder="Any"></label>
+      <label>Minimum seller rating<select name="rating"><option value="">Any rating</option>{% for digit in "12345" %}<option value="{{ digit }}"{% if filters.rating == digit %} selected{% endif %}>{{ digit }} stars</option>{% endfor %}</select></label>
+    </div>
+    <div class="md-discovery-checks">
+      <label><input type="checkbox" name="deals" value="1"{% if deals %} checked{% endif %}> Deals</label>
+      <label><input type="checkbox" name="verified" value="1"{% if verified %} checked{% endif %}> Verified sellers</label>
+      <label><input type="checkbox" name="ghana" value="1"{% if ghana %} checked{% endif %}> Made in Ghana</label>
+      <label><input type="checkbox" name="wholesale" value="1"{% if wholesale %} checked{% endif %}> Wholesale</label>
+    </div>
+  </details>
+  {% if filter_errors %}<ul class="md-discovery-errors" role="alert">{% for error in filter_errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+  <div class="md-discovery-actions"><span>{{ result_count }} offer{{ result_count|pluralize }}</span><a href="?{% if comparison_view and comparison_market %}market={{ comparison_market }}{% endif %}">Clear filters</a><button type="submit" class="btn btn-primary">Apply filters</button></div>
+</form>

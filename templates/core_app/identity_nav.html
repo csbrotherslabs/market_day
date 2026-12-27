@@ -1,0 +1,6 @@
+<nav class="identity-subnav" aria-label="Account sections">
+  <a href="{% url 'profile' %}"{% if request.resolver_match.url_name == 'profile' and not settings_view %} aria-current="page"{% endif %}>Overview</a>
+  <a href="{% url 'profile' %}?view=settings"{% if settings_view %} aria-current="page"{% endif %}>Settings</a>
+  <a href="{% url 'personnel_applications' %}"{% if request.resolver_match.url_name == 'personnel_applications' %} aria-current="page"{% endif %}>Applications</a>
+  <a href="{% url 'account_access' %}"{% if request.resolver_match.url_name == 'account_access' %} aria-current="page"{% endif %}>Access</a>
+</nav>

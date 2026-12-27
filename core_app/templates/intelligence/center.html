@@ -1,0 +1,50 @@
+{% extends "intelligence/workspace.html" %}
+{% block workspace %}
+{% if seller %}
+<h1>My market insights</h1>
+<p>References for your active retail offers. You set every selling price.</p>
+<div class="tiles">{% for line in lines %}<section><small>{{ line.market }}</small>{% include "intelligence/digest_line.html" %}<p>Valid until {{ line.point.expires|date:"j M, H:i" }}</p></section>
+{% empty %}<section>No current reference for your eligible offers. Check again after the next edition.</section>{% endfor %}</div>
+{% else %}
+{% if product %}<h1>{{ product.name }}</h1>
+<a href="?market={{ market.pk }}&amp;source={{ source }}">← {{ market.name }} catalog</a>
+{% else %}<h1>Market intelligence</h1><p>Explore today's standard retail prices across Ghana.</p>{% endif %}
+<section><form class="filters" method="get">
+<label>Market<select required name="market"><option value="">Choose a market</option>
+{% for m in markets %}<option value="{{ m.pk }}" {% if market.pk == m.pk %}selected{% endif %}>{{ m.name }}{% if m.city %} · {{ m.city }}{% endif %}</option>{% endfor %}</select></label>
+<label>Source<select name="source"><option value="field">Verified field quotes</option><option value="offer" {% if source == "offer" %}selected{% endif %}>Seller offers</option></select></label>
+{% if product %}<input type="hidden" name="product" value="{{ product.pk }}">
+<label>Compare with<select name="compare"><option value="">One market</option>{% for m in markets %}{% if m.pk != market.pk %}<option value="{{ m.pk }}" {% if other.pk == m.pk %}selected{% endif %}>{{ m.name }}{% if m.city %} · {{ m.city }}{% endif %}</option>{% endif %}{% endfor %}</select></label>
+{% else %}<label>Find products<input name="q" type="search" value="{{ query }}" maxlength="60" placeholder="Product or category"></label>
+<label><input type="checkbox" name="only" value="yes" {% if only %}checked{% endif %}> Watched only</label>{% endif %}
+<button>Show prices</button></form></section>
+{% if not market %}<section>Choose a market above to begin. Browsing leaves your notification settings unchanged.</section>
+{% elif product %}
+<div class="layout"><section class="feature"><small>{{ market.name }} · {{ product.unit }}</small>
+{% if line %}<h2>GHS {{ line.point.ghs }} / {{ product.unit }}</h2>
+<p>{{ line.point.coverage|capfirst }} coverage · {{ line.point.as_of|date:"H:i" }} to {{ line.point.expires|date:"j M, H:i" }}</p>
+{% if line.change != None %}<b>{{ line.change }}% since yesterday</b>{% else %}No comparable previous day{% endif %}
+{% else %}<h2>Unavailable</h2>No current eligible price.{% endif %}
+{% if watched %}<p>On your watchlist</p>{% endif %}</section>
+{% if other %}<section><small>{{ other.name }} · {{ product.unit }}</small>
+{% if second %}<h2>GHS {{ second.point.ghs }} / {{ product.unit }}</h2><p>{{ second.point.coverage|capfirst }} coverage · {{ second.point.as_of|date:"H:i" }} to {{ second.point.expires|date:"H:i" }}</p>
+<b>Difference from {{ market.name }}</b><p>GHS {{ difference }} ({{ percent }}%)</p>
+{% else %}<h2>Comparison unavailable</h2><p>Both markets need matching, fresh samples within two hours.</p>{% endif %}</section>{% endif %}
+<section><h2>Previous seven days</h2><p>{{ market.name }} · GHS / {{ product.unit }}</p>
+{% for date,value,high in history %}<div class="bar"><time>{{ date|date:"j M" }}</time>{% if value != None %}<meter aria-label="{{ date|date:'j M' }} price" min="0" max="{{ high }}" value="{{ value }}"></meter><b>{{ value }}</b>{% else %}<span>Unavailable</span>{% endif %}</div>{% endfor %}</section>
+<section><h2>How to read these prices</h2><p>Each independent seller group contributes equally to the median. Field quotes and seller offers stay separate. Coverage describes sample breadth. Missing days are left empty.</p>
+{% if home == market.pk %}<a href="{% url 'price_watches' %}">Manage watches</a>{% else %}<a href="{% url 'communication_preferences' %}">Choose your briefing market</a>{% endif %}</section></div>
+{% else %}
+<h2>{{ market.name }} · {{ page.paginator.count }} products</h2>
+<div class="tiles">{% for p,line,watch in cards %}<section>
+{% if p.image_approved and p.image %}<img width="64" height="64" loading="lazy" alt="" src="{{ p.image.url }}">{% endif %}
+<small>{{ p.category.name }}{% if watch %} · Watched{% endif %}</small>
+<h2><a href="?market={{ market.pk }}&amp;source={{ source }}&amp;product={{ p.pk }}">{{ p.name }}</a></h2>
+{% if line %}<strong>GHS {{ line.point.ghs }} / {{ p.unit }}</strong>
+<p>{{ line.point.coverage|capfirst }} coverage · {{ line.point.as_of|date:"H:i" }}</p>
+{% else %}<p>Unavailable · {{ p.unit }}</p>{% endif %}</section>
+{% empty %}<section>No matching products. <a href="?market={{ market.pk }}&amp;source={{ source }}">Clear filters</a></section>{% endfor %}</div>
+<nav aria-label="Product pages">{% if page.has_previous %}<a href="{% querystring filters page=page.previous_page_number %}">Previous</a>{% endif %}
+{% if page.has_next %}<a href="{% querystring filters page=page.next_page_number %}">Next</a>{% endif %}</nav>
+{% endif %}{% endif %}
+{% endblock %}

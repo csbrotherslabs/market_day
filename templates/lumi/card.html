@@ -1,0 +1,8 @@
+{% load static %}<article><small>Illustration · Synthetic data only</small>
+{% if turn.topic == 'Shopping list' %}<h3>Makola Market · Shopping list</h3>
+<div><img data-src="{% static 'images/catalog/vegetables/tomatoes.webp' %}" alt=""> Tomatoes · 2 kg <b>GH₵24</b></div>
+<div><img data-src="{% static 'images/catalog/vegetables/red-onions.webp' %}" alt=""> Red onions · 1 kg <b>GH₵16</b></div>
+<div>Estimated total <b>GH₵40</b></div>GH₵10 left before delivery.
+{% elif turn.topic == 'Compare offers' %}<h3>Tomatoes · 2 kg</h3><div>Seller A · GH₵12/kg <b>GH₵24</b></div><div>Seller B · GH₵14/kg <b>GH₵28</b></div>Sample offers only. No market average.
+{% elif turn.topic == 'Order tracking' or turn.topic == 'Delivery assignment' %}<h3>Order #MD-0248</h3><div>✓ Confirmed <b>8:05 am</b></div><div>✓ Packed at Makola <b>8:42 am</b></div><div>● Out for delivery <b>9:12 am</b></div>No confirmed arrival time.
+{% else %}<h3>{{ turn.topic }}</h3>{% if role == "SELLER" %}Check your listings in the store workspace. Only you set your prices.{% elif role == "ERRAND" %}Verify the assigned collection and packaging checklist before handoff.{% else %}Review open cases in your authorized workspace. No decision has been submitted.{% endif %}<p><a href="{% url workspace_home %}">Open workspace →</a></p>{% endif %}</article>

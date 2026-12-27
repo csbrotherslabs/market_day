@@ -1,0 +1,28 @@
+{% if role == "ADMIN_STAFF" %}<h1>Support desk</h1>
+{% for c in v.cases %}<article><h3>Case #{{ c.case }} · {{ c.category }}</h3>
+{{ c.status }} · {{ c.age_minutes }} min · {% if c.mine %}Yours{% elif c.assigned %}Assigned{% else %}Unassigned{% endif %}
+<p>Evidence · {{ c.evidence }}</p><p>Draft only · {{ c.suggested_reply }}</p>
+{% if c.mine %}<button name="action" value="panel.ESCALATE" data-choice="{{ c.case }}">Review escalation</button>{% elif not c.assigned %}<button name="action" value="panel.TAKE" data-choice="{{ c.case }}">Review assignment</button>{% endif %}</article>{% empty %}No unresolved cases{% endfor %}
+{% elif v.run %}<h1>Pick order #{{ v.task }}</h1>
+<article><h3>Procurement checklist</h3>
+{% for line in v.run.lines %}<div><label><input type="checkbox"> {{ line.order_item__product_name_snapshot }} · {{ line.order_item__qty_requested }} {{ line.order_item__unit_snapshot }} · {{ line.order_item__store_name_snapshot }}</label></div>{% endfor %}
+<a href="{% url 'procurement_exceptions_worker' v.task %}">Report mismatch</a></article>
+<article><h3>Spending limit</h3>{% if v.run.budget %}GH₵{{ v.run.budget.used }} committed of GH₵{{ v.run.budget.ceiling }} · GH₵{{ v.run.budget.remaining }} left
+<h3>Receipt draft</h3>{{ v.run.receipt_requires }}
+{% for c in v.run.budget.commitments %}<p>#{{ c.id }} · GH₵{{ c.amount }}</p>{% endfor %}
+<a href="{% url 'procurement_spending_worker' v.task %}">Attach receipt & review</a>{% else %}No current spending approval{% endif %}</article>
+{% elif v.qa %}<h1>Inspection & packing</h1><article>{{ v.qa.stage }}
+{% for line in v.qa.checklist %}<div><label><input type="checkbox"> {{ line.catalog_code|default_if_none:"" }} {{ line.product }} · {{ line.requested }}{{ line.quantity }} {{ line.unit }} {{ line.criteria }}</label></div>{% endfor %}
+<a href="{% url workspace_home %}">Open quality workspace</a></article>
+{% elif v.job %}<h1>Delivery #{{ v.assignment }}</h1><article class="launch">{{ v.job.market }} · {{ v.job.status }}
+<h3>{{ v.job.pickup|default:"Pickup pending" }} → {{ v.job.address|default:"Destination protected" }}</h3>
+{% if v.route %}Mapbox · Mock route ready. No location shared.{% else %}<button name="action" value="panel.route" data-choice="{{ v.assignment }}">Open mock navigation</button>{% endif %}
+<p>{{ v.job.proof_requires }}</p><a href="{{ v.job.workspace }}">Delivery workspace</a></article>
+<label>Incident <select name="reason"><option value="delay">Delay</option><option value="vehicle">Vehicle</option><option value="address">Address</option><option value="package">Package</option><option value="recipient_unavailable">Recipient unavailable</option></select></label>
+<button name="action" value="panel.incident" data-choice="{{ v.assignment }}">Review incident</button>
+{% else %}<h1>My assignments</h1>
+{% for row in v.queue %}<article>#{{ row.id }} · {{ row.status }}{{ row.latest_action }}
+{% if role == 'DRIVER' %}<button name="action" value="panel.delivery" data-choice="{{ row.id }}">Delivery summary</button>
+{% elif role == 'QA' %}<button name="action" value="panel.inspect" data-choice="{{ row.id }}">Inspection</button><button name="action" value="panel.pack" data-choice="{{ row.id }}">Packing</button>
+{% else %}<button name="action" value="panel.pick" data-choice="{{ row.id }}">Pick items</button>{% endif %}</article>{% empty %}No eligible assignments{% endfor %}{% endif %}
+{% if v.run or v.qa %}<small>Checkmarks are temporary. Use your workspace to submit evidence.</small>{% endif %}

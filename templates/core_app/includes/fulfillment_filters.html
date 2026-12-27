@@ -1,0 +1,9 @@
+<nav class="fulfillment-metrics" aria-label="Filter by recorded stage">
+{% for metric in metrics %}
+<a class="shop-panel fulfillment-metric" href="?stage={{ metric.key }}&amp;q={{ query|urlencode }}"{% if stage == metric.key %} aria-current="page"{% endif %}><span><strong>{{ metric.count }}</strong><small>{{ metric.label }}</small></span></a>
+{% endfor %}
+</nav>
+<section class="shop-panel proc-panel fulfillment-list">
+<div class="fulfillment-list-head"><div><h2>{{ list_title }}</h2><p>{{ page.paginator.count }} matching record{{ page.paginator.count|pluralize }}</p></div>
+<form method="get" class="fulfillment-search"><input type="hidden" name="stage" value="{{ stage }}"><label for="fulfillment-q">Find an order or market</label><div><input id="fulfillment-q" name="q" maxlength="100" value="{{ query }}" placeholder="Order number or market"><button class="shop-secondary" type="submit">Search</button></div></form>
+</div>

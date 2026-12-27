@@ -1,0 +1,22 @@
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 DJANGO_ENV=alpha
+WORKDIR /app
+COPY requirements.txt requirements-alpha.txt ./
+RUN python -m pip install --no-cache-dir -r requirements-alpha.txt \
+    && python -m pip check \
+    && mkdir -p /srv/market-alpha/private \
+    && chown 10013:10013 /srv/market-alpha/private \
+    && chmod 700 /srv/market-alpha/private
+COPY marketflow_project marketflow_project
+COPY core_app core_app
+COPY adminops_app adminops_app
+COPY buyers_app buyers_app
+COPY drivers_app drivers_app
+COPY qa_app qa_app
+COPY sellers_app sellers_app
+COPY templates templates
+COPY static static
+COPY manage.py .
+USER 10013:10013
+ENTRYPOINT ["sh","-ec","test \"$DJANGO_ENV\" = alpha && test \"${DJANGO_SETTINGS_MODULE:-marketflow_project.settings}\" = marketflow_project.settings || exit 64; exec \"$@\"","alpha"]
+CMD ["gunicorn","marketflow_project.wsgi:application","--bind","127.0.0.1:8000","--forwarded-allow-ips=127.0.0.1"]
