@@ -1,0 +1,37 @@
+name: marketday-md14-uat
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: marketday_uat
+      POSTGRES_PASSWORD: ${MD14_ADMIN:?Use python uat.py up}
+      APP_PASSWORD: ${MD14_DB:?Use python uat.py up}
+    ports: ["127.0.0.1:55414:5432"]
+    volumes:
+      - data:/var/lib/postgresql/data
+      - ./ops/md14/init.sh:/docker-entrypoint-initdb.d/10-uat.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d marketday_uat"]
+      interval: 3s
+      retries: 20
+      timeout: 3s
+  redis:
+    image: redis:7
+    ports: ["127.0.0.1:16380:6379"]
+    environment:
+      REDISCLI_AUTH: ${MD14_REDIS:?Use python uat.py up}
+    command:
+      - sh
+      - -ec
+      - |
+        umask 077
+        printf 'requirepass %s\nsave ""\nappendonly no\n' "$$REDISCLI_AUTH" > /tmp/uat.conf
+        exec redis-server /tmp/uat.conf
+    user: redis
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -qx PONG"]
+      interval: 3s
+      retries: 20
+      timeout: 3s
+volumes:
+  data:

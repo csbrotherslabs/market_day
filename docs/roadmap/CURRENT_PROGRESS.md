@@ -726,3 +726,15 @@ Founder accepted MD13 development at fa1136c. Started feature/md14-ghana-pilot-r
 Documentation only. Local relative links and risk coverage checked with Python,
 plus git diff --cached --check. No runtime tests or CI. Last known manual
 acceptance 0/15. Next is supervised T01. All MD13 release holds remain active.
+
+## MD14 A.1 · Local Testing Center foundation
+
+Branch feature/md14-batch-a-collaborative-testing-center from dev b35305d (PR 28).
+[Runbook](../architecture/MD14_UAT.md) covers private Compose services, launcher,
+closed web surface and worker verification. Python 3.12, pip check and 4/4
+python -m unittest test_uat_launcher passed. Disposable PostgreSQL 16.2 and Redis
+6.2.14 processes passed check, fresh migrations through 0059, repeat migration,
+web health and verify with a real solo worker. Compose YAML and loopback ports
+checked. Docker Desktop, Redis 7 container and Windows startup unverified.
+No full CI, merge, tunneling, real providers or admission. Pillow and target
+PostGIS gates remain. Founder acceptance 0/15. Next A.2 tester access controls.
