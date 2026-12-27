@@ -51,7 +51,7 @@ def command(action):
                 "--pool=solo", "--concurrency=1", "--queues=marketday_uat",
                 "--hostname=md14@%h", "--without-gossip", "--without-mingle"], env
     args = {"check": ["check"], "migrate": ["migrate", "--noinput"],
-            "web": ["runserver", "127.0.0.1:8014", "--noreload", "--nostatic"],
+            "web": ["runserver", "127.0.0.1:8014", "--noreload"],
             "verify": ["md14_verify"]}[action]
     return [sys.executable, "manage.py", *args], env
 

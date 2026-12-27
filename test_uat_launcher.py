@@ -38,6 +38,19 @@ class SandboxTests(unittest.TestCase):
         self.assertNotIn("MD14_ADMIN", env)
         self.assertIn("127.0.0.1:8014", uat.command("web")[0])
 
+    def test_web_accepts_core_runserver_parser(self):
+        args, env = uat.command("web")
+        subprocess.run([sys.executable, "-c", """
+import sys
+import django
+django.setup()
+from django.conf import settings
+from django.core.management.commands.runserver import Command
+opts = Command().create_parser("manage.py", "runserver").parse_args(sys.argv[1:])
+assert opts.addrport == "127.0.0.1:8014"
+assert not opts.use_reloader and not settings.DEBUG
+""", *args[3:]], env=env, check=True)
+
     def test_wrong_target_refused(self):
         _, env = uat.command("check")
         for key, value in (("POSTGRES_PORT", "5432"), ("POSTGRES_DB", "md13_source"),
@@ -59,7 +72,7 @@ from marketflow_project.asgi import application
 client = Client(HTTP_HOST="localhost")
 assert client.get("/uat/health/").json()["admission"] is False
 assert client.get("/uat/health/", REMOTE_ADDR="192.0.2.10").status_code == 404
-for path in ("/admin/", "/accounts/phone/register/", "/accounts/register/", "/media/example.jpg", "/"):
+for path in ("/admin/", "/accounts/phone/register/", "/accounts/register/", "/media/example.jpg", "/static/admin/css/base.css", "/"):
     assert client.get(path).status_code == 404, path
 events = []
 async def send(event):

@@ -738,3 +738,12 @@ web health and verify with a real solo worker. Compose YAML and loopback ports
 checked. Docker Desktop, Redis 7 container and Windows startup unverified.
 No full CI, merge, tunneling, real providers or admission. Pillow and target
 PostGIS gates remain. Founder acceptance 0/15. Next A.2 tester access controls.
+
+### MD14 A.1 · Windows web launcher follow-up
+
+On b3f663a Windows showed the core runserver parser rejecting --nostatic.
+Removed the optional staticfiles flag. Debug remains off and the only URL
+is loopback health. Django 5.2.20 on Linux passed python -m unittest
+test_uat_launcher (5/5 including core parser and static path denial), repeat
+migration, web health and python uat.py verify with the isolated worker.
+Windows rerun pending. Use the same activated interpreter in each terminal.
