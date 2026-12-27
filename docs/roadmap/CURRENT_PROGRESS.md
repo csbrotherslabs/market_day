@@ -718,3 +718,11 @@ Local full browser acceptance passed 31/31. Focused operator and keyboard checks
 NO-GO for invitations or deployment. Both release gates mandatory. No merge or authorization for MD14.
 
 Initial [CI run](https://github.com/csbrotherslabs/market_day/actions/runs/52005668186) passed 905 functional tests, spatial setup, integrated checks and worker acceptance. The reconnect test sampled the old offline notice after navigator.onLine changed. The final revision waits for the accessible live region to display the complete recovery instruction and keeps the no-POST assertion. Pillow remains unsuppressed. See PR 27 for final verification.
+
+## MD14 A · Ghana pilot preparation
+
+Founder accepted MD13 development at fa1136c. Started feature/md14-ghana-pilot-readiness.
+[Plan and first session](MD14_GHANA_PILOT.md) map R01–R13 and T01–T20.
+Documentation only. Local relative links and risk coverage checked with Python,
+plus git diff --cached --check. No runtime tests or CI. Last known manual
+acceptance 0/15. Next is supervised T01. All MD13 release holds remain active.
