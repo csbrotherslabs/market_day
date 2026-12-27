@@ -28,7 +28,7 @@ def initialize():
         raise SystemExit("Already initialized. Existing keys preserved.")
 
 
-def command(action):
+def command(action, access=()):
     values = json.loads((HOME / "keys.json").read_text())
     env = {k: v for k, v in os.environ.items() if k.upper() in {
         "PATH", "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "USERPROFILE",
@@ -50,7 +50,7 @@ def command(action):
         return [sys.executable, "-m", "celery", "-A", "marketflow_project", "worker",
                 "--pool=solo", "--concurrency=1", "--queues=marketday_uat",
                 "--hostname=md14@%h", "--without-gossip", "--without-mingle"], env
-    args = {"check": ["check"], "migrate": ["migrate", "--noinput"],
+    args = {"access": ["uat_access", *access], "check": ["check"], "migrate": ["migrate", "--noinput"],
             "web": ["runserver", "127.0.0.1:8014", "--noreload"],
             "verify": ["md14_verify"]}[action]
     return [sys.executable, "manage.py", *args], env
@@ -58,12 +58,16 @@ def command(action):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices="init up stop check migrate web worker verify".split())
-    action = parser.parse_args().action
+    parser.add_argument("action", choices="init up stop check migrate web worker verify access".split())
+    parser.add_argument("control", nargs="*")
+    options = parser.parse_args()
+    action = options.action
+    if options.control and action != "access":
+        parser.error("Only access takes extra arguments")
     if action == "init":
         initialize()
     else:
-        args, env = command(action)
+        args, env = command(action, options.control)
         if os.name == "posix":
             os.chdir(ROOT)
             os.execvpe(args[0], args, env)

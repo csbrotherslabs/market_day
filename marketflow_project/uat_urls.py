@@ -1,4 +1,5 @@
-"""A.1 exposes only a loopback liveness response."""
+"""Local liveness and gated tester onboarding."""
+from testing_center import views
 from django.http import JsonResponse, Http404
 from django.urls import path
 from django.views.decorators.cache import never_cache
@@ -13,4 +14,9 @@ def health(request):
     return JsonResponse({"environment": "uat", "admission": False, "providers": "mock"})
 
 
-urlpatterns = [path("uat/health/", health)]
+urlpatterns = [
+    path("uat/health/", health),
+    path("uat/join/", views.join),
+    path("uat/session/", views.session),
+    path("uat/leave/", views.leave),
+]

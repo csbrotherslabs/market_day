@@ -35,3 +35,10 @@ CELERY_TASK_CREATE_MISSING_QUEUES = False
 CELERY_WORKER_ENABLE_REMOTE_CONTROL = False
 CELERY_RESULT_EXPIRES = 120
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = False
+
+# Only the local launcher installs tester tables and authentication.
+INSTALLED_APPS = [*INSTALLED_APPS, "testing_center"]
+SESSION_COOKIE_AGE = 3600
+SESSION_COOKIE_SAMESITE = CSRF_COOKIE_SAMESITE = "Strict"
+SECURE_REFERRER_POLICY = "same-origin"
+TEMPLATES[0]["OPTIONS"]["context_processors"].remove("core_app.context_processors.global_ui_context")

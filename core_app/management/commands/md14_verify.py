@@ -27,4 +27,6 @@ class Command(BaseCommand):
         if result.get(timeout=15) != [14, 1]:
             raise CommandError("Unexpected worker result")
         result.forget()
-        self.stdout.write("UAT database, migrations and worker verified. Admission closed.")
+        from testing_center.access import operate
+        self.stdout.write("UAT database, migrations and worker verified. External admission closed. "
+                          + operate("status"))

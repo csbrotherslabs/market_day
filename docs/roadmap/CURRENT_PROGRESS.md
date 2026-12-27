@@ -747,3 +747,20 @@ is loopback health. Django 5.2.20 on Linux passed python -m unittest
 test_uat_launcher (5/5 including core parser and static path denial), repeat
 migration, web health and python uat.py verify with the isolated worker.
 Windows rerun pending. Use the same activated interpreter in each terminal.
+
+## MD14 A.1 closed · A.2 local access
+
+feature/md14-batch-a-collaborative-testing-center from fe29b5c. Founder Windows
+evidence confirms worker round trip, three loopback listeners, healthy containers,
+six expected 404s, directories and launcher 5/5. Health JSON confirmed in the
+isolated engineering run. Local untracked catalog excluded.
+
+A.2.1–10 covers tester identity and membership, one-time local links, expiry
+and revocation, synthetic onboarding, sessions, role assignment, suspension
+and reactivation, emergency stop, append-only events and regression. See the
+[operator guide](../architecture/MD14_UAT.md). Django 5.2.20, PostgreSQL 16.2:
+12/12 testing_center.acceptance including simultaneous redemption, 5/5 launcher,
+migration drift clean, worker verify and health passed. Chromium 158 at 1440
+and 320 passed after correcting same-origin CSRF submission. Windows A.2 rerun
+pending. No CI or merge. Access closed. No live providers or external invites.
+Pillow and target PostGIS remain mandatory. Founder scenarios 0/15. Next A.3.
