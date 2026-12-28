@@ -2,7 +2,6 @@
 
 import re
 import subprocess
-from functools import lru_cache
 from io import BytesIO
 
 from django.conf import settings
@@ -25,6 +24,8 @@ from .models import (
     Membership,
     Observation,
     Run,
+    Round,
+    FounderDecision,
 )
 from .sandbox import exercise
 from .scenarios import SCRIPTS
@@ -206,6 +207,8 @@ def workspace(request, pk=None):
         return home(request, member)
     run = get_object_or_404(mine(member), pk=pk)
     if request.method == "POST":
+        if hasattr(run.campaign, "round"):
+            require(run.build == build())
         return submit(request, run, member, gate)
     active = turn(run, member) and run.state in ("ready", "retest")
     history = (
@@ -251,7 +254,6 @@ def evidence(request, pk):
     return response
 
 
-@lru_cache(maxsize=1)
 def build():
     return subprocess.check_output(
         ["git", "rev-parse", "HEAD"], cwd=settings.BASE_DIR, text=True
@@ -274,9 +276,59 @@ def assign(post, campaign):
     return run
 
 
+# T10's driver also takes the first T11 shift. Never collapse T11 or T13 duties.
+SEATS = tuple(dict.fromkeys(
+    seat for script in SCRIPTS.values() for seat in script.seats if seat != "driver"
+))
+
+
+def launch(post, campaign):
+    require(not campaign.archived and not campaign.runs.exists())
+    roster = {}
+    for seat in SEATS:
+        member = get_object_or_404(
+            Membership, pk=num(post.get(seat)), tester__active=True,
+            joined__isnull=False, role=seat.split("-")[0],
+        )
+        require(member.pk not in roster.values())
+        roster[seat] = member.pk
+    roster["driver"] = roster["driver-first"]
+    session = Round.objects.create(campaign=campaign, roster=roster, build=build())
+    next_run(session, "T01")
+
+
+def next_run(session, code):
+    fields = {seat: str(pk) for seat, pk in session.roster.items()}
+    run = assign(dict(fields, code=code), session.campaign)
+    require(run.build == session.build)
+
+
+def decide_round(post, session):
+    run = get_object_or_404(Run, campaign=session.campaign, pk=num(post.get("run")))
+    verdict = post.get("verdict")
+    require(
+        not session.campaign.archived and run.state == "completed"
+        and run.version == num(post.get("version"))
+        and run.build == session.build == build()
+        and not hasattr(run, "founderdecision")
+        and not run.defects.exclude(state="closed").exists()
+        and verdict in ("accept", "hold")
+    )
+    positions = run.results.filter(result="passed").values_list("position", flat=True)
+    require(set(positions) == set(range(len(run.script.steps))))
+    FounderDecision.objects.create(run=run, verdict=verdict, reason=clean(post, "reason"))
+    codes = list(SCRIPTS)
+    index = codes.index(run.code) + 1
+    if verdict == "accept" and index < len(codes):
+        next_run(session, codes[index])
+    return run
+
+
 def triage(post, campaign, action):
     issue = get_object_or_404(Defect, pk=num(post.get("issue")), run__campaign=campaign)
     run = issue.run
+    if hasattr(campaign, "round"):
+        require(run.build == build())
     require(
         not campaign.archived
         and str(run.version) == post.get("version")
@@ -368,6 +420,13 @@ def workbook(campaign, runs, issues):
             for r in runs
         ),
     )
+    if hasattr(campaign, "round"):
+        sheet(
+            "Founder decisions", ["Scenario", "Build", "Decision", "Reason", "UTC"],
+            ((d.run.code, d.run.build, d.verdict, d.reason, d.created.isoformat())
+             for d in FounderDecision.objects.filter(run__campaign=campaign)
+             .select_related("run").order_by("run__code")),
+        )
     sheet(
         "Results",
         [
@@ -439,10 +498,23 @@ def review(request):
         if selected
         else campaigns.first()
     )
+    session = getattr(campaign, "round", None)
     if request.method == "POST":
         require(campaign and selected)
+        if session:
+            require(post.get("action") not in ("assign", "launch"))
+            if post.get("action") == "archive":
+                require(session.campaign.runs.filter(founderdecision__verdict="accept").count() == len(SCRIPTS))
         action = post.get("action")
-        if action == "purge":
+        if action == "launch":
+            require(gate.opened)
+            launch(post, campaign)
+            record(gate, f"start round #{campaign.pk}")
+        elif action == "decision":
+            require(session and gate.opened)
+            decided = decide_round(post, session)
+            record(gate, f"{decided.founderdecision.verdict} run #{decided.pk}")
+        elif action == "purge":
             item = get_object_or_404(
                 Evidence,
                 pk=num(post.get("image")),
@@ -473,6 +545,7 @@ def review(request):
         return redirect(f"{REVIEW}?c={campaign.pk}")
     runs = (
         Run.objects.filter(campaign=campaign)
+        .select_related("founderdecision")
         .prefetch_related("team__member__tester")
         .order_by("-pk")
     )
@@ -518,6 +591,12 @@ def review(request):
         request,
         "review",
         by_tester=by_tester,
+        controlled=session,
+        accepted=runs.filter(founderdecision__verdict="accept").count(),
+        roster=[(seat, Membership.objects.filter(
+            tester__active=True, joined__isnull=False, role=seat.split("-")[0]
+        ).select_related("tester").order_by("tester__alias")) for seat in SEATS]
+        if campaign and not session and not campaign.archived and not runs.exists() else [],
         duration=round(duration.total_seconds() / 60, 1) if duration else None,
         campaigns=campaigns,
         campaign=campaign,

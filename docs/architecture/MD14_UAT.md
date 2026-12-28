@@ -200,3 +200,37 @@ guards on observations and review history. Preserve historical databases.
 Use A.2's disposable database process with admission closed and both test labels
 testing_center.acceptance and testing_center.batch_tests. Never run against the
 operator's working database. Standard project CI and manual review remain A.10.
+
+## B · Controlled collaborative acceptance
+
+This is supervised, local testing of scripted interactions with synthetic data.
+Each person uses a separate browser profile on the operator machine. Keep port
+forwarding disabled. This round cannot certify deployed marketplace behavior,
+physical devices, live providers or the target host.
+
+1. Stop the UAT web process and worker. On a clean checkout of the candidate,
+   run `python uat.py migrate` (UAT migration 0006), restart worker and web,
+   then run `python uat.py verify`. Confirm external admission remains closed.
+   Record the candidate SHA privately. Restart after any code change.
+2. Follow A.2 and A.3 to open local access and enroll ten distinct people
+   with aliases. Use one each for buyer, seller, errand, qa and support,
+   two for driver and three for finance. Assign the first driver to T10 and
+   the first T11 shift. Keep the second shift separate. Financial maker,
+   checker and reviewer each need their own tester. Never share operator
+   access, screenshots with personal data or invitation tokens.
+3. In Campaigns create an empty campaign. Expand **Start a controlled round**,
+   choose each enrolled tester once and select **Start T01**. Individual
+   assignments are for separate practice campaigns. Enrollment does not mean
+   someone is online. Reissue an expired login privately for the same alias.
+4. Testers use My tests. Follow the highlighted handoff, compare actual and
+   expected results, and attach reviewed synthetic evidence. Use the A.4–A.9
+   defect and retest workflow. Stop immediately for unexpected access.
+5. The founder reviews all seven results and any retests before entering a
+   sanitized rationale. **Accept** starts the next scenario in the same
+   transaction. If the next seat is unavailable, restore eligible participation
+   before retrying. A **Hold round** decision is final. Preserve the evidence
+   and use a new campaign for a corrected build. Never edit a recorded verdict.
+6. After T15 export the workbook including Founder decisions. Archive only
+   after 15 acceptances. Apply the evidence retention procedure above and
+   run `python uat.py access stop`. No decision opens remote access or
+   authorizes deployment. Pillow and target PostGIS remain mandatory.

@@ -7,7 +7,12 @@
 <form method="get"><label>Select campaign<select name="c">{% for item in campaigns %}<option value="{{ item.pk }}" {% if item == campaign %}selected{% endif %}>{{ item.name }}{% if item.archived %} · archived{% endif %}</option>{% endfor %}</select></label><button>View</button></form>
 <details {% if not campaign %}open{% endif %}><summary>Create campaign</summary><form method="post">{% csrf_token %}<label>Name<input required maxlength="72" name="name" placeholder="Makola · Round 1"></label><button name="action" value="create" class="primary">Create campaign</button></form></details>
 </section>
-<section>{% if campaign and not campaign.archived %}
+<section>{% if controlled %}
+<h2>Controlled round</h2>
+<p><strong>{{ accepted }} of 15 accepted</strong> · Build {{ controlled.build|slice:":8" }}</p>
+<progress max="15" value="{{ accepted }}" aria-label="Founder approvals"></progress>
+<p>Review step evidence before each decision. A hold ends this round. Open a fresh campaign after remediation.</p>
+{% elif campaign and not campaign.archived %}
 <h2>Assign a scenario</h2>
 <form method="get"><input type="hidden" name="c" value="{{ campaign.pk }}"><label>Scenario<select name="code">{% for k,s in scripts.items %}<option value="{{ k }}" {% if k == code %}selected{% endif %}>{{ k }} · {{ s.title }}</option>{% endfor %}</select></label><button>Load roles</button></form>
 <form method="post">{% csrf_token %}<input type="hidden" name="campaign" value="{{ campaign.pk }}"><input type="hidden" name="code" value="{{ code }}">
@@ -16,6 +21,16 @@
 <button class="primary" name="action" value="assign">Assign {{ code }}</button></form>
 {% else %}<h2>15 guided scenarios</h2><p>Create or select an active campaign to assign testers. Sandbox results require separate founder acceptance.</p>{% endif %}</section></div>
 {% if campaign %}
+{% if roster %}
+<section class="noprint"><details><summary>Start a controlled round · 10 testers</summary>
+<p>Choose ten distinct testers who have joined locally. The first driver covers T10 and T11. Each acceptance unlocks the next scenario. Individual assignments use a separate campaign.</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="campaign" value="{{ campaign.pk }}">
+<div class="grid">{% for seat,people in roster %}<label>{{ seat|capfirst }}
+<select required name="{{ seat }}"><option value="">Choose tester</option>
+{% for person in people %}<option value="{{ person.pk }}">{{ person.tester.alias }}</option>{% empty %}<option disabled>Awaiting local enrollment</option>{% endfor %}
+</select></label>{% endfor %}</div>
+<button class="primary" name="action" value="launch">Start T01</button></form></details></section>
+{% endif %}
 <h2 id="runs">{{ campaign.name }} {% if campaign.archived %}· Archived{% endif %}</h2>
 <p>Mock rehearsals · Tester observations do not authorize release.</p>
 <div class="cards"><article><b class="big">{{ runs|length }}</b>Test runs</article><article><b class="big">{{ complete }}</b>Completed</article><article><b class="big">{{ unresolved }}</b>Open defects</article><article><b class="big">{{ average|floatformat:1|default:"—" }}</b>Ease out of 5</article></div>
@@ -26,8 +41,24 @@
 <section><h2>Run progress</h2>{% for run in runs %}<div class="line"><div class="row"><b>#{{ run.pk }} · {{ run.code }} · {{ run.script.title }}</b><em>{{ run.state }} · {{ run.progress }}%</em></div>
 <progress max="7" value="{{ run.position }}" aria-label="Steps complete"></progress>
 {% for task in run.team.all %}<span class="tag">{% if task.seat == run.step.seat %}→ {% endif %}{{ task.seat }} · {{ task.member.tester.alias }}</span> {% endfor %}
-<small>Build {{ run.build|slice:":8" }} · {{ run.updated|date:"d M H:i" }} GMT</small>{{ run.feedback }}</div>{% empty %}<p>Assign a scenario above to start.</p>{% endfor %}
-{% if not campaign.archived and complete == runs|length and complete %}<form method="post">{% csrf_token %}<input type="hidden" name="campaign" value="{{ campaign.pk }}"><button name="action" value="archive">Archive completed campaign</button></form>{% endif %}</section>
+<small>Build {{ run.build|slice:":8" }} · {{ run.updated|date:"d M H:i" }} GMT</small>{{ run.feedback }}
+{% if controlled %}
+{% if run.founderdecision %}
+<p>Founder · <strong>{{ run.founderdecision.get_verdict_display }}</strong> · {{ run.founderdecision.created|date:"d M H:i" }} GMT</p>
+<p>{{ run.founderdecision.reason }}</p>
+{% elif run.state == "completed" %}
+<form method="post" class="noprint">{% csrf_token %}
+<input type="hidden" name="campaign" value="{{ campaign.pk }}">
+<input type="hidden" name="run" value="{{ run.pk }}"><input type="hidden" name="version" value="{{ run.version }}">
+<input type="hidden" name="action" value="decision">
+<label>Founder review for {{ run.code }}<textarea name="reason" required maxlength="600" placeholder="Summarize observations and evidence. Use aliases only."></textarea></label>
+<div class="buttons"><button name="verdict" value="hold">Hold round</button>
+<button class="primary" name="verdict" value="accept">Accept {{ run.code }}</button></div></form>
+{% elif run.state == "ready" or run.state == "retest" %}
+{% for task in run.team.all %}{% if task.seat == run.step.seat %}<p>Next · {{ task.member.tester.alias }} · {{ run.step.instruction }}</p>{% endif %}{% endfor %}
+{% else %}<p>Waiting for defect review or retest.</p>{% endif %}
+{% endif %}</div>{% empty %}<p>Assign a scenario above to start.</p>{% endfor %}
+{% if not campaign.archived and complete == runs|length and complete and not controlled or controlled and accepted == 15 and not campaign.archived %}<form method="post">{% csrf_token %}<input type="hidden" name="campaign" value="{{ campaign.pk }}"><button name="action" value="archive">Archive completed campaign</button></form>{% endif %}</section>
 <h2 id="defects">Defect review</h2>
 {% for issue in issues %}
 <article><div class="row"><b>DEF-{{ issue.pk }} · {{ issue.run.code }} · {{ issue.initial.step.action }}</b><em>{{ issue.severity }} · {{ issue.state }}</em></div>

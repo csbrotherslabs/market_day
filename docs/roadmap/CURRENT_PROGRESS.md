@@ -793,3 +793,18 @@ Browser session ended with local gate stopped. No external testers or actual
 marketplace transactions. A.10 retains full CI, manual review, prior A.2 gaps,
 physical device coverage and independent operational gates. Pillow and target
 PostGIS remain release blockers. No merge.
+
+## MD14 A.10 and B · Controlled collaborative acceptance
+
+Founder approved A as development-complete at c31072b. CI run 52254748680
+passed 905 functional and 31 browser tests. Pillow failed audit. PostGIS
+passed only in the CI fixture. Human sign-off remains outstanding.
+
+B adds a local ten-person roster, sequential assignment and immutable founder
+decisions with export on a single build. See the [operator guide](../architecture/MD14_UAT.md).
+UAT-only migration 0006. Disposable PostgreSQL checks passed 26/26 including
+105 scripted steps, replay, separation, hold, build mismatch and decision
+protection. Launcher 5/5. No migration drift. Synthetic decisions are test
+fixtures only. No participant admission or human outcomes recorded here.
+Keep external access closed and providers mocked. Preserve dependency, target
+PostGIS, field and operations gates. No merge or deployment.

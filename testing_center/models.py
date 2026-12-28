@@ -160,3 +160,16 @@ class Evidence(models.Model):
     filename = models.CharField(max_length=64, unique=True)
     size = models.PositiveIntegerField()
     removed = models.DateTimeField(null=True)
+
+
+class Round(models.Model):
+    campaign = models.OneToOneField(Campaign, on_delete=models.PROTECT)
+    roster = models.JSONField()
+    build = models.CharField(max_length=40)
+
+
+class FounderDecision(models.Model):
+    run = models.OneToOneField(Run, on_delete=models.PROTECT)
+    verdict = models.CharField(max_length=8, choices=[("accept", "Accept"), ("hold", "Hold")])
+    reason = models.CharField(max_length=600)
+    created = models.DateTimeField(auto_now_add=True)

@@ -270,3 +270,84 @@ class BatchTests(TestCase):
         self.submit("passed")
         self.decide("close")
         self.assertEqual(self.run.position, 4)
+
+    def roster(self):
+        from .workspace import SEATS
+
+        for seat in SEATS:
+            self.actor(seat)
+        return dict(self.members, action="launch", campaign=self.campaign.pk)
+
+    def review_round(self, verdict="accept", reason="Reviewed steps"):
+        return self.founder.post(REVIEW, dict(
+            action="decision", campaign=self.campaign.pk, run=self.run.pk,
+            version=self.run.version, verdict=verdict, reason=reason,
+        ))
+
+    def finish_current(self):
+        self.run = self.campaign.runs.latest("pk")
+        self.url = f"{WORK}{self.run.pk}/"
+        for step in self.run.script.steps:
+            self.assertEqual(self.submit(
+                "exercise", pin=self.run.simulation.get("pin", ""), choice="Decline"
+            ).status_code, 302)
+            self.assertEqual(self.submit("passed", rating="4").status_code, 302)
+
+    def test_controlled_round(self):
+        roster = self.roster()
+        self.clients["driver"] = self.clients["driver-first"]
+        self.assertContains(self.founder.get(REVIEW), "Start T01")
+        self.assertEqual(self.founder.post(REVIEW, roster).status_code, 302)
+        self.assertEqual(self.founder.post(REVIEW, roster).status_code, 403)
+        for index, code in enumerate(SCRIPTS, 1):
+            self.assertEqual(self.campaign.runs.count(), index)
+            self.finish_current()
+            self.assertEqual(self.run.code, code)
+            self.assertContains(self.founder.get(REVIEW), f"Accept {code}")
+            self.assertEqual(self.review_round(reason="").status_code, 403)
+            self.assertEqual(self.review_round().status_code, 302)
+            self.assertEqual(self.review_round().status_code, 403)
+        self.assertContains(self.founder.get(REVIEW), "15 of 15 accepted")
+        export = self.founder.get(REVIEW + "?xlsx=1")
+        book = load_workbook(BytesIO(b"".join(export.streaming_content)))
+        self.assertEqual(book["Founder decisions"].max_row, 16)
+
+    def test_round_guards(self):
+        from unittest.mock import patch
+
+        roster = self.roster()
+        self.assertEqual(self.clients["buyer"].post(REVIEW, roster).status_code, 404)
+        for role in ("finance-checker", "driver-second", "buyer"):
+            bad = dict(roster)
+            bad[role] = roster.get(role.split("-")[0] + "-first", roster["finance-maker"])
+            self.assertIn(self.founder.post(REVIEW, bad).status_code, (403, 404))
+        self.assertFalse(Run.objects.exists())
+        self.assertEqual(self.founder.post(REVIEW, roster).status_code, 302)
+        self.run = Run.objects.get()
+        self.assertEqual(self.review_round().status_code, 403)
+        self.assertEqual(self.founder.post(REVIEW, dict(roster, action="assign", code="T01")).status_code, 403)
+        self.finish_current()
+        with patch("testing_center.workspace.build", return_value="a" * 40):
+            self.assertEqual(self.review_round().status_code, 403)
+        operate("suspend", "uat-buyer")
+        self.assertEqual(self.review_round().status_code, 404)
+        self.assertEqual(self.review_round("hold").status_code, 302)
+        self.assertEqual(self.review_round().status_code, 403)
+        self.assertEqual(Run.objects.count(), 1)
+        self.assertEqual(self.founder.post(REVIEW, dict(roster, action="archive")).status_code, 403)
+
+    def test_decision_integrity(self):
+        from django.db import DatabaseError, transaction
+        from .models import FounderDecision
+
+        self.assertEqual(self.founder.post(REVIEW, self.roster()).status_code, 302)
+        self.finish_current()
+        self.run.version -= 1
+        self.assertEqual(self.review_round().status_code, 403)
+        self.run.refresh_from_db()
+        self.assertEqual(self.review_round("hold").status_code, 302)
+        with self.assertRaises(DatabaseError), transaction.atomic():
+            FounderDecision.objects.update(verdict="accept")
+        with self.assertRaises(DatabaseError), transaction.atomic():
+            FounderDecision.objects.all().delete()
+        self.assertEqual(FounderDecision.objects.get().verdict, "hold")
