@@ -234,3 +234,75 @@ physical devices, live providers or the target host.
    after 15 acceptances. Apply the evidence retention procedure above and
    run `python uat.py access stop`. No decision opens remote access or
    authorizes deployment. Pillow and target PostGIS remain mandatory.
+
+## C · Private field rehearsal
+
+Batch B remains the default local procedure. This separate listener is for
+synthetic tester participation only. Real remote admission is pending founder
+approval and private ingress qualification. Never forward 8014, PostgreSQL,
+Redis or the operator dashboard. No tunnel starts automatically.
+
+### Operator checklist for an approved exercise
+
+1. On a clean branch checkout with UAT processes stopped, install
+   `python -m pip install -r requirements-uat.txt` in the UAT environment.
+   Run `python uat.py migrate` for migration 0007. Restart web and worker,
+   run `python uat.py verify`, and verify `python uat.py field status` is closed.
+2. On 8014 use the local founder procedure to create an empty campaign or
+   resume a controlled round on the same SHA. Note its numeric ID. Open the
+   local gate in the operator terminal. Keep the founder profile separate.
+3. Require a private, authenticated, tester-restricted HTTPS ingress with its
+   own DNS host, no shared caching, no request body or credential logging,
+   bounded requests and no public fallback. Check the actual forwarding
+   provider's identity restrictions with a second account. Require exact Host
+   preservation, original browser Origin, and no redirects that leak invitation
+   fragments. Do not assume VS Code forwarding meets these conditions. If it
+   rewrites Host, permits unintended viewers or blocks invited testers, stop.
+   The listener trusts the loopback TLS terminator and cannot verify its ACL
+   or certificate. Use only on a trusted, single-operator machine.
+4. In a dedicated terminal use `python uat.py field serve CAMPAIGN_ID EXACT_HOST`
+   with the numeric ID and lowercase hostname alone. Only 127.0.0.1:8015 is
+   eligible as the private ingress upstream. Waitress receives plain HTTP
+   on loopback and assumes HTTPS at the edge. No forwarded headers establish
+   authority. Termination, archive, hold, field stop or one hour ends access.
+   If the process crashes, run field stop to clear its reservation.
+5. Before inviting participants check denial of anonymous ingress, wrong
+   identities, founder, review, health, admin and marketplace paths. Check
+   allowed access to the join page from a designated test account. Record
+   only sanitized observations. A failed check ends the drill immediately.
+6. Use `python uat.py field invite ALIAS ROLE` privately for one tester at
+   a time. The one-use fragment expires after 15 minutes or at window end,
+   whichever comes first. Never include links in logs or evidence. Enrollment
+   can precede the ten-person roster. After launch only roster members may
+   receive new field tickets. Reissuing ends previous access for that alias.
+   Follow B for sequential founder review on 8014. A burst of 20 denied
+   field sign-ins in one minute temporarily blocks additional redemptions.
+7. Field stop on the dashboard or `python uat.py field stop` leaves local
+   work intact. `python uat.py access stop` closes both. Remove the forwarding
+   rule separately. Verify closed status, then check old links, sessions and
+   file requests are denied. A restart requires fresh invitations. Downloads
+   already delivered cannot be recalled. Withdrawal suspends the tester
+   across devices. Do not reactivate without renewed consent. Apply the
+   retention and incident process to prior evidence.
+
+### Field evidence still required
+
+Record SHA, UTC, campaign, alias, OS/browser, expected and observed outcomes,
+sanitized evidence reference, owner and retest result for each item. Keep
+records private. Mark untested cases pending. Never use actual payment,
+location, contacts, one-time credentials or customer information.
+
+| Exercise | Required observation |
+|---|---|
+| Android Chrome and iOS Safari | Verify portrait/landscape, keyboard, readable controls, private sign-in and reviewed synthetic screenshot |
+| TalkBack and VoiceOver | Navigate consent, handoff, result and withdrawal with labels and status announcements |
+| Weak connection | Interrupt draft and result submission. Reconnect, confirm persisted version and no duplicate result before retrying |
+| Shared device | Sign out, test Back and a second profile. Verify no previous tester data or accessible file links |
+| Role and evidence isolation | Try the designated negative fixtures across accounts and campaigns. Stop access mid-handoff and verify denial on next request |
+| Consent and containment | Withdraw, expire and restart separately. Check prior sessions, invitations, evidence and pending actions |
+| Landmark review | Compare synthetic landmark descriptions against reviewed reference points. Record uncertainty. Real positioning and physical accuracy remain unqualified |
+
+No field WebSocket, broker submission, GPS capture, provider call or offline
+submission queue is exposed. Use the tester-only HTTP routes. Run the Django
+labels testing_center.field_tests, testing_center.acceptance and
+testing_center.batch_tests on the disposable PostgreSQL fixture from A.2.

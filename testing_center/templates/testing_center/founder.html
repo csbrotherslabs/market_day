@@ -54,7 +54,7 @@ if(token){
 <div class="tools"><a href="#testers" class="primary">Manage testers</a>
 <form method="post" action="/uat/founder/">{% csrf_token %}<button name="action" value="logout">Sign out</button></form></div></div>
 <div class="hero">FOUNDER REVIEW<h2>Local access {{ gate.opened|yesno:"open,closed" }}</h2>
-<span>External access closed</span> · Epoch {{ gate.generation }}</div>
+<span>{% if field_live %}Field campaign #{{ gate.field_campaign_id }} · until {{ gate.field_until|date:"H:i" }} GMT{% else %}Field access closed{% endif %}</span> · Epoch {{ gate.generation }}</div>
 <div class="stats">
 <article><b>{{ total }}</b>Testers</article><article><b>{{ enrolled }}</b>Enrolled &amp; enabled</article>
 <article><b>{{ pending }}</b>Pending links</article><article><b>{{ suspended }}</b>Suspended</article></div>
@@ -76,7 +76,10 @@ if(token){
 </section>
 <section><h2>Needs attention</h2><div class="row">Pillow release check <em>Required</em></div><div class="row">Target PostGIS check <em>Required</em></div>
 <p>{{ run_count }} test runs · {{ defect_count }} open defects. Tester outcomes require founder review.</p><p><a href="/uat/review/">Review campaigns</a></p>
-{% if gate.opened %}<form method="post" action="/uat/founder/" data-alias="all testers">{% csrf_token %}<button class="warn" name="action" value="stop">Stop local testing</button></form>{% endif %}
+{% if field_live %}<form method="post" action="/uat/founder/" data-alias="field testers">{% csrf_token %}
+<input type="hidden" name="window" value="{{ gate.field_id }}">
+<button class="warn" name="action" value="field-stop">Stop field access</button></form>{% endif %}
+{% if gate.opened %}<form method="post" action="/uat/founder/" data-alias="all testers">{% csrf_token %}<button class="warn" name="action" value="stop">Stop all testing</button></form>{% endif %}
 </section></div>
 <section id="activity"><div class="row"><h2>Recent activity</h2><a href="/uat/founder/#activity">Refresh</a></div>
 {% for item in events %}<div class="row"><b>{{ item.action|capfirst }}</b><span>{{ item.subject|default:item.actor }} {{ item.role }}</span><small>{{ item.at|date:"d M H:i:s" }} GMT</small></div>{% endfor %}</section>

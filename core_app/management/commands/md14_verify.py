@@ -28,5 +28,7 @@ class Command(BaseCommand):
             raise CommandError("Unexpected worker result")
         result.forget()
         from testing_center.access import operate
-        self.stdout.write("UAT database, migrations and worker verified. External admission closed. "
-                          + operate("status"))
+        from testing_center.models import Gate
+        from testing_center.field import live
+        field = "Field window active" if live(Gate.objects.get(pk=1)) else "External admission closed"
+        self.stdout.write(f"UAT database, migrations and worker verified. {field}. " + operate("status"))

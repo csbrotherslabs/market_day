@@ -1,3 +1,5 @@
 -r requirements.txt
 # Optional native workbook export from the isolated Testing Center.
 openpyxl>=3.1.5,<3.2
+# Loopback field listener behind private HTTPS ingress only.
+waitress>=3.0.2,<4

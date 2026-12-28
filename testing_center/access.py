@@ -43,6 +43,8 @@ def operate(action, alias=None, role=None):
             require(not gate.opened and not settings.MD13_EMERGENCY_STOP)
             gate.opened = True
         else:
+            from .field import clear
+            clear(gate)
             gate.opened = False
             gate.generation += 1
             Ticket.objects.filter(used=None, revoked=None).update(revoked=now())
@@ -82,17 +84,24 @@ def operate(action, alias=None, role=None):
 @transaction.atomic
 def redeem(request):
     gate = locked()
+    if getattr(settings, "FIELD_WINDOW", None):
+        recent = Event.objects.filter(epoch=gate.generation, action="field denied",
+                                      at__gt=now()-timedelta(minutes=1))
+        if recent.order_by("-pk")[19:20].exists():
+            return False
     token = request.POST.get("ticket", "")
     ticket = None
     if gate.opened and not settings.MD13_EMERGENCY_STOP and re.fullmatch(r"[\w-]{43}", token, re.ASCII):
         ticket = Ticket.objects.select_related("member__tester").filter(
             digest=sha256(token.encode()).hexdigest(), epoch=gate.generation,
             used=None, revoked=None, expires__gt=now()).first()
-    if not ticket or not ticket.member.tester.active or (
+    window = getattr(settings, "FIELD_WINDOW", None)
+    audience = str(ticket.field_id) if ticket and ticket.field_id else None
+    if not ticket or audience != window or not ticket.member.tester.active or (
             ticket.generation != ticket.member.tester.generation
             or request.POST.get("alias") != ticket.member.tester.alias
             or request.POST.get("consent") != "yes"):
-        record(gate, "denied", actor="anonymous")
+        record(gate, "field denied" if window else "denied", actor="anonymous")
         return False
     member = ticket.member
     ticket.used = now()
@@ -103,7 +112,11 @@ def redeem(request):
         member.save(update_fields=["joined"])
     request.session.flush()
     request.session["tester"] = [member.pk, ticket.generation, gate.generation]
-    request.session.set_expiry(3600)
+    if ticket.field_id:
+        request.session["field"] = str(ticket.field_id)
+        request.session.set_expiry(gate.field_until)
+    else:
+        request.session.set_expiry(3600)
     record(gate, "joined" if first else "login", member, member.tester.alias)
     return True
 

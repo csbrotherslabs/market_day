@@ -2,6 +2,13 @@
 {% block nav %}<nav><a href="/uat/session/">My tests</a><a href="/uat/session/#handoffs">Handoffs</a><a href="/uat/session/#reports">My reports</a>{% if active %}<a href="#inbox">Mock inbox</a>{% endif %}</nav>
 <form method="post" action="/uat/leave/">{% csrf_token %}<button>Sign out</button></form>{% endblock %}
 {% block main %}
+{% if field %}
+<p id="connection" role="status" aria-live="polite">Checking connection…</p>
+<details><summary>Privacy and participation</summary>
+<p>Use synthetic data. Sign out before sharing a device. Withdrawal suspends your tester access across devices. Existing evidence stays with the operator for review.</p>
+<form method="post" action="/uat/withdraw/">{% csrf_token %}<button>Withdraw from testing</button></form>
+</details>
+{% endif %}
 <div class="row"><b>Welcome, {{ member.tester.alias }}</b><span class="tag">{{ member.get_role_display }} · Makola Market</span></div>
 <p id="refresh" hidden role="status"><a class="btn" href="/uat/session/">Assignments changed · Refresh</a></p>
 {% if not run %}
@@ -58,17 +65,33 @@ Step {{ next.position|add:"1" }} of 7 · {{ next.state }}<div class="buttons"><a
 {% endif %}
 <script nonce="{{ nonce }}">
 let previous;
+const connection=document.getElementById('connection');
+function offline(){
+ if(connection)connection.textContent='Connection lost. Keep this tab open. Check your saved draft before submitting again.';
+}
+if(connection){
+ window.addEventListener('offline',offline);
+ window.addEventListener('online',()=>pulse());
+ window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
+ window.addEventListener('pagehide',()=>{document.body.hidden=true});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)pulse()});
+}
 async function pulse(){
  try{
  const r=await fetch('/uat/work/?pulse=1');
- if(!r.ok){if(r.status===404) location.replace('/uat/session/');return}
+ if(!r.ok){
+   if([401,403,404].includes(r.status)){document.body.hidden=true;location.replace('/uat/session/')}
+   else offline();
+   return
+ }
  const value=JSON.stringify(await r.json());
+ if(connection)connection.textContent='Connected · Synthetic data only';
  if(previous && previous!==value){
  const other=JSON.parse(value).filter(([id,rev])=>id!=={{ run.pk|default:"0" }} || !document.querySelector('input[name=version]') || Number(document.querySelector('input[name=version]').value)!==rev);
  if(other.some(([id,rev])=>!JSON.parse(previous).some(([old,v])=>old===id&&v===rev))||JSON.parse(value).length<JSON.parse(previous).length) document.querySelector('#refresh').hidden=false;
 }
  previous=value;
- }catch{}
+ }catch{offline()}
 }
 pulse();setInterval(pulse,15000);
 </script>

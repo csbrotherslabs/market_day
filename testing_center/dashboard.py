@@ -14,6 +14,7 @@ from django.utils.timezone import now
 from django.views.decorators.http import require_http_methods
 
 from .access import locked, operate, record
+from . import field
 from .models import Event, Membership, Ticket
 from .models import Run, Defect
 from .views import local, page
@@ -73,6 +74,11 @@ def overview(request):
             record(gate, "founder-logout")
             request.session.flush()
             return redirect(URL)
+        if action == "field-stop":
+            if not gate.field_id or request.POST.get("window") != str(gate.field_id):
+                raise Http404
+            field.stop(str(gate.field_id))
+            return redirect(URL)
         if action not in ("revoke", "suspend", "reactivate", "stop"):
             raise Http404
         if action == "stop":
@@ -98,6 +104,7 @@ def overview(request):
         request,
         "founder",
         gate=gate,
+        field_live=field.live(gate),
         run_count=Run.objects.count(),
         defect_count=Defect.objects.exclude(state="closed").count(),
         total=members.count(),

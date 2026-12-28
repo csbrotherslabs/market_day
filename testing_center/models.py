@@ -4,6 +4,10 @@ from django.db import models
 
 
 class Gate(models.Model):
+    field_id = models.UUIDField(null=True)
+    field_host = models.CharField(max_length=253, blank=True)
+    field_until = models.DateTimeField(null=True)
+    field_campaign = models.ForeignKey("Campaign", null=True, on_delete=models.PROTECT)
     operator_version = models.PositiveBigIntegerField(default=0)
     opened = models.BooleanField(default=False)
     generation = models.PositiveBigIntegerField(default=1)
@@ -38,6 +42,7 @@ class Membership(models.Model):
 
 
 class Ticket(models.Model):
+    field_id = models.UUIDField(null=True)
     member = models.ForeignKey(Membership, on_delete=models.PROTECT)
     digest = models.CharField(max_length=64, unique=True)
     generation = models.PositiveBigIntegerField()

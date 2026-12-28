@@ -48,5 +48,5 @@ header em{font-size:.75rem}html{scroll-padding-bottom:90px}
 @media(max-width:650px){.hero{background-size:cover,auto 180%;background-position:center,100% 62%}}
 @media print{header,form,button,nav,.noprint{display:none!important}.grid,.cards{display:block}body{background:white}section,article,.line{box-shadow:none;break-inside:avoid}details>*{display:block}}
 </style>
-<header><b>Market Day · Testing Center</b>{% block nav %}{% endblock %}<em>Local sandbox</em></header>
+<header><b>Market Day · Testing Center</b>{% block nav %}{% endblock %}<em>{% if field %}Field test · Mock{% else %}Local sandbox{% endif %}</em></header>
 <main>{% block main %}{% endblock %}</main></html>

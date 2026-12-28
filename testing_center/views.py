@@ -13,15 +13,23 @@ from .access import current, record, redeem, locked
 from .models import Gate
 
 
-def local(view=None, *, operator=False):
+def local(view=None, *, operator=False, tester_file=False):
     if view is None:
-        return lambda fn: local(fn, operator=operator)
+        return lambda fn: local(fn, operator=operator, tester_file=tester_file)
 
     @wraps(view)
     @never_cache
     def wrapped(request, *args, **kwargs):
+        if getattr(settings, "FIELD_WINDOW", None):
+            from .field import authorize
+            if operator and not tester_file:
+                raise Http404
+            with transaction.atomic():
+                authorize(request)
+                return view(request, *args, **kwargs)
         if (
-            request.META.get("REMOTE_ADDR") != "127.0.0.1"
+            request.session.get("field")
+            or request.META.get("REMOTE_ADDR") != "127.0.0.1"
             or request.get_host() != "127.0.0.1:8014"
             or any(
                 k.startswith(("HTTP_FORWARDED", "HTTP_X_FORWARDED", "HTTP_X_REAL_IP"))
@@ -39,7 +47,7 @@ def local(view=None, *, operator=False):
 def page(request, template="access", **context):
     nonce = secrets.token_urlsafe(20)
     response = render(
-        request, f"testing_center/{template}.html", {"nonce": nonce, **context}
+        request, f"testing_center/{template}.html", {"nonce": nonce, "field": hasattr(request, "field_campaign"), **context}
     )
     response["Content-Security-Policy"] = (
         f"default-src 'none'; img-src 'self' data: blob:; connect-src 'self'; style-src 'nonce-{nonce}'; script-src 'nonce-{nonce}'; "
@@ -82,6 +90,20 @@ def leave(request):
     member = current(request)
     if member:
         record(locked(), "logout", member, member.tester.alias)
+    request.session.flush()
+    rotate_token(request)
+    return redirect("/uat/join/")
+
+@local
+@require_POST
+@transaction.atomic
+def withdraw(request):
+    from .access import operate
+    member = current(request)
+    if not member or not hasattr(request, "field_campaign"):
+        raise Http404
+    operate("suspend", member.tester.alias)
+    record(locked(), "withdraw", member, member.tester.alias)
     request.session.flush()
     rotate_token(request)
     return redirect("/uat/join/")

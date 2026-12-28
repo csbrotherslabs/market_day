@@ -52,10 +52,11 @@ def num(value):
     return int(value)
 
 
-def mine(member):
+def mine(member, request):
+    scope = {"campaign_id": request.field_campaign} if hasattr(request, "field_campaign") else {}
     return (
         Run.objects.filter(
-            team__member=member, team__role=member.role, campaign__archived=False
+            **scope, team__member=member, team__role=member.role, campaign__archived=False
         )
         .select_related("campaign")
         .prefetch_related("team")
@@ -71,7 +72,7 @@ def turn(run, member):
 
 
 def home(request, member):
-    runs = list(mine(member))
+    runs = list(mine(member, request))
     for run in runs:
         run.available = turn(run, member) and run.state in ("ready", "retest")
     runs.sort(key=lambda r: not r.available)
@@ -84,6 +85,8 @@ def home(request, member):
         .select_related("run", "image")
         .order_by("-pk")
     )
+    if hasattr(request, "field_campaign"):
+        reports = reports.filter(run__campaign_id=request.field_campaign)
     return page(
         request, "work", member=member, runs=runs, banner=banner(), reports=reports
     )
@@ -200,12 +203,12 @@ def workspace(request, pk=None):
             return JsonResponse(
                 {
                     "version": list(
-                        mine(member).order_by("pk").values_list("pk", "version")
+                        mine(member, request).order_by("pk").values_list("pk", "version")
                     )
                 }
             )
         return home(request, member)
-    run = get_object_or_404(mine(member), pk=pk)
+    run = get_object_or_404(mine(member, request), pk=pk)
     if request.method == "POST":
         if hasattr(run.campaign, "round"):
             require(run.build == build())
@@ -229,7 +232,7 @@ def workspace(request, pk=None):
     )
 
 
-@local(operator=True)
+@local(operator=True, tester_file=True)
 @require_safe
 @transaction.atomic
 def evidence(request, pk):
@@ -243,6 +246,8 @@ def evidence(request, pk):
             observation__assignment__member=member,
             observation__assignment__role=member.role,
         )
+    if hasattr(request, "field_campaign"):
+        query = query.filter(observation__run__campaign_id=request.field_campaign)
     item = get_object_or_404(query, pk=pk)
     try:
         response = FileResponse(
@@ -501,6 +506,8 @@ def review(request):
     session = getattr(campaign, "round", None)
     if request.method == "POST":
         require(campaign and selected)
+        if gate.field_id and campaign.pk == gate.field_campaign_id:
+            require(post.get("action") != "assign")
         if session:
             require(post.get("action") not in ("assign", "launch"))
             if post.get("action") == "archive":
@@ -513,6 +520,9 @@ def review(request):
         elif action == "decision":
             require(session and gate.opened)
             decided = decide_round(post, session)
+            if decided.founderdecision.verdict == "hold" and gate.field_campaign_id == campaign.pk:
+                from .field import stop
+                stop()
             record(gate, f"{decided.founderdecision.verdict} run #{decided.pk}")
         elif action == "purge":
             item = get_object_or_404(

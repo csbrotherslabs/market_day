@@ -32,7 +32,7 @@
 <button class="primary" name="action" value="launch">Start T01</button></form></details></section>
 {% endif %}
 <h2 id="runs">{{ campaign.name }} {% if campaign.archived %}· Archived{% endif %}</h2>
-<p>Mock rehearsals · Tester observations do not authorize release.</p>
+<p>Campaign #{{ campaign.pk }} · Mock rehearsals · Tester observations do not authorize release.</p>
 <div class="cards"><article><b class="big">{{ runs|length }}</b>Test runs</article><article><b class="big">{{ complete }}</b>Completed</article><article><b class="big">{{ unresolved }}</b>Open defects</article><article><b class="big">{{ average|floatformat:1|default:"—" }}</b>Ease out of 5</article></div>
 <section><h2>Participation</h2><small>Attempts include retests. Elapsed time includes waiting for handoffs and reviews.</small>
 {% if duration != None %}<p>Average completed run · {{ duration }} minutes</p>{% endif %}

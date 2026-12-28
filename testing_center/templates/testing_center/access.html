@@ -17,7 +17,7 @@ button{background:#006546;color:white;border:0;font-weight:700;margin-top:24px;c
 :focus-visible{outline:3px solid #a65b00;outline-offset:3px}
 [role=alert]{color:#99251a}b{color:#006546}
 </style>
-<header><strong>Market Day</strong><small>Local sandbox</small></header>
+<header><strong>Market Day</strong><small>{% if field %}Field test · Mock{% else %}Local sandbox{% endif %}</small></header>
 <main><section>
 <b>Testing Center</b>
 {% if member %}
@@ -34,8 +34,8 @@ button{background:#006546;color:white;border:0;font-weight:700;margin-top:24px;c
 <form method="post" autocomplete="off">{% csrf_token %}
 <input type="hidden" name="ticket" id="ticket">
 <label>Tester alias<input type="text" name="alias" required maxlength="24" autocapitalize="none" placeholder="buyer-01"></label>
-<label><input type="checkbox" name="consent" value="yes" required> I will use synthetic data only and keep my link private.</label>
-<button disabled>Start local session</button>
+<label><input type="checkbox" name="consent" value="yes" required> {% if field %}I agree to share my test observations, role, device category and reviewed screenshots with the operator. I can withdraw and stop future access. Existing records remain for review. {% endif %}I will use synthetic data only and keep my link private.</label>
+<button disabled>{% if field %}Start field session{% else %}Start local session{% endif %}</button>
 <p id="notice" role="alert">Open your one-time link with JavaScript enabled.</p>
 </form>
 <script nonce="{{ nonce }}">

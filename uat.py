@@ -46,6 +46,14 @@ def command(action, access=()):
                MD8_COMMUNICATION_MODE="mock", MD8_DAILY_ATTEMPT_LIMIT="100",
                MD9_PAYMENT_MODE="mock", MD9_MOCK_ATTEMPT_LIMIT="100",
                MD11_LUMI_MODE="mock", MD11_LUMI_STOP="0", MD12_SYNTHETIC="1")
+    if action == "field":
+        if access and access[0] == "serve":
+            import uuid
+            if len(access) != 3:
+                raise SystemExit("Expected field serve CAMPAIGN HOST")
+            env.update(DJANGO_SETTINGS_MODULE="marketflow_project.settings_field",
+                       MD14_FIELD_HOST=access[2], MD14_FIELD_WINDOW=str(uuid.uuid4()))
+        return [sys.executable, "manage.py", "uat_field", *access], env
     if action == "worker":
         return [sys.executable, "-m", "celery", "-A", "marketflow_project", "worker",
                 "--pool=solo", "--concurrency=1", "--queues=marketday_uat",
@@ -58,12 +66,12 @@ def command(action, access=()):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices="init up stop check migrate web worker verify access".split())
+    parser.add_argument("action", choices="init up stop check migrate web worker verify access field".split())
     parser.add_argument("control", nargs="*")
     options = parser.parse_args()
     action = options.action
-    if options.control and action != "access":
-        parser.error("Only access takes extra arguments")
+    if options.control and action not in ("access", "field"):
+        parser.error("Only access and field take extra arguments")
     if action == "init":
         initialize()
     else:

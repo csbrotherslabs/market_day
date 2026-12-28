@@ -808,3 +808,21 @@ protection. Launcher 5/5. No migration drift. Synthetic decisions are test
 fixtures only. No participant admission or human outcomes recorded here.
 Keep external access closed and providers mocked. Preserve dependency, target
 PostGIS, field and operations gates. No merge or deployment.
+
+## MD14 C · Secure remote tester access and field testing
+
+Founder approved B as development-complete at ffb12e0. C adds UAT-only
+migration 0007, a separate private-ingress listener on loopback 8015,
+campaign scoping, expiring field admission, withdrawal, field and global
+stop controls, and offline status. See the [field procedure](../architecture/MD14_UAT.md).
+
+Disposable PostgreSQL 16 checks passed 36/36 across access, batch and field
+tests. Launcher passed 5/5. No UAT migration drift. Chromium at 320, 390,
+768 and 1440 px passed sign-in, layout and offline/reconnect checks via a
+local HTTPS simulator mapping Host and Origin. Withdrawal and sign-out
+exercised. Field and local gates stopped. No live ingress or tester outreach.
+
+Real private ingress qualification, physical Android/iOS, assistive technology,
+weak-network and shared-device trials, landmark validation and founder evidence
+remain pending. Preserve Pillow and target PostGIS gates, mocked providers
+and draft status. No merge or deployment.
