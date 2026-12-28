@@ -480,3 +480,13 @@ add `testing_center.market_tests` to the five previous test labels. Run the
 ordinary project tests separately with normal project settings and their own
 disposable database. Their transaction teardown truncates tables, which
 UAT history protection deliberately forbids.
+
+## G · Consolidated qualification
+
+Read the [decision sheet and drill limits](MD14_QUALIFICATION.md).
+For an existing controlled campaign replace ID with its numeric campaign
+identifier and run `python uat.py readiness ID` from the local operator
+terminal. This reports aggregate evidence for the checked-out commit.
+It never issues invitations, reopens a gate, signs off a scenario or
+submits payment. A missing campaign or unsafe mock configuration fails
+the command. Keep field admission closed pending separate approval.

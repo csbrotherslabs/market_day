@@ -207,3 +207,25 @@ jobs:
           cache-dependency-path: requirements.txt
       - run: python -m pip install -r requirements.txt
       - run: sh scripts/md13_spatial.sh
+
+  collaborative-acceptance:
+    name: Isolated MD14 marketplace and recovery
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Prepare disposable fixture tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-16 redis-server
+          python -m pip install -r requirements-uat.txt playwright
+          python -m playwright install --with-deps chromium
+      - name: Run UAT separately from normal Django transaction tests
+        run: |
+          export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          python -u -m scripts.md14_qualification

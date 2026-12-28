@@ -883,3 +883,24 @@ The checkout does not include the reviewed local image library. No automatic
 image approvals. Retain Pillow and target PostGIS gates. Physical device
 and participant evidence, T16–T20 drills and Batch G qualification remain
 open. No external admission, live activation, deployment or merge.
+
+## MD14 G · Consolidated qualification and real-user testing readiness
+
+Founder approved Batch F as development-complete at 9e76984. The
+[decision sheet](../architecture/MD14_QUALIFICATION.md) applies to the
+candidate on feature/md14-batch-a-collaborative-testing-center. The new
+read-only operator command is `python uat.py readiness ID`.
+
+Local pre-push `python -u -m scripts.md14_qualification` on disposable Linux,
+Python 3.12, PostgreSQL 16, Redis and Chromium passed 5 launcher and 62 UAT
+tests with clean migrations and no drift. The ten-seat order exercise checked
+private screenshot access, P0 containment, revoked sessions, the worker and
+integrated MD1–MD9 structural integrity under mocks. The isolated restore
+compared 164 tables, 2,044 objects and one image, with no promotion. The
+fixture retained GH₵15 for review and six missing image approvals. No
+human acceptance is inferred. Check the candidate SHA in PR #29 for the
+consolidated CI results including unfiltered audit and spatial checks.
+
+External access remains on hold. Retain Pillow and target PostGIS gates.
+Require independent review, physical and staffed drills, founder decisions
+and separate admission approval. No deployment, live activation or merge.

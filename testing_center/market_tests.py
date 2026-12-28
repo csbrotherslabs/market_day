@@ -35,7 +35,11 @@ class MarketTests(TestCase):
 
     def setUp(self):
         tmp = self.enterContext(TemporaryDirectory())
-        self.enterContext(self.settings(MEDIA_ROOT=tmp, MD14_EVIDENCE_ROOT=Path(tmp)))
+        self.enterContext(
+            self.settings(
+                SETTINGS_MODULE=settings.SETTINGS_MODULE, MEDIA_ROOT=tmp, MD14_EVIDENCE_ROOT=Path(tmp)
+            )
+        )
         self.url = f"/uat/market/{self.trial.pk}/"
         self.item = market.offers(self.trial).first()
 
@@ -241,3 +245,38 @@ class MarketTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.trial.refresh_from_db()
         self.assertEqual(self.trial.phase, "refund_check")
+
+    def test_readiness_is_private_and_cannot_authorize(self):
+        import json
+        from io import StringIO
+
+        from django.core.management import CommandError, call_command
+
+        from .models import Gate
+
+        def inspect():
+            output = StringIO()
+            call_command("uat_readiness", str(self.campaign.pk), stdout=output)
+            self.assertNotIn("f-buyer", output.getvalue())
+            self.assertNotIn(self.trial.actors["qa"][1], output.getvalue())
+            return json.loads(output.getvalue())
+
+        gate = Gate.objects.values().get()
+        status = inspect()
+        self.assertEqual(status["active_seats"], 10)
+        self.assertEqual(status["visible_catalog_count"], 6)
+        self.assertEqual(len(status["guided_pending_on_candidate"]), 15)
+        self.assertEqual(status["approved_valid_images"], 0)
+        self.assertFalse(status["external_admission_authorized"])
+        self.assertEqual(status["release"], "blocked")
+        self.assertEqual(Gate.objects.values().get(), gate)
+        operate("suspend", "f-seller")
+        Round.objects.filter(campaign=self.campaign).update(build="0" * 40)
+        status = inspect()
+        self.assertEqual(status["active_seats"], 9)
+        self.assertFalse(status["same_build"])
+        with (
+            self.settings(SETTINGS_MODULE=settings.SETTINGS_MODULE, MD12_SYNTHETIC=False),
+            self.assertRaises(CommandError),
+        ):
+            inspect()
