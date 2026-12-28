@@ -57,6 +57,12 @@ form.addEventListener('formdata',e=>{
  for(let i=0,j=8;i<rgba.length;i+=4){pixels[j++]=rgba[i];pixels[j++]=rgba[i+1];pixels[j++]=rgba[i+2]}
  e.formData.set('pixels',new Blob([pixels]),'reviewed.rgb');
 });
+if(form.dataset.market){
+ form.addEventListener('submit',e=>{
+  if(busy||(!tools.hidden&&!reviewed.checked)){e.preventDefault();el('proof').open=true;reviewed.focus()}
+ });
+ return;
+}
 let timer, saving=false;
 const note=form.elements.note,saved=()=>el('saved');
 async function save(){

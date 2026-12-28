@@ -13,6 +13,10 @@
 <p id="refresh" hidden role="status"><a class="btn" href="/uat/session/">Assignments changed · Refresh</a></p>
 {% if not run %}
 <h1>My tests</h1>
+{% for t in trials %}<section><strong>Marketplace · {{ t.round.campaign }}</strong>
+<p>{{ t.market.name }} · {{ t.phase }} · Mock providers</p>
+<a class="btn" href="/uat/market/{{ t.pk }}/">Enter marketplace →</a></section>{% endfor %}
+<h2>Guided rehearsals</h2>
 <div class="hero">{% with next=runs.0 %}{% if next.available %}YOUR TURN · {{ next.campaign }}<h2>{{ next.code }} · {{ next.script.title }}</h2>
 Step {{ next.position|add:"1" }} of 7 · {{ next.state }}<div class="buttons"><a class="btn" href="/uat/work/{{ next.pk }}/">Resume test →</a></div>
 {% else %}<h2>You're up to date</h2>No steps are waiting for you. New handoffs will appear here.{% endif %}{% endwith %}</div>

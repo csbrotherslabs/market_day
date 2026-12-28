@@ -9,6 +9,14 @@
 </section>
 <section>{% if controlled %}
 <h2>Controlled round</h2>
+{% with t=controlled.markettrial %}{% if t %}
+<details><summary>Marketplace · {{ t.phase }} · {{ t.events.count }} actions</summary>
+<p>{{ t.market.name }} · Order {{ t.order_id|default:"pending" }} · Separate from guided approvals</p>
+{% for e in t.events.all %}<article><strong>{{ e.revision }} · {{ e.seat }} · {{ e.action }}</strong>
+<p>{{ e.at }} · {{ e.member.tester.alias }} · {{ e.note }}</p>
+{% include "testing_center/image.html" with o=e %}
+{% if e.image and not e.image.removed %}<form method="post">{% csrf_token %}<input type="hidden" name="campaign" value="{{ campaign.pk }}"><input type="hidden" name="image" value="{{ e.image.pk }}"><button name="action" value="purge">Delete screenshot</button></form>{% endif %}</article>{% endfor %}
+</details>{% endif %}{% endwith %}
 <p><strong>{{ accepted }} of 15 accepted</strong> · Build {{ controlled.build|slice:":8" }}</p>
 <progress max="15" value="{{ accepted }}" aria-label="Founder approvals"></progress>
 <p>Review step evidence before each decision. A hold ends this round. Open a fresh campaign after remediation.</p>

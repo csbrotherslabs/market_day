@@ -162,12 +162,21 @@ class Change(models.Model):
 
 class Evidence(models.Model):
     digest = models.CharField(max_length=64, blank=True)
+    market_action = models.OneToOneField("MarketAction", null=True, on_delete=models.PROTECT, related_name="image")
     observation = models.OneToOneField(
-        Observation, on_delete=models.PROTECT, related_name="image"
+        Observation, null=True, on_delete=models.PROTECT, related_name="image"
     )
     filename = models.CharField(max_length=64, unique=True)
     size = models.PositiveIntegerField()
     removed = models.DateTimeField(null=True)
+
+
+    class Meta:
+        constraints = [models.CheckConstraint(
+            condition=(models.Q(observation__isnull=True, market_action__isnull=False)
+                       | models.Q(observation__isnull=False, market_action__isnull=True)),
+            name="uat_evidence_single_source",
+        )]
 
 
 class Round(models.Model):
@@ -202,3 +211,28 @@ class Custody(models.Model):
     digest = models.CharField(max_length=64)
     images = models.PositiveIntegerField()
     elapsed_ms = models.PositiveIntegerField()
+
+
+class MarketTrial(models.Model):
+    round = models.OneToOneField(Round, on_delete=models.PROTECT)
+    market = models.OneToOneField("core_app.Market", on_delete=models.PROTECT)
+    order = models.OneToOneField("core_app.Order", null=True, on_delete=models.PROTECT)
+    buyer = models.OneToOneField("auth.User", null=True, on_delete=models.PROTECT)
+    created = models.DateTimeField(auto_now_add=True)
+    revision = models.PositiveIntegerField(default=1)
+    phase = models.CharField(max_length=24, default="register")
+    actors = models.JSONField(default=dict)
+    data = models.JSONField(default=dict)
+
+
+class MarketAction(models.Model):
+    trial = models.ForeignKey(MarketTrial, on_delete=models.PROTECT, related_name="events")
+    member = models.ForeignKey(Membership, on_delete=models.PROTECT)
+    at = models.DateTimeField(auto_now_add=True)
+    revision = models.PositiveIntegerField()
+    seat = models.CharField(max_length=24)
+    action = models.CharField(max_length=32)
+    note = models.CharField(max_length=600, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["trial", "revision"], name="uat_market_once")]

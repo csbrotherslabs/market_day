@@ -857,3 +857,29 @@ changed. Hubtel placeholders and conflicting Flutterwave fees excluded.
 Disposable PostgreSQL tests passed 51/51 across the five Testing Center
 suites. Launcher 5/5. All nine reviews pending written evidence. No external
 admission, spend, release or merge. Retain Pillow and target PostGIS gates.
+
+## MD14 F · Isolated marketplace for supervised testers
+
+Founder approved E as development-complete at 48659a5. The revised
+[marketplace exercise](../architecture/MD14_UAT.md#f--marketplace-rehearsal)
+uses dedicated tester screens and real application services. Each controlled
+round has one synthetic buyer, one stall, six products, a fixed delivery pin
+and one order shared across ten seats. Fixture OTP, receipt and delivery
+proof, secondary operational actors and mock providers remain isolated.
+Marketplace activity and private feedback do not count as guided acceptance.
+
+Disposable PostgreSQL 16 with migrations through 0011 passed 61 Testing
+Center tests, five launcher tests and integrated MD1–MD9 structural checks
+with mocks. The 19 OTP and MD13 journey tests passed separately using
+ordinary project settings after UAT URL restrictions and history guards
+prevented running those suites under the UAT profile. No migration drift.
+Chromium exercised the shared order with 375 px and 1280 px views, a
+fractional purchase, QA, delivery, support and statement matching. Refund,
+shortage, alternate driver, access boundaries and emergency stop have
+automated coverage. The GH₵15 delivery balance stays unallocated for review.
+
+The strict complete-image run failed with six unapproved catalog images.
+The checkout does not include the reviewed local image library. No automatic
+image approvals. Retain Pillow and target PostGIS gates. Physical device
+and participant evidence, T16–T20 drills and Batch G qualification remain
+open. No external admission, live activation, deployment or merge.

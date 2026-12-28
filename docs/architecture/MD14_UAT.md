@@ -407,3 +407,76 @@ Retain the application configuration and keys separately under approved custody.
 Use the disposable database procedure from A.2 with the additional Django
 test label testing_center.operations_tests. Never run fixture tests against
 the active operator database.
+
+## F · Marketplace rehearsal
+
+This surface uses the application's order, stock, fulfillment, support and
+financial services in the **isolated UAT database**. It has its own templates.
+The guided cards continue to record separate rehearsal decisions. Neither
+path signs anyone into a normal staff account. External admission requires
+a separate decision. Never forward port 8014 or share a localhost ticket.
+
+### Operator setup
+
+1. Use the isolated Python 3.12 environment and a clean candidate. Stop the
+   old web and worker processes. Run `python uat.py migrate` through 0011,
+   restart both and run `python uat.py verify`. Leave field access closed.
+2. Follow B steps 2–3 for a fresh ten-person round. Use the numeric campaign
+   ID in the founder review URL. When everyone is present run
+   `python uat.py market prepare ID` once. Preparation creates one store,
+   six kilogram offers and synthetic actors for that round. Fixture prices
+   are illustrative. The seller can change price and inventory. Only
+   approved, validated catalog images appear. Missing images stay labeled
+   and still fail strict image qualification.
+3. Each tester opens **My tests → Enter marketplace** in a separate browser
+   profile. Waiting participants refresh at the new activity prompt. The
+   team should record times and synthetic aliases privately. Never put
+   invitation URLs, real numbers, personal data or codes into feedback.
+4. Keep the three finance testers together. The operator can issue a fresh
+   synthetic finance team with `python uat.py market finance ID` before
+   starting collection, refund, reimbursement or reconciliation. Refresh
+   the page afterwards. Finish each approval sequence within the 15-minute
+   MFA window. If a proof expires mid-sequence, preserve the blocked
+   order, review it and use a fresh campaign. Do not replay partial postings,
+   edit timestamps or reuse staff proofs. Other staff proofs expire after
+   eight hours. Admission and field windows still apply independently.
+
+### Run one route per campaign
+
+| Participant | Action and expected evidence |
+|---|---|
+| Buyer | Register the fixture. The mock WhatsApp challenge is verified in memory. The destination is a synthetic Blue kiosk pin in Accra. |
+| Seller | Set tomatoes to GH₵18/kg and 6 kg. Save, verify the new values and open the stall. |
+| Buyer | Search for tomatoes, add 0.75 kg, remove and add again. Review GH₵13.50 plus GH₵15 delivery. Edit and requote if needed. Place once and simulate MoMo. |
+| Finance | Maker checks the verified amount, checker reviews and reviewer posts. Verify one collection before releasing to seller. |
+| Buyer and seller | Send to seller, confirm and mark ready. For a separate cancellation run request a refund before release. Finance prepares, reviews and verifies the refund. Confirm cancellation and reconciliation. |
+| Errand | Collect the original quantities. A fixture receipt matches merchandise and a synthetic verifier checks it. For shortage testing leave an alternative in stock, report the first missing line, then have seller and buyer respond. Both outcomes retain the original order on hold. |
+| QA and drivers | Check goods, seal and relay the code privately to the assigned driver. Release, match the seal and deliver using generated proof. In a separate run decline as unavailable, verify denial for the first driver and complete as backup. |
+| Buyer and support | Confirm receipt or raise a quality concern. Support takes and resolves the fixture case before settlement. |
+| Finance | Compare receipt to order, prepare, review and authorize reimbursement. Capture and independently review the statement. Expect two matched entries. The delivery fee remains in buyer liability for commercial review. No second seller payout, fee distribution or automatic write-off. |
+
+The server supplies the secondary dispatch, authorization, receipt verification
+and reconciliation actors. These are synthetic service checks. They cannot
+establish human separation of duties in production. This exercise does not
+cover the unrestricted storefront, multi-seller interactions, physical GPS,
+real proof photos or provider delivery.
+
+### Evidence and stopping
+
+Each seat can send notes and reviewed screenshots. The author and local
+founder can read the image. The founder can purge it in the campaign's
+**Marketplace** history. Review the ordered actions separately from the
+guided workbook. A critical report stops access for everyone. Also use
+`python uat.py access stop` to end a local exercise. Follow D for containment,
+private backup and recovery. Never reverse migrations or delete audit history
+to reset a round. A build change requires a fresh campaign.
+
+Before admission, record separate T16–T20 evidence using the
+[MD13 matrix](../roadmap/MD13_PRIVATE_ALPHA.md). Verify session and grant
+revocation, worker interruption and replay, shared physical handsets and
+accessibility, independent restore and escalation, and founder removal.
+Open findings remain pending until witnessed. For disposable UAT regression
+add `testing_center.market_tests` to the five previous test labels. Run the
+ordinary project tests separately with normal project settings and their own
+disposable database. Their transaction teardown truncates tables, which
+UAT history protection deliberately forbids.

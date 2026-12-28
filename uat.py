@@ -46,6 +46,8 @@ def command(action, access=()):
                MD8_COMMUNICATION_MODE="mock", MD8_DAILY_ATTEMPT_LIMIT="100",
                MD9_PAYMENT_MODE="mock", MD9_MOCK_ATTEMPT_LIMIT="100",
                MD11_LUMI_MODE="mock", MD11_LUMI_STOP="0", MD12_SYNTHETIC="1")
+    if action == "market":
+        return [sys.executable, "manage.py", "uat_market", *access], env
     if action in ("ops", "worker"):
         env["MD13_TELEMETRY"] = "1"
     if action == "ops":
@@ -70,12 +72,12 @@ def command(action, access=()):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices="init up stop check migrate web worker verify access field ops review".split())
+    parser.add_argument("action", choices="init up stop check migrate web worker verify access field ops review market".split())
     parser.add_argument("control", nargs="*")
     options = parser.parse_args()
     action = options.action
-    if options.control and action not in ("access", "field", "ops"):
-        parser.error("Only access, field and ops take extra arguments")
+    if options.control and action not in ("access", "field", "ops", "market"):
+        parser.error("Only access, field, market and ops take extra arguments")
     if action == "init":
         initialize()
     else:

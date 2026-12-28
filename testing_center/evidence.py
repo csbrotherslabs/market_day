@@ -52,10 +52,10 @@ def path(name):
     return Path(settings.MD14_EVIDENCE_ROOT) / name
 
 
-def store(observation, data):
+def store(observation, data, *, market_action=None):
     name = secrets.token_hex(24) + ".png"
     item = Evidence.objects.create(
-        observation=observation, filename=name, size=len(data), digest=sha256(data).hexdigest()
+        observation=observation, market_action=market_action, filename=name, size=len(data), digest=sha256(data).hexdigest()
     )
     with open(path(name), "xb", opener=lambda p, f: os.open(p, f, 0o600)) as stream:
         stream.write(data)

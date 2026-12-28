@@ -73,6 +73,7 @@ def turn(run, member):
 
 
 def home(request, member):
+    from .market_views import trials
     runs = list(mine(member, request))
     for run in runs:
         run.available = turn(run, member) and run.state in ("ready", "retest")
@@ -89,7 +90,7 @@ def home(request, member):
     if hasattr(request, "field_campaign"):
         reports = reports.filter(run__campaign_id=request.field_campaign)
     return page(
-        request, "work", member=member, runs=runs, banner=banner(), reports=reports
+        request, "work", member=member, trials=trials(member, request), runs=runs, banner=banner(), reports=reports
     )
 
 
@@ -249,11 +250,13 @@ def evidence(request, pk):
         if not member:
             raise Http404
         query = query.filter(
-            observation__assignment__member=member,
-            observation__assignment__role=member.role,
+            Q(observation__assignment__member=member, observation__assignment__role=member.role)
+            | Q(market_action__member=member, market_action__seat__in=[
+                s for s in SEATS if s.split("-")[0] == member.role])
         )
     if hasattr(request, "field_campaign"):
-        query = query.filter(observation__run__campaign_id=request.field_campaign)
+        query = query.filter(Q(observation__run__campaign_id=request.field_campaign) |
+                             Q(market_action__trial__round__campaign_id=request.field_campaign))
     item = get_object_or_404(query, pk=pk)
     try:
         response = FileResponse(
@@ -536,9 +539,9 @@ def review(request):
             record(gate, f"{decided.founderdecision.verdict} run #{decided.pk}")
         elif action == "purge":
             item = get_object_or_404(
-                Evidence,
+                Evidence.objects.filter(Q(observation__run__campaign=campaign) |
+                                        Q(market_action__trial__round__campaign=campaign)),
                 pk=num(post.get("image")),
-                observation__run__campaign=campaign,
                 removed=None,
             )
             item.removed = now()
