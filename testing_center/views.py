@@ -13,7 +13,9 @@ from .access import current, record, redeem, locked
 from .models import Gate
 
 
-def local(view):
+def local(view=None, *, operator=False):
+    if view is None:
+        return lambda fn: local(fn, operator=operator)
     @wraps(view)
     @never_cache
     def wrapped(request):
@@ -21,17 +23,18 @@ def local(view):
                 or request.get_host() != "127.0.0.1:8014"
                 or any(k.startswith(("HTTP_FORWARDED", "HTTP_X_FORWARDED", "HTTP_X_REAL_IP"))
                        for k in request.META)
-                or settings.MD13_EMERGENCY_STOP or not Gate.objects.filter(pk=1, opened=True).exists()):
+                or settings.MD13_EMERGENCY_STOP
+                or (not operator and not Gate.objects.filter(pk=1, opened=True).exists())):
             raise Http404
         return view(request)
     return wrapped
 
 
-def page(request, **context):
+def page(request, template="access", **context):
     nonce = secrets.token_urlsafe(20)
-    response = render(request, "testing_center/access.html", {"nonce": nonce, **context})
+    response = render(request, f"testing_center/{template}.html", {"nonce": nonce, **context})
     response["Content-Security-Policy"] = (
-        f"default-src 'none'; style-src 'nonce-{nonce}'; script-src 'nonce-{nonce}'; "
+        f"default-src 'none'; img-src data:; style-src 'nonce-{nonce}'; script-src 'nonce-{nonce}'; "
         "form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
     response["Referrer-Policy"] = "same-origin"
     return response

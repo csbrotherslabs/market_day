@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pilot overview · Market Day</title>
+<style nonce="{{ nonce }}">
+[hidden]{display:none!important}*{box-sizing:border-box}
+body{margin:0;background:#f6f7f2;color:#10392f;font:1rem/1.5 system-ui,sans-serif}
+main{max-width:1440px;margin:auto;padding:28px 4% 90px}
+header,.row,nav,form,.tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{background:#073c32;color:white;padding:16px 4%}
+strong{font-size:1.2rem}small,p{color:#4a6259;margin:4px 0}
+h1,h2{line-height:1.12;letter-spacing:-.035em;margin:8px 0}
+h1{font-size:clamp(2rem,4vw,2.8rem)}h2{font-size:1.35rem}
+a,button,select{font:inherit;cursor:pointer;color:#006447;font-weight:650;padding:10px 14px;border-radius:10px;border:1px solid #bbd3ca;background:white;text-decoration:none}
+a:hover,button:hover{background:#e2f5ec}
+:focus-visible{outline:3px solid #ea9400;outline-offset:3px}
+nav a{background:none;border:0;color:white}nav a:hover{color:#06382c}
+.primary{background:#006b4d;color:white;border:0}.primary:hover{background:#064737}
+.warn{color:#8d261b;background:#fff5f1;border-color:#ecc6ba}
+em{background:#ffecbb;color:#673b00;padding:5px 10px;border-radius:20px;font:600 .82rem system-ui}
+section,article,.hero{background:white;border:1px solid #dce6df;padding:20px;border-radius:18px;min-width:0}
+.hero{margin:22px 0;color:white;background:linear-gradient(95deg,#04372dfc 12%,#044033ed 38%,#073c3226 100%),url('data:image/webp;base64,{{ banner }}') center/cover,#073c32;padding:30px}
+.hero h2{font-size:1.9rem;margin:12px 0 18px}
+.hero span{background:#ffffff21;padding:5px 10px;border-radius:8px}
+.grid,.stats{display:grid;grid-template-columns:1.6fr 1fr;gap:18px;margin:18px 0}
+.stats{grid-template-columns:repeat(4,1fr)}
+article b{display:block;font-size:2rem}
+.row{padding:14px 0;border-bottom:1px solid #edf0ee;overflow-wrap:anywhere}
+.row small{display:block}
+details{margin-top:14px}summary{font-weight:650;cursor:pointer;padding:10px 0}
+.center{max-width:460px;margin:10vh auto}code{overflow-wrap:anywhere}
+@media(max-width:850px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr;gap:10px}section,article,.hero{padding:16px}nav{order:3;width:100%;gap:1px}nav a{padding:8px}header strong{font-size:1rem}.hero{background-position:left;box-shadow:inset 0 0 0 200px #002b2366}.hero h2{font-size:1.5rem;text-shadow:0 1px 4px #032}.row form{gap:6px}button{padding:10px}}
+</style>
+<header><strong>Market Day · Testing Center</strong>
+{% if not closed %}<nav><a href="#overview">Overview</a><a href="#testers">Testers</a><a href="#activity">Activity</a></nav>{% endif %}
+<em>Local sandbox</em></header>
+<main id="overview">
+{% if closed %}
+<section class="center"><h2>Founder access</h2><p id="hint">Generate a private link with <code>python uat.py access dashboard</code> in your local terminal.</p>
+<form method="post" hidden id="entry">{% csrf_token %}<input type="hidden" name="token" id="token"><button class="primary" name="action" value="enter" disabled>Open dashboard</button></form></section>
+<script nonce="{{ nonce }}">
+const token = location.hash.slice(1);
+history.replaceState(null,"","/uat/founder/");
+if(token){
+ document.querySelector("#token").value=token;
+ document.querySelector("#entry").hidden=false;
+ document.querySelector("button").disabled=false;
+ document.querySelector("#hint").textContent="This private session will last 30 minutes.";
+}
+</script>
+{% else %}
+<div class="row"><div><h1>Pilot overview</h1><p>Makola Market · MD14</p></div>
+<div class="tools"><a href="#testers" class="primary">Manage testers</a>
+<form method="post" action="/uat/founder/">{% csrf_token %}<button name="action" value="logout">Sign out</button></form></div></div>
+<div class="hero">FOUNDER REVIEW<h2>Local access {{ gate.opened|yesno:"open,closed" }}</h2>
+<span>External access closed</span> · Epoch {{ gate.generation }}</div>
+<div class="stats">
+<article><b>{{ total }}</b>Testers</article><article><b>{{ enrolled }}</b>Enrolled &amp; enabled</article>
+<article><b>{{ pending }}</b>Pending links</article><article><b>{{ suspended }}</b>Suspended</article></div>
+<div class="grid"><section id="testers"><h2>Testers</h2>
+<form method="get" action="#testers"><select aria-label="Filter by role" name="role">
+<option value="">All roles</option>{% for key,title in roles %}<option value="{{ key }}" {% if key == role %}selected{% endif %}>{{ title }}</option>{% endfor %}</select><button>Filter</button></form>
+{% for m in members %}<div class="row"><div><b>{{ m.tester.alias }}</b>
+<small>{{ m.get_role_display }} · {% if not m.tester.active %}Suspended{% elif m.joined %}Enrolled{% else %}Not enrolled{% endif %}</small></div>
+<form method="post" action="/uat/founder/" data-alias="{{ m.tester.alias }}">{% csrf_token %}
+<input type="hidden" name="alias" value="{{ m.tester.alias }}"><input type="hidden" name="version" value="{{ m.tester.generation }}">
+{% if m.tester.active %}<button name="action" value="revoke">Revoke access</button><button class="warn" name="action" value="suspend">Suspend</button>
+{% else %}<button name="action" value="reactivate">Reactivate</button>{% endif %}</form></div>
+{% empty %}<p>No matching testers yet.</p>{% endfor %}
+{% if members.has_previous %}<a href="?role={{ role }}&amp;p={{ members.previous_page_number }}#testers">Previous</a>{% endif %}
+{% if members.has_next %}<a href="?role={{ role }}&amp;p={{ members.next_page_number }}#testers">Next</a>{% endif %}
+<details><summary>Local invitation controls</summary><p>Use the private terminal to open local access and issue a single-use link.</p>
+<code>python uat.py access open</code><br><code>python uat.py access invite buyer-01 buyer</code>
+<p>Revoking ends the current session and invalidates invitations. Suspension also blocks new invitations.</p></details>
+</section>
+<section><h2>Needs attention</h2><div class="row">Pillow release check <em>Required</em></div><div class="row">Target PostGIS check <em>Required</em></div>
+<p>15 founder scenarios planned. Run results and defects will appear after collection begins.</p>
+{% if gate.opened %}<form method="post" action="/uat/founder/" data-alias="all testers">{% csrf_token %}<button class="warn" name="action" value="stop">Stop local testing</button></form>{% endif %}
+</section></div>
+<section id="activity"><div class="row"><h2>Recent activity</h2><a href="/uat/founder/#activity">Refresh</a></div>
+{% for item in events %}<div class="row"><b>{{ item.action|capfirst }}</b><span>{{ item.subject|default:item.actor }} {{ item.role }}</span><small>{{ item.at|date:"d M H:i:s" }} GMT</small></div>{% endfor %}</section>
+<script nonce="{{ nonce }}">
+for(const f of document.querySelectorAll("form[data-alias]")) f.addEventListener("submit",e=>{
+ if(!confirm(e.submitter.textContent+" · "+f.dataset.alias+"? Existing access will not be restored.")) e.preventDefault();
+});
+</script>
+{% endif %}
+</main></html>

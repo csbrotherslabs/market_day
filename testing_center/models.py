@@ -3,6 +3,7 @@ from django.db import models
 
 
 class Gate(models.Model):
+    operator_version = models.PositiveBigIntegerField(default=0)
     opened = models.BooleanField(default=False)
     generation = models.PositiveBigIntegerField(default=1)
 

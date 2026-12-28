@@ -764,3 +764,14 @@ migration drift clean, worker verify and health passed. Chromium 158 at 1440
 and 320 passed after correcting same-origin CSRF submission. Windows A.2 rerun
 pending. No CI or merge. Access closed. No live providers or external invites.
 Pillow and target PostGIS remain mandatory. Founder scenarios 0/15. Next A.3.
+
+## MD14 A.3 · Local founder dashboard
+
+Same feature branch from c8b83f2. Founder requested a shorter manual walkthrough.
+A.2 Windows evidence includes onboarding, rejection, alias correction, revocation,
+suspension and reactivation. Expiry and remaining manual checks stay unconfirmed.
+[Dashboard guide](../architecture/MD14_UAT.md). UAT-only migration 0003.
+PostgreSQL testing_center.acceptance 15/15, launcher 5/5. Chromium passed
+operator login, suspension, stop and layout widths 1440/390/320. Darkened
+mobile overlay after inspection. Synthetic only, no external access, merge or
+full CI. Pillow and target PostGIS remain gates. Next A.4 tester workspace.

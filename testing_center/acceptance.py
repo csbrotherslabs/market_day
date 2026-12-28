@@ -144,3 +144,43 @@ class ConcurrentTest(SimpleTestCase):
                 self.assertEqual(sorted(pool.map(submit, range(2))), [302, 403])
         finally:
             operate("stop")
+
+
+class FounderTests(TestCase):
+    url = "/uat/founder/"
+
+    def setUp(self):
+        from .dashboard import issue
+        self.client = Client(HTTP_HOST=HOST)
+        self.token = issue()
+
+    def enter(self):
+        self.assertEqual(self.client.post(self.url, {"action": "enter", "token": self.token}).status_code, 302)
+
+    def test_private(self):
+        self.assertNotContains(self.client.get(self.url), "Recent activity")
+        self.enter()
+        self.assertContains(self.client.get(self.url), "Recent activity")
+        self.assertEqual(Client(HTTP_HOST=HOST).post(self.url, {"action": "enter", "token": self.token}).status_code, 404)
+        self.client.post(self.url, {"action": "logout"})
+        self.assertNotContains(self.client.get(self.url), "Recent activity")
+
+    def test_control(self):
+        self.enter()
+        operate("open")
+        operate("invite", "buyer-01", "buyer")
+        self.assertContains(self.client.get(self.url), "buyer-01")
+        data = {"alias": "buyer-01", "action": "suspend", "version": "2"}
+        self.assertEqual(self.client.post(self.url, data).status_code, 302)
+        self.assertEqual(self.client.post(self.url, data).status_code, 404)
+        self.assertFalse(Membership.objects.get(tester__alias="buyer-01").tester.active)
+        self.client.post(self.url, {"action": "stop"})
+        self.assertFalse(Gate.objects.get().opened)
+        self.assertNotContains(self.client.get(self.url), "Recent activity")
+
+    def test_buyer_excluded(self):
+        operate("open")
+        login(self.client, operate("invite", "buyer-01", "buyer"))
+        self.assertNotContains(self.client.get(self.url), "Recent activity")
+        self.assertEqual(self.client.post(self.url, {"action": "stop"}).status_code, 404)
+        self.assertTrue(Gate.objects.get().opened)

@@ -118,3 +118,19 @@ testing_center.acceptance with settings_uat on a separate disposable PostgreSQL
 test_marketday_uat database prepared by a test administrator. Never grant the
 application CREATEDB. Use a fresh migrated test copy, --keepdb, then retire only
 that disposable test copy. Never target the actual exercise database.
+
+## A.3 · Founder dashboard
+
+Stop the web process and worker, update this branch, run python uat.py migrate
+and restart both. Run python uat.py access dashboard in a private terminal.
+Open the resulting link on this computer in a separate browser profile and
+choose Open dashboard. Never share the URL. The link expires in five minutes
+and works once. Issuing another supersedes previous founder links and sessions.
+Dashboard access lasts 30 minutes and works while tester admission is closed.
+Use Sign out to end it early. Stop local testing invalidates both kinds of access.
+
+Counts reflect tester enrollment and unused current links, not online presence.
+Use the role filter, review recent activity and manage individual tester access.
+Invitations, tester assignment and opening the gate remain operator commands.
+The dashboard shares the trusted local operator model. Keep forwarding off.
+No automated test result constitutes founder sign-off.

@@ -1,5 +1,5 @@
 """Local liveness and gated tester onboarding."""
-from testing_center import views
+from testing_center import dashboard, views
 from django.http import JsonResponse, Http404
 from django.urls import path
 from django.views.decorators.cache import never_cache
@@ -15,6 +15,7 @@ def health(request):
 
 
 urlpatterns = [
+    path("uat/founder/", dashboard.overview),
     path("uat/health/", health),
     path("uat/join/", views.join),
     path("uat/session/", views.session),

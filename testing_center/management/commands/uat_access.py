@@ -8,11 +8,16 @@ class Command(BaseCommand):
     help = "Local operator control. Use synthetic aliases only."
 
     def add_arguments(self, parser):
-        parser.add_argument("action", choices=ACTIONS)
+        parser.add_argument("action", choices=(*ACTIONS, "dashboard"))
         parser.add_argument("alias", nargs="?")
         parser.add_argument("role", nargs="?")
 
     def handle(self, *args, **options):
+        if options["action"] == "dashboard":
+            from testing_center.dashboard import issue
+            self.stdout.write("Private founder link. Use once within 5 minutes. Do not share.")
+            self.stdout.write("http://127.0.0.1:8014/uat/founder/#" + issue())
+            return
         try:
             value = operate(options["action"], options["alias"], options["role"])
         except PermissionDenied:
