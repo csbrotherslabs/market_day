@@ -10,12 +10,13 @@ and [risk register](MD13_PRIVATE_ALPHA.md) remain binding.
 | Batch | Work | Required evidence |
 |---|---|---|
 | A | Founder walkthrough and defect triage (R05, R12) | 15 explicit decisions on one build, all passed, defects linked to retests |
-| B | Dependency and target qualification (R01, R02, R03, R10) | Clean audit with patched Pillow, image regression, target PostGIS populated plan and distances, secret isolation, capacity and budget review |
+| B | Controlled collaborative acceptance (local) | One roster, 15 sequential founder decisions on one build, evidence and defect review. No external admission |
+| Pending release gates | Dependency and target qualification (R01, R02, R03, R10) | Clean audit with patched Pillow, image regression, target PostGIS populated plan and distances, secret isolation, capacity and budget review |
 | C | Restricted access and field testing (R04, R07–R08, R11) | Prove expiry and revocation across sessions, files, sockets, jobs and handoffs. Test physical Android and iOS, screen readers, weak networks, shared phones, landmark accuracy and consent withdrawal |
 | D | Operations and recovery (R06, R09) | Named primary and backup, timed incident drill, off-host restore with independent keys, reconciled evidence and custody records |
 | E | Provider and commercial review (R13) | Document Ghana payment, messaging and mapping eligibility, compliance, accounting and costs. Require separate approval before any live use |
-| F | Synthetic market rehearsal | Train each role, rehearse shortages, disputed deliveries, support and daily close. Complete T16–T20 separately and show containment and rollback |
-| G | Consolidated qualification | Full regression, critical workflows, integrity, CI and independent evidence review for one candidate. Founder decides separately on invitations, spend, deployment and live transactions |
+| F | [Service-backed marketplace rehearsal](../architecture/MD14_UAT.md#f--marketplace-rehearsal) on an isolated ten-seat roster | Train each role, rehearse shortages, disputed deliveries, support and daily close. Complete T16–T20 separately and show containment and rollback |
+| G | [Consolidated qualification](../architecture/MD14_QUALIFICATION.md) | Full regression, critical workflows, integrity, CI and independent evidence review for one candidate. Founder decides separately on invitations, spend, deployment and live transactions |
 
 ## A · First supervised session
 

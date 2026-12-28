@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tester access · Market Day</title>
+<style nonce="{{ nonce }}">
+*{box-sizing:border-box}body{margin:0;background:#f6f7f2;color:#103c31;font:1rem/1.5 system-ui,sans-serif}
+header{background:#073c32;color:white;padding:18px 5%;display:flex;align-items:center;justify-content:space-between}
+strong{font-size:1.25rem}small{background:#ffe5ad;color:#673900;border-radius:18px;padding:4px 12px;font-weight:700}
+main{margin:clamp(20px,8vh,95px) auto;padding:0 14px;max-width:510px}
+section{padding:clamp(18px,5vw,36px);border-radius:20px;background:white;border:1px solid #d9e3da;box-shadow:0 12px 32px #073c320a}
+h1{font-size:clamp(1.55rem,5vw,2rem);line-height:1.15;margin:12px 0;overflow-wrap:anywhere}
+p{color:#465e57}label{display:block;font-weight:600;margin-top:18px}
+input[type=text],button{display:block;font:inherit;border-radius:10px;padding:12px;width:100%;margin:6px 0;border:1px solid #72958a}
+input[type=checkbox]{width:20px;height:20px;accent-color:#006546;vertical-align:middle}
+button{background:#006546;color:white;border:0;font-weight:700;margin-top:24px;cursor:pointer}
+:focus-visible{outline:3px solid #a65b00;outline-offset:3px}
+[role=alert]{color:#99251a}b{color:#006546}
+</style>
+<header><strong>Market Day</strong><small>{% if field %}Field test · Mock{% else %}Local sandbox{% endif %}</small></header>
+<main><section>
+<b>Testing Center</b>
+{% if member %}
+<h1>Welcome, {{ member.tester.alias }}</h1>
+<p>Assigned test role · {{ member.get_role_display }}</p>
+<p>Your local session is active. Test assignments are not yet available.</p>
+<form method="post" action="/uat/leave/">{% csrf_token %}<button>Sign out</button></form>
+{% elif denied %}
+<h1>Unable to sign in</h1>
+<p role="alert">Check your alias and reopen the original link. Ask the operator for a fresh link if it has expired.</p>
+{% else %}
+<h1>Join a test session</h1>
+<p>Use the alias assigned by the operator. This session lasts up to one hour.</p>
+<form method="post" autocomplete="off">{% csrf_token %}
+<input type="hidden" name="ticket" id="ticket">
+<label>Tester alias<input type="text" name="alias" required maxlength="24" autocapitalize="none" placeholder="buyer-01"></label>
+<label><input type="checkbox" name="consent" value="yes" required> {% if field %}I agree to share my test observations, role, device category and reviewed screenshots with the operator. I can withdraw and stop future access. Existing records remain for review. {% endif %}I will use synthetic data only and keep my link private.</label>
+<button disabled>{% if field %}Start field session{% else %}Start local session{% endif %}</button>
+<p id="notice" role="alert">Open your one-time link with JavaScript enabled.</p>
+</form>
+<script nonce="{{ nonce }}">
+const key = location.hash.slice(1);
+history.replaceState(null, "", "/uat/join/");
+if (/^[A-Za-z0-9_-]{43}$/.test(key)) {
+  document.querySelector("#ticket").value = key;
+  document.querySelector("button").disabled = false;
+  document.querySelector("#notice").hidden = true;
+}
+</script>
+{% endif %}
+</section></main></html>

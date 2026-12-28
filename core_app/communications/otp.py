@@ -98,6 +98,32 @@ def _find(request_id, session_id, user_id):
 @sensitive_variables()
 @transaction.atomic
 def issue(*, request_id, session_id, user_id=None, ip="unknown", sms=False):
+    return _issue(request_id=request_id, session_id=session_id, user_id=user_id, ip=ip, sms=sms)
+
+
+@sensitive_variables()
+@transaction.atomic
+def register_market_fixture(trial):
+    """Consume a fresh mock registration entirely in memory. No existing account login."""
+    if not (getattr(settings, "MD14_UAT", False) and settings.DJANGO_ENV == "test"
+            and settings.MD12_SYNTHETIC and settings.MD8_COMMUNICATION.mode == "mock"):
+        raise PermissionDenied
+    from testing_center.models import MarketTrial
+    from .phone_identity import stage
+
+    if not isinstance(trial, MarketTrial) or trial.buyer_id or not 0 < trial.pk < 1000000:
+        raise PermissionDenied
+    session_id = secrets.token_urlsafe(32)
+    request_id = stage(session_id=session_id, phone=f"0200{trial.pk:06d}",
+                       purpose="REGISTER", first_name="Test buyer")
+    result = _issue(request_id=request_id, session_id=session_id, fixture=True)
+    if not result or result.purpose != "REGISTER":
+        raise PermissionDenied
+    return result.user
+
+
+@sensitive_variables()
+def _issue(*, request_id, session_id, user_id=None, ip="unknown", sms=False, fixture=False):
     _require()
     snapshot = _find(request_id, session_id, user_id)
     if not snapshot:
@@ -177,6 +203,11 @@ def issue(*, request_id, session_id, user_id=None, ip="unknown", sms=False):
     challenge.digest = _digest(challenge, request, code) if state == "OPEN" else ""
     challenge.save(force_insert=True)
     _audit("issued", request)
+    if fixture:
+        if (not getattr(settings, "MD14_UAT", False) or settings.DJANGO_ENV != "test"
+                or request.purpose != "REGISTER" or user_id is not None or state != "OPEN"):
+            raise PermissionDenied
+        return verify(request_id=request_id, session_id=session_id, code=code)
     return True
 
 

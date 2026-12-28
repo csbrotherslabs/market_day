@@ -1,0 +1,90 @@
+{% extends "testing_center/shell.html" %}
+{% block nav %}
+<nav><a href="/uat/session/">← My tests</a><a href="#feedback">Report an issue</a></nav>
+<form method="post" action="/uat/leave/">{% csrf_token %}<button>Sign out</button></form>
+{% endblock %}
+{% block main %}
+<div class="row"><b>{{ trial.round.campaign }} · {{ seat }}</b><span class="tag">Mock payments & messages</span></div>
+<h1>{{ trial.market.name }}</h1>
+<p>Accra · Synthetic goods only. Use test data throughout. No purchases or messages leave this sandbox.</p>
+<div class="hero">
+{% if active %}YOUR TURN{% elif turn %}WAITING FOR {{ turn|upper }}{% else %}REVIEW{% endif %}
+<h2>{{ title }}</h2>
+{% if not active and turn %}Keep this page open for the next handoff.{% endif %}
+</div>
+<p id="change" hidden role="status">New activity. Save a copy of any unsent notes before you <a href="./">refresh the market</a>.</p>
+{% if active %}
+{% if phase == 'shop' or phase == 'store' %}
+<div class="row"><h2>Ama’s fresh produce</h2><a href="#next">Continue ↓</a></div>
+<form method="get"><label>Find produce<input name="q" value="{{ query }}" maxlength="60" type="search" placeholder="Try okra"></label>
+<button>Search</button> <a href="./">Show all</a></form>
+<div class="cards">
+{% for product in products %}
+<article>{% if product.preview %}<img width="128" height="128" alt="" src="data:image/webp;base64,{{ product.preview }}">{% else %}<small>MAKOLA · VEGETABLES</small>{% endif %}<h3>{{ product.name }}</h3>
+<p>GH₵ {{ product.price }} / kg · {{ product.available_qty|floatformat:"-3" }} kg available</p>
+<form method="post">{% csrf_token %}
+<input type="hidden" name="revision" value="{{ trial.revision }}">
+<input type="hidden" name="item" value="{{ product.pk }}">
+{% if phase == 'store' %}
+<label>Price per kg (GH₵)<input name="price" value="{{ product.price }}" required type="number" min=".01" step=".01"></label>
+<label>Stock (kg)<input name="stock" value="{{ product.available_qty }}" required type="number" min="0" step=".001"></label>
+<button name="action" value="price">Save changes</button>
+{% else %}
+<label>Quantity ({{ product.rule.increment }} kg steps)<input type="number" required step="{{ product.rule.increment }}" min="{{ product.rule.minimum }}" max="{{ product.available_qty }}" name="qty" value="{{ product.quantity|default:'1' }}"></label>
+<div class="buttons"><button class="primary" name="action" value="update" {% if product.available_qty < product.rule.minimum %}disabled{% endif %}>{% if product.quantity %}Update{% else %}Add to basket{% endif %}</button>
+{% if product.quantity %}<button name="action" value="remove" formnovalidate>Remove</button>{% endif %}</div>
+{% endif %}</form></article>
+{% empty %}<p>No produce matched your search.</p>{% endfor %}</div>
+{% endif %}
+{% if lines %}<section><h2>Basket · Blue kiosk</h2>
+{% for line in lines %}<p class="row">{{ line.product.name }} · {{ line.qty }} kg <strong>GH₵ {{ line.line_total }}</strong></p>{% endfor %}
+<p>Delivery GH₵ {{ fee }}</p><strong>Total GH₵ {{ total }}</strong></section>{% endif %}
+{% endif %}
+<div class="grid"><section id="next">
+{% if trial.order %}
+<h2>Order #{{ trial.order.pk }}</h2><p>{{ trial.order.get_status_display }} · Blue kiosk</p>
+{% for line in trial.order.items.all %}<p class="row">{{ line.product.name }} · {{ line.qty_requested|floatformat:"-3" }} kg <b>GH₵ {{ line.line_total }}</b></p>{% endfor %}
+<p>Delivery GH₵ {{ trial.order.delivery_fee }}</p><h3>Total GH₵ {{ trial.order.total }}</h3>
+{% if trial.data.receipt %}<p>Verified receipt GH₵ {{ trial.data.receipt }}</p>{% endif %}
+{% if trial.data.residual %}<p>Outside reimbursement · GH₵ {{ trial.data.residual }} held for commercial review. Matching a statement does not clear this balance.</p>{% endif %}
+{% if trial.data.results %}<p>Statement · {{ trial.data.results|join:", " }}</p>{% endif %}
+{% if trial.data.alternative %}<p>Replace {{ trial.data.quantity }} kg of {{ trial.data.original }} with {{ trial.data.alternative }} at GH₵ {{ trial.data.alternative_price }}/kg? Both responses hold the original for review.</p>{% endif %}
+{% if trial.data.case %}<p>Quality concern reported. {% if phase != "support" and phase != "resolve" %}Inspection checked. Synthetic concern resolved.{% endif %}</p>{% endif %}
+{% else %}<h2>Before checkout</h2><p>Use the test delivery pin at Blue kiosk, Makola. The order will appear here.</p>{% endif %}
+{% if seat == "qa" and trial.data.seal %}<p>Give this test seal to the assigned driver · <strong>{{ trial.data.seal }}</strong></p>{% endif %}
+{% if active %}
+<form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ trial.revision }}">
+{% if phase == "pay" %}<label>Mock network<select name="network"><option>MTN</option><option>TELECEL</option><option>AT</option></select></label>{% endif %}
+{% if phase == "inspect" or phase == "deliver" or phase == "finish" %}<label><input type="checkbox" name="verified" value="yes" required> I checked the goods and confirmed the handoff.</label>{% endif %}
+
+{% if phase == "pickup" or phase == "backup" %}<label>Seal from QA<input required name="seal" autocomplete="off"></label>{% endif %}
+<div class="buttons"><button class="primary" name="action" value="advance" {% if phase == "shop" and not lines %}disabled{% endif %}>{{ label }}</button>
+{% if "unavailable" in extra %}<button name="action" value="unavailable" formnovalidate>Unavailable · Offer to backup driver</button>{% endif %}
+{% if "edit" in extra %}<button name="action" value="edit">Edit basket</button>{% endif %}
+{% if "cancel" in extra %}<button name="action" value="cancel">Cancel and request refund</button>{% endif %}
+{% if "short" in extra %}<button name="action" value="short">Report first item unavailable</button>{% endif %}
+{% if "decline" in extra %}<button name="action" value="decline">Decline substitution</button>{% endif %}
+{% if "dispute" in extra %}<button name="action" value="dispute">Report quality concern</button>{% endif %}
+</div></form>
+{% endif %}
+</section>
+<section id="feedback"><h2>Tell the team</h2>
+<form id="report" data-market="yes" enctype="multipart/form-data" method="post">{% csrf_token %}
+<input type="hidden" name="revision" value="{{ trial.revision }}">
+<label>What did you try, expect and see?<textarea required maxlength="600" rows="4" name="note"></textarea></label>
+<details id="proof"><summary>Attach a private screenshot</summary>{% include "testing_center/capture.html" %}</details>
+<button name="action" value="feedback">Send feedback</button>
+<details><summary>Critical incident</summary><p>This stops access for everyone.</p><button class="danger" name="action" value="critical">Report P0 and stop testing</button></details>
+</form>
+{% for e in reports %}<article>{{ e.note }}{% include "testing_center/image.html" with o=e %}</article>{% endfor %}
+</section></div>
+<script nonce="{{ nonce }}">
+setInterval(async()=>{
+ try {
+  const r=await fetch('?pulse=1',{cache:'no-store'});
+  if(!r.ok){location.replace('/uat/session/');return}
+  if((await r.json()).revision!=={{ trial.revision }})document.getElementById('change').hidden=false;
+ } catch {document.getElementById('change').hidden=false}
+},15000);
+</script>
+{% endblock %}

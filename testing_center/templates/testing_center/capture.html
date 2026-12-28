@@ -1,0 +1,98 @@
+<p>Paste a screenshot or choose a PNG or JPEG up to 8 MB. Hide all names, numbers and codes before sending.</p>
+<input type="file" id="pick" accept="image/png,image/jpeg" aria-label="Choose screenshot">
+<div id="tools" hidden>
+<label>Drag across the preview to edit<select id="tool"><option>Redact</option><option>Circle</option><option>Arrow</option><option>Crop</option></select></label>
+<canvas id="preview" aria-label="Screenshot preview"></canvas>
+<div class="buttons"><button type="button" id="undo">Undo</button><button type="button" id="remove">Remove</button></div>
+<label><input type="checkbox" name="reviewed" value="yes"> I reviewed this screenshot for private information.</label>
+</div>
+<script nonce="{{ nonce }}">
+(() => {
+const el=id=>document.getElementById(id), c=el('preview'), ctx=c.getContext('2d',{willReadFrequently:true}),
+ form=el('report')||c.closest('form'), tools=el('tools'), reviewed=form.elements.reviewed;
+let point, prior, busy=false;
+function reset(){tools.hidden=true;reviewed.checked=false;prior=null;point=null;el('pick').value='';c.width=c.height=1}
+async function load(f){
+ if(!f||busy)return;
+ reset();busy=true;
+ try{
+ if(f.size>8388608||!['image/png','image/jpeg'].includes(f.type))throw Error();
+ const image=await createImageBitmap(f);
+ const scale=Math.min(1,1600/image.width,1600/image.height,Math.sqrt(1048576/(image.width*image.height)));
+ c.width=Math.max(1,Math.floor(image.width*scale));c.height=Math.max(1,Math.floor(image.height*scale));
+ ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(image,0,0,c.width,c.height);image.close();
+ el('proof').open=true;tools.hidden=false;
+ }catch{reset();alert('Choose a readable PNG or JPEG under 8 MB.')}finally{busy=false}
+}
+el('pick').onchange=e=>load(e.target.files[0]);
+document.addEventListener('paste',e=>{if(e.clipboardData.files.length){e.preventDefault();load(e.clipboardData.files[0])}});
+el('remove').onclick=reset;
+el('undo').onclick=()=>{if(prior){c.width=prior.width;c.height=prior.height;ctx.putImageData(prior,0,0);prior=null;reviewed.checked=false}};
+function coords(e){
+ const r=c.getBoundingClientRect();
+ return [Math.round(Math.max(0,Math.min(c.width,(e.clientX-r.left)*c.width/r.width))),Math.round(Math.max(0,Math.min(c.height,(e.clientY-r.top)*c.height/r.height)))];
+}
+c.onpointerdown=e=>{point=coords(e);c.setPointerCapture(e.pointerId);reviewed.checked=false};
+c.onpointercancel=()=>point=null;
+c.onpointerup=e=>{
+ if(!point)return;
+ const [x,y]=point,[a,b]=coords(e);point=null;
+ const l=Math.min(x,a),t=Math.min(y,b),w=Math.abs(x-a),h=Math.abs(y-b);
+ if(Math.max(w,h)<3)return;
+ prior=ctx.getImageData(0,0,c.width,c.height);
+ ctx.strokeStyle='#e33228';ctx.lineWidth=Math.max(3,c.width/220);ctx.beginPath();
+ switch(el('tool').value){
+ case 'Crop':if(w&&h){const area=ctx.getImageData(l,t,w,h);c.width=w;c.height=h;ctx.putImageData(area,0,0)}break;
+ case 'Redact':ctx.fillStyle='#111';ctx.fillRect(l,t,w,h);break;
+ case 'Circle':ctx.ellipse(l+w/2,t+h/2,w/2,h/2,0,0,Math.PI*2);ctx.stroke();break;
+ case 'Arrow':{const rad=Math.atan2(b-y,a-x);ctx.moveTo(x,y);ctx.lineTo(a,b);
+ for(const d of [-.5,.5]){ctx.moveTo(a,b);ctx.lineTo(a-18*Math.cos(rad+d),b-18*Math.sin(rad+d))}ctx.stroke()}
+ }
+};
+form.addEventListener('formdata',e=>{
+ if(tools.hidden||!reviewed.checked)return;
+ const rgba=ctx.getImageData(0,0,c.width,c.height).data;
+ const pixels=new Uint8Array(8+c.width*c.height*3),header=new DataView(pixels.buffer);
+ header.setUint32(0,c.width);header.setUint32(4,c.height);
+ for(let i=0,j=8;i<rgba.length;i+=4){pixels[j++]=rgba[i];pixels[j++]=rgba[i+1];pixels[j++]=rgba[i+2]}
+ e.formData.set('pixels',new Blob([pixels]),'reviewed.rgb');
+});
+if(form.dataset.market){
+ form.addEventListener('submit',e=>{
+  if(busy||(!tools.hidden&&!reviewed.checked)){e.preventDefault();el('proof').open=true;reviewed.focus()}
+ });
+ return;
+}
+let timer, saving=false;
+const note=form.elements.note,saved=()=>el('saved');
+async function save(){
+ if(saving){timer=setTimeout(save,500);return}
+ const text=note.value;
+ const payload=new URLSearchParams({action:'draft',note:text,version:form.elements.version.value,csrfmiddlewaretoken:form.elements.csrfmiddlewaretoken.value});
+ saving=true;
+ try{
+ const r=await fetch(location.pathname,{method:'POST',body:payload});
+ if(!r.ok)throw Error();
+ const data=await r.json();
+ document.querySelectorAll('input[name=version]').forEach(i=>i.value=data.version);
+ saved().textContent=note.value===text?'Draft saved · screenshots attach on submission':'Saving…';
+ }catch{saved().textContent='Draft not saved. Copy your note and reload.'}finally{saving=false}
+}
+document.addEventListener('DOMContentLoaded',()=>{
+ note.oninput=()=>{clearTimeout(timer);saved().textContent='Saving…';timer=setTimeout(save,800)};
+ document.addEventListener('submit',e=>{
+ if(saving||busy){e.preventDefault();alert('Please wait for saving to finish.');return}
+ if(e.target.id==='exercise'){
+   if(!tools.hidden){e.preventDefault();alert('Remove the screenshot before changing the simulation. Attach it again before submitting your result.');return}
+   clearTimeout(timer);
+   const draft=document.createElement('input');draft.type='hidden';draft.name='draft';draft.value=note.value;e.target.append(draft);
+ }
+ if(e.target!==form)return;
+ if(!tools.hidden&&!reviewed.checked){e.preventDefault();el('proof').open=true;reviewed.focus();return}
+ if(e.submitter.value!=='passed'&&!note.value.trim()){e.preventDefault();note.focus();return}
+ if(e.submitter.value==='passed'&&form.elements.rating&&!form.elements.rating.value){e.preventDefault();form.elements.rating.focus();return}
+ clearTimeout(timer);
+ });
+});
+})();
+</script>

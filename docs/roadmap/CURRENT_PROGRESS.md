@@ -726,3 +726,181 @@ Founder accepted MD13 development at fa1136c. Started feature/md14-ghana-pilot-r
 Documentation only. Local relative links and risk coverage checked with Python,
 plus git diff --cached --check. No runtime tests or CI. Last known manual
 acceptance 0/15. Next is supervised T01. All MD13 release holds remain active.
+
+## MD14 A.1 · Local Testing Center foundation
+
+Branch feature/md14-batch-a-collaborative-testing-center from dev b35305d (PR 28).
+[Runbook](../architecture/MD14_UAT.md) covers private Compose services, launcher,
+closed web surface and worker verification. Python 3.12, pip check and 4/4
+python -m unittest test_uat_launcher passed. Disposable PostgreSQL 16.2 and Redis
+6.2.14 processes passed check, fresh migrations through 0059, repeat migration,
+web health and verify with a real solo worker. Compose YAML and loopback ports
+checked. Docker Desktop, Redis 7 container and Windows startup unverified.
+No full CI, merge, tunneling, real providers or admission. Pillow and target
+PostGIS gates remain. Founder acceptance 0/15. Next A.2 tester access controls.
+
+### MD14 A.1 · Windows web launcher follow-up
+
+On b3f663a Windows showed the core runserver parser rejecting --nostatic.
+Removed the optional staticfiles flag. Debug remains off and the only URL
+is loopback health. Django 5.2.20 on Linux passed python -m unittest
+test_uat_launcher (5/5 including core parser and static path denial), repeat
+migration, web health and python uat.py verify with the isolated worker.
+Windows rerun pending. Use the same activated interpreter in each terminal.
+
+## MD14 A.1 closed · A.2 local access
+
+feature/md14-batch-a-collaborative-testing-center from fe29b5c. Founder Windows
+evidence confirms worker round trip, three loopback listeners, healthy containers,
+six expected 404s, directories and launcher 5/5. Health JSON confirmed in the
+isolated engineering run. Local untracked catalog excluded.
+
+A.2.1–10 covers tester identity and membership, one-time local links, expiry
+and revocation, synthetic onboarding, sessions, role assignment, suspension
+and reactivation, emergency stop, append-only events and regression. See the
+[operator guide](../architecture/MD14_UAT.md). Django 5.2.20, PostgreSQL 16.2:
+12/12 testing_center.acceptance including simultaneous redemption, 5/5 launcher,
+migration drift clean, worker verify and health passed. Chromium 158 at 1440
+and 320 passed after correcting same-origin CSRF submission. Windows A.2 rerun
+pending. No CI or merge. Access closed. No live providers or external invites.
+Pillow and target PostGIS remain mandatory. Founder scenarios 0/15. Next A.3.
+
+## MD14 A.3 · Local founder dashboard
+
+Same feature branch from c8b83f2. Founder requested a shorter manual walkthrough.
+A.2 Windows evidence includes onboarding, rejection, alias correction, revocation,
+suspension and reactivation. Expiry and remaining manual checks stay unconfirmed.
+[Dashboard guide](../architecture/MD14_UAT.md). UAT-only migration 0003.
+PostgreSQL testing_center.acceptance 15/15, launcher 5/5. Chromium passed
+operator login, suspension, stop and layout widths 1440/390/320. Darkened
+mobile overlay after inspection. Synthetic only, no external access, merge or
+full CI. Pillow and target PostGIS remain gates. Next A.4 tester workspace.
+
+## MD14 A.4–A.9 · Consolidated Testing Center
+
+Branch feature/md14-batch-a-collaborative-testing-center from 79da470.
+[Campaign operator guide](../architecture/MD14_UAT.md). Added tester queues,
+15 seven-step scripts, private annotated evidence, simulated providers, scoped
+handoffs and campaign reporting with defect/retest history. UAT migrations
+0004–0005. No live provider, remote enrollments, production or dev changes.
+
+Disposable local PostgreSQL 16, admission closed before cloning. 23/23 across
+testing_center.acceptance and testing_center.batch_tests, including all 105
+steps, scoped uploads, role separation, stale writes, OTP retry and workbook
+checks. Launcher 5/5 and pip check passed. Chromium at 1440, 390 and 320 px
+verified assignment, autosave, screenshot, defect, retest and mock OTP flows.
+Browser session ended with local gate stopped. No external testers or actual
+marketplace transactions. A.10 retains full CI, manual review, prior A.2 gaps,
+physical device coverage and independent operational gates. Pillow and target
+PostGIS remain release blockers. No merge.
+
+## MD14 A.10 and B · Controlled collaborative acceptance
+
+Founder approved A as development-complete at c31072b. CI run 52254748680
+passed 905 functional and 31 browser tests. Pillow failed audit. PostGIS
+passed only in the CI fixture. Human sign-off remains outstanding.
+
+B adds a local ten-person roster, sequential assignment and immutable founder
+decisions with export on a single build. See the [operator guide](../architecture/MD14_UAT.md).
+UAT-only migration 0006. Disposable PostgreSQL checks passed 26/26 including
+105 scripted steps, replay, separation, hold, build mismatch and decision
+protection. Launcher 5/5. No migration drift. Synthetic decisions are test
+fixtures only. No participant admission or human outcomes recorded here.
+Keep external access closed and providers mocked. Preserve dependency, target
+PostGIS, field and operations gates. No merge or deployment.
+
+## MD14 C · Secure remote tester access and field testing
+
+Founder approved B as development-complete at ffb12e0. C adds UAT-only
+migration 0007, a separate private-ingress listener on loopback 8015,
+campaign scoping, expiring field admission, withdrawal, field and global
+stop controls, and offline status. See the [field procedure](../architecture/MD14_UAT.md).
+
+Disposable PostgreSQL 16 checks passed 36/36 across access, batch and field
+tests. Launcher passed 5/5. No UAT migration drift. Chromium at 320, 390,
+768 and 1440 px passed sign-in, layout and offline/reconnect checks via a
+local HTTPS simulator mapping Host and Origin. Withdrawal and sign-out
+exercised. Field and local gates stopped. No live ingress or tester outreach.
+
+Real private ingress qualification, physical Android/iOS, assistive technology,
+weak-network and shared-device trials, landmark validation and founder evidence
+remain pending. Preserve Pillow and target PostGIS gates, mocked providers
+and draft status. No merge or deployment.
+
+## MD14 D · Operations, incident management and recovery
+
+Founder approved C as development-complete at 9176d0f. D adds operator
+monitoring, duty aliases, P0 containment, incident holds, append-only
+transitions, independent reviewer alias checks, screenshot digests and an
+encrypted UAT backup and recovery drill. UAT-only migrations 0008 and 0009.
+See the [operator procedure](../architecture/MD14_UAT.md).
+
+Disposable PostgreSQL 16 passed 45/45 Testing Center tests and 5/5 launcher
+checks. No migration drift. Isolated Redis and Celery rehearsal detected
+broker loss and absent worker separately, then passed the mock round trip.
+A new synthetic same-host drill restored 162 tables, 2,013 objects and one
+screenshot in 591 ms. Rejected same-size source corruption, altered archive
+content, wrong key, mismatched digest, same reviewer and populated target.
+No real participant data, external access, live provider, promotion or merge.
+
+These are fixture results. Real staff assignment, timed escalation, off-host
+custody, independent key restoration, recovery objectives and field evidence
+remain pending. Maintain Pillow and target PostGIS release gates.
+
+## MD14 E · Provider and commercial review
+
+Founder approved D as development-complete at 92a1287. The [R13 desk review](../architecture/MD14_PROVIDER_REVIEW.md)
+covers Ghana PSPs, messaging, Mapbox, privacy, accounting and cost sensitivity.
+The local founder overview and `python uat.py review` show mock checks and
+illustrative costs only. No fee policy, adapter, schema or provider activation
+changed. Hubtel placeholders and conflicting Flutterwave fees excluded.
+Disposable PostgreSQL tests passed 51/51 across the five Testing Center
+suites. Launcher 5/5. All nine reviews pending written evidence. No external
+admission, spend, release or merge. Retain Pillow and target PostGIS gates.
+
+## MD14 F · Isolated marketplace for supervised testers
+
+Founder approved E as development-complete at 48659a5. The revised
+[marketplace exercise](../architecture/MD14_UAT.md#f--marketplace-rehearsal)
+uses dedicated tester screens and real application services. Each controlled
+round has one synthetic buyer, one stall, six products, a fixed delivery pin
+and one order shared across ten seats. Fixture OTP, receipt and delivery
+proof, secondary operational actors and mock providers remain isolated.
+Marketplace activity and private feedback do not count as guided acceptance.
+
+Disposable PostgreSQL 16 with migrations through 0011 passed 61 Testing
+Center tests, five launcher tests and integrated MD1–MD9 structural checks
+with mocks. The 19 OTP and MD13 journey tests passed separately using
+ordinary project settings after UAT URL restrictions and history guards
+prevented running those suites under the UAT profile. No migration drift.
+Chromium exercised the shared order with 375 px and 1280 px views, a
+fractional purchase, QA, delivery, support and statement matching. Refund,
+shortage, alternate driver, access boundaries and emergency stop have
+automated coverage. The GH₵15 delivery balance stays unallocated for review.
+
+The strict complete-image run failed with six unapproved catalog images.
+The checkout does not include the reviewed local image library. No automatic
+image approvals. Retain Pillow and target PostGIS gates. Physical device
+and participant evidence, T16–T20 drills and Batch G qualification remain
+open. No external admission, live activation, deployment or merge.
+
+## MD14 G · Consolidated qualification and real-user testing readiness
+
+Founder approved Batch F as development-complete at 9e76984. The
+[decision sheet](../architecture/MD14_QUALIFICATION.md) applies to the
+candidate on feature/md14-batch-a-collaborative-testing-center. The new
+read-only operator command is `python uat.py readiness ID`.
+
+Local pre-push `python -u -m scripts.md14_qualification` on disposable Linux,
+Python 3.12, PostgreSQL 16, Redis and Chromium passed 5 launcher and 62 UAT
+tests with clean migrations and no drift. The ten-seat order exercise checked
+private screenshot access, P0 containment, revoked sessions, the worker and
+integrated MD1–MD9 structural integrity under mocks. The isolated restore
+compared 164 tables, 2,044 objects and one image, with no promotion. The
+fixture retained GH₵15 for review and six missing image approvals. No
+human acceptance is inferred. Check the candidate SHA in PR #29 for the
+consolidated CI results including unfiltered audit and spatial checks.
+
+External access remains on hold. Retain Pillow and target PostGIS gates.
+Require independent review, physical and staffed drills, founder decisions
+and separate admission approval. No deployment, live activation or merge.

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Market Day · Testing Center</title>
+<style nonce="{{ nonce }}">
+*{box-sizing:border-box}body{margin:0;font:1rem/1.48 system-ui,sans-serif;background:#f7f8f4;color:#11392e}
+header,.row,nav,.buttons{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{background:#053b31;color:white;padding:14px 4%}header b{font-size:1.2rem}
+main{margin:auto;max-width:1340px;padding:24px 4% 120px}h1,h2,h3,p{margin:8px 0}h1,h2{letter-spacing:-.035em;line-height:1.14}h1{font-size:clamp(1.9rem,4vw,2.65rem)}h2{font-size:1.45rem}
+p,small{color:#476158}small{display:block}
+nav a,button,a.btn,select,input,textarea{font:inherit;min-height:44px;color:#075642;border-radius:10px;border:1px solid #b9d1c6;padding:10px 14px;background:white;max-width:100%}
+nav a,button,a.btn{font-weight:650;cursor:pointer;text-decoration:none}nav a{background:transparent;color:white;border:0}
+nav a:hover,a.btn:hover,button:hover{background:#e0faef;color:#004937}
+.primary,.primary:visited{color:white;background:#006848;border-color:#006848}
+.primary:hover{background:#084b38;color:white}
+button:disabled{opacity:.6;cursor:wait}.danger{background:#fff2ef;color:#9a3327}
+label{display:block;font-weight:600;margin:14px 0 6px}input:not([type=checkbox]),textarea,select{width:100%;display:block;font-weight:400;margin-top:5px}
+input[type=checkbox]{min-height:auto;width:19px;height:19px;vertical-align:middle;accent-color:#04694a}
+a{color:#006748}summary{cursor:pointer;font-weight:700;padding:10px 0}
+.grid,.cards{display:grid;grid-template-columns:1.3fr 1fr;gap:18px;margin:18px 0;align-items:start}
+.cards{grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr))}
+section,article,.hero{border:1px solid #dce5de;min-width:0;overflow-wrap:anywhere;border-radius:17px;padding:clamp(16px,2vw,26px);background:white;box-shadow:0 3px 12px #00382a04}
+.hero{background:linear-gradient(100deg,#04362dfc 10%,#044033 40%,#073c3244 100%),url('data:image/webp;base64,{{ banner }}') center/cover,#073c32;color:white;margin-top:18px}
+.hero h2{font-size:1.95rem;margin:14px 0}.hero a.btn{display:inline-block;background:#81f5bd;color:#073629}
+.line{padding:14px 0;border-bottom:1px solid #e2ebe7;overflow-wrap:anywhere}.buttons{justify-content:flex-start;margin-top:14px}
+.tag,em{display:inline-block;padding:5px 10px;border-radius:20px;background:#e1f5eb;color:#0b6146;font:650 .87rem system-ui}
+em{background:#ffe5ae;color:#613b00}.box{padding:14px;background:#e4f7ec;color:#134d37;border-radius:12px;margin:14px 0}
+.note{white-space:pre-wrap;overflow-wrap:anywhere}.big{font-size:1.85rem;display:block}
+progress{display:block;width:100%;height:13px;accent-color:#04966b;margin:10px 0}
+details{margin:8px 0}img,canvas{max-width:100%;height:auto;border-radius:8px}canvas{touch-action:none}
+[hidden]{display:none!important}:focus-visible{outline:3px solid #d97706;outline-offset:3px}
+.map{background:repeating-linear-gradient(35deg,#e3eee2 0 25px,#fff 26px 32px,#eaf1ea 33px 68px);border-radius:14px;padding:20px;text-align:center;color:#04362d}
+.map b{background:white;border:2px solid #087353;display:inline-block;border-radius:24px;padding:8px}.map i{display:block;background:#087353;width:4px;height:28px;margin:auto}
+@media(max-width:820px){.grid{grid-template-columns:1fr}.hero{box-shadow:inset 0 0 0 200px #00362755}nav{order:3;width:100%;justify-content:flex-start}nav a{padding:8px}.buttons>*{flex-grow:1;text-align:center}header b{font-size:1rem}}
+@media screen and (min-width:1000px){
+body{padding-left:222px}header{position:fixed;inset:0 auto 0 0;width:222px;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:32px 18px;gap:22px}
+header b{padding:0 12px}nav{flex-direction:column;align-items:stretch}nav a{background:#ffffff0a}
+nav a:first-child{background:#087959}header em{margin-top:auto;text-align:center}header form button{width:100%}
+}
+@media screen and (max-width:999px){
+header{gap:5px;padding:10px 4%}header b{font-size:1rem}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:10;display:flex;flex-wrap:nowrap;padding:6px 2% calc(6px + env(safe-area-inset-bottom));background:white;box-shadow:0 -4px 18px #0a392d14;gap:0}
+nav a{flex:1;padding:10px 2px;text-align:center;font-size:.82rem;color:#07513f}nav a:first-child{background:#dbf7e9}
+header em{font-size:.75rem}html{scroll-padding-bottom:90px}
+}
+.hero{background-size:cover,150% auto;background-position:center,100% 55%;background-repeat:no-repeat}
+@media(max-width:650px){.hero{background-size:cover,auto 180%;background-position:center,100% 62%}}
+@media print{header,form,button,nav,.noprint{display:none!important}.grid,.cards{display:block}body{background:white}section,article,.line{box-shadow:none;break-inside:avoid}details>*{display:block}}
+</style>
+<header><b>Market Day · Testing Center</b>{% block nav %}{% endblock %}<em>{% if field %}Field test · Mock{% else %}Local sandbox{% endif %}</em></header>
+<main>{% block main %}{% endblock %}</main></html>
