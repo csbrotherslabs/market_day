@@ -62,6 +62,18 @@ if(token){
 <p>Admission and evidence removal locked pending independent review.</p></div>
 {% else %}<p>No active incident</p>{% endif %}
 <small>{{ ops.retained_images }} retained screenshots · Last backup {{ ops.last_backup|default:"pending" }} · Last verified drill {{ ops.last_verified|default:"pending" }}</small></section>
+<section><details><summary>Ghana provider review · {{ commercial.reviews|length }} pending</summary>
+<p><strong>Live use and spending blocked</strong> · {{ commercial.reviewed }}</p>
+{% if not commercial.mock_configuration %}<p role="alert">Mock configuration check failed. Stop testing and review the operator console.</p>{% endif %}
+<h2>Payment cost comparison</h2>
+<p>Paystack illustration · 100 mobile money orders of GHS 100 each. Each column includes collection fees. Choose one payout route for comparison.</p>
+<div class="grid">{% for row in commercial.scenarios %}
+<article><b>{{ row.transfers }} transfers</b><p>Wallet · GHS {{ row.wallet }}</p><p>Bank · GHS {{ row.bank }}</p></article>
+{% endfor %}</div>
+<p>Commercial terms remain unconfirmed. Messaging, maps, tax and operating expenses are excluded. Margin is unknown.</p>
+{% for item in commercial.reviews %}<div class="row"><b>{{ item.area }}</b><small>{{ item.owner }}</small></div>
+<p>{{ item.required }}</p>{% endfor %}
+</details></section>
 <div class="stats">
 <article><b>{{ total }}</b>Testers</article><article><b>{{ enrolled }}</b>Enrolled &amp; enabled</article>
 <article><b>{{ pending }}</b>Pending links</article><article><b>{{ suspended }}</b>Suspended</article></div>

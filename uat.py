@@ -62,7 +62,7 @@ def command(action, access=()):
         return [sys.executable, "-m", "celery", "-A", "marketflow_project", "worker",
                 "--pool=solo", "--concurrency=1", "--queues=marketday_uat",
                 "--hostname=md14@%h", "--without-gossip", "--without-mingle"], env
-    args = {"access": ["uat_access", *access], "check": ["check"], "migrate": ["migrate", "--noinput"],
+    args = {"review": ["uat_review"], "access": ["uat_access", *access], "check": ["check"], "migrate": ["migrate", "--noinput"],
             "web": ["runserver", "127.0.0.1:8014", "--noreload"],
             "verify": ["md14_verify"]}[action]
     return [sys.executable, "manage.py", *args], env
@@ -70,7 +70,7 @@ def command(action, access=()):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices="init up stop check migrate web worker verify access field ops".split())
+    parser.add_argument("action", choices="init up stop check migrate web worker verify access field ops review".split())
     parser.add_argument("control", nargs="*")
     options = parser.parse_args()
     action = options.action
