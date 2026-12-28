@@ -4,6 +4,8 @@ from django.db import models
 
 
 class Gate(models.Model):
+    primary = models.CharField(max_length=24, blank=True)
+    backup = models.CharField(max_length=24, blank=True)
     field_id = models.UUIDField(null=True)
     field_host = models.CharField(max_length=253, blank=True)
     field_until = models.DateTimeField(null=True)
@@ -159,6 +161,7 @@ class Change(models.Model):
 
 
 class Evidence(models.Model):
+    digest = models.CharField(max_length=64, blank=True)
     observation = models.OneToOneField(
         Observation, on_delete=models.PROTECT, related_name="image"
     )
@@ -178,3 +181,24 @@ class FounderDecision(models.Model):
     verdict = models.CharField(max_length=8, choices=[("accept", "Accept"), ("hold", "Hold")])
     reason = models.CharField(max_length=600)
     created = models.DateTimeField(auto_now_add=True)
+
+
+class IncidentEntry(models.Model):
+    incident = models.UUIDField(db_index=True)
+    at = models.DateTimeField(auto_now_add=True)
+    action = models.CharField(max_length=16)
+    priority = models.CharField(max_length=2)
+    primary = models.CharField(max_length=24)
+    backup = models.CharField(max_length=24)
+    actor = models.CharField(max_length=24)
+    reference = models.CharField(max_length=48)
+
+
+class Custody(models.Model):
+    at = models.DateTimeField(auto_now_add=True)
+    archive = models.UUIDField(db_index=True)
+    action = models.CharField(max_length=16)
+    actor = models.CharField(max_length=24)
+    digest = models.CharField(max_length=64)
+    images = models.PositiveIntegerField()
+    elapsed_ms = models.PositiveIntegerField()

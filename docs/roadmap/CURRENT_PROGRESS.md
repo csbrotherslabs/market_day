@@ -826,3 +826,23 @@ Real private ingress qualification, physical Android/iOS, assistive technology,
 weak-network and shared-device trials, landmark validation and founder evidence
 remain pending. Preserve Pillow and target PostGIS gates, mocked providers
 and draft status. No merge or deployment.
+
+## MD14 D · Operations, incident management and recovery
+
+Founder approved C as development-complete at 9176d0f. D adds operator
+monitoring, duty aliases, P0 containment, incident holds, append-only
+transitions, independent reviewer alias checks, screenshot digests and an
+encrypted UAT backup and recovery drill. UAT-only migrations 0008 and 0009.
+See the [operator procedure](../architecture/MD14_UAT.md).
+
+Disposable PostgreSQL 16 passed 45/45 Testing Center tests and 5/5 launcher
+checks. No migration drift. Isolated Redis and Celery rehearsal detected
+broker loss and absent worker separately, then passed the mock round trip.
+A new synthetic same-host drill restored 162 tables, 2,013 objects and one
+screenshot in 591 ms. Rejected same-size source corruption, altered archive
+content, wrong key, mismatched digest, same reviewer and populated target.
+No real participant data, external access, live provider, promotion or merge.
+
+These are fixture results. Real staff assignment, timed escalation, off-host
+custody, independent key restoration, recovery objectives and field evidence
+remain pending. Maintain Pillow and target PostGIS release gates.

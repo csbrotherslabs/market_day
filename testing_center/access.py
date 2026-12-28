@@ -40,7 +40,8 @@ def operate(action, alias=None, role=None):
         if action == "status":
             return f"Local access {'open' if gate.opened else 'closed'}, epoch {gate.generation}"
         if action == "open":
-            require(not gate.opened and not settings.MD13_EMERGENCY_STOP)
+            from .operations import active
+            require(not active() and not gate.opened and not settings.MD13_EMERGENCY_STOP)
             gate.opened = True
         else:
             from .field import clear

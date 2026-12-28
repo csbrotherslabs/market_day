@@ -55,6 +55,13 @@ if(token){
 <form method="post" action="/uat/founder/">{% csrf_token %}<button name="action" value="logout">Sign out</button></form></div></div>
 <div class="hero">FOUNDER REVIEW<h2>Local access {{ gate.opened|yesno:"open,closed" }}</h2>
 <span>{% if field_live %}Field campaign #{{ gate.field_campaign_id }} · until {{ gate.field_until|date:"H:i" }} GMT{% else %}Field access closed{% endif %}</span> · Epoch {{ gate.generation }}</div>
+<section><h2>Operations · Mock only</h2>
+<p>Primary · {{ ops.primary|default:"Unassigned" }}  Backup · {{ ops.backup|default:"Unassigned" }}</p>
+{% if ops.incident %}<div role="alert"><strong>{{ ops.priority }} · {{ ops.state }} · {{ ops.minutes }} min</strong>
+<p>{{ ops.reference }} · Event {{ ops.version }} · {% if ops.escalate %}Escalate to{% else %}Owner{% endif %} {{ ops.owner|default:"Unassigned" }}</p>
+<p>Admission and evidence removal locked pending independent review.</p></div>
+{% else %}<p>No active incident</p>{% endif %}
+<small>{{ ops.retained_images }} retained screenshots · Last backup {{ ops.last_backup|default:"pending" }} · Last verified drill {{ ops.last_verified|default:"pending" }}</small></section>
 <div class="stats">
 <article><b>{{ total }}</b>Testers</article><article><b>{{ enrolled }}</b>Enrolled &amp; enabled</article>
 <article><b>{{ pending }}</b>Pending links</article><article><b>{{ suspended }}</b>Suspended</article></div>

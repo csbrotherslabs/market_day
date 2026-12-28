@@ -12,6 +12,7 @@ from django.shortcuts import get_object_or_404, redirect
 from django.utils.timezone import now
 from django.views.decorators.http import require_http_methods, require_safe
 
+from . import operations
 from . import evidence as images
 from .access import current, locked, record, require
 from .dashboard import identity, banner
@@ -161,6 +162,8 @@ def submit(request, run, member, gate):
         )
         if run.state == "retest":
             defect = run.defects.get(state="retest")
+            if failed and data.get("severity") == "P0":
+                defect.severity = "P0"
             defect.state = "reopened" if failed else "verified"
             defect.save()
             run.state = "held"
@@ -186,6 +189,9 @@ def submit(request, run, member, gate):
     run.version += 1
     run.save()
     record(gate, f"{action} #{run.pk}", member, member.tester.alias)
+    if action in ("failed", "blocked") and defect.severity == "P0":
+        operations.contain("P0", f"defect-{defect.pk}")
+        return HttpResponse("Critical issue recorded. Testing stopped. Contact the operator.")
     return redirect(f"/uat/work/{run.pk}/")
 
 
@@ -332,6 +338,7 @@ def decide_round(post, session):
 def triage(post, campaign, action):
     issue = get_object_or_404(Defect, pk=num(post.get("issue")), run__campaign=campaign)
     run = issue.run
+    previous_severity = issue.severity
     if hasattr(campaign, "round"):
         require(run.build == build())
     require(
@@ -363,6 +370,8 @@ def triage(post, campaign, action):
         defect=issue, actor="Founder", state=issue.state, comment=comment
     )
     issue.save()
+    if action == "triage" and previous_severity != "P0" and issue.severity == "P0":
+        operations.contain("P0", f"defect-{issue.pk}")
     run.version += 1
     run.save()
     return run
@@ -492,6 +501,7 @@ def review(request):
     post = request.POST
     campaigns = Campaign.objects.order_by("-pk")
     if request.method == "POST" and post.get("action") == "create":
+        require(not operations.active())
         name = clean(post, "name", 72)
         require(not Campaign.objects.filter(name__iexact=name).exists())
         campaign = Campaign.objects.create(name=name)
@@ -505,7 +515,7 @@ def review(request):
     )
     session = getattr(campaign, "round", None)
     if request.method == "POST":
-        require(campaign and selected)
+        require(campaign and selected and not operations.active())
         if gate.field_id and campaign.pk == gate.field_campaign_id:
             require(post.get("action") != "assign")
         if session:

@@ -306,3 +306,104 @@ No field WebSocket, broker submission, GPS capture, provider call or offline
 submission queue is exposed. Use the tester-only HTTP routes. Run the Django
 labels testing_center.field_tests, testing_center.acceptance and
 testing_center.batch_tests on the disposable PostgreSQL fixture from A.2.
+
+## D · Operations, incident management and recovery
+
+This procedure applies to the isolated MD14 database. Keep local and field
+access closed during upgrades and recovery. Stop the old processes, run
+`python uat.py migrate` (0008 and 0009), then restart the UAT worker and web
+processes. Only the mock worker and operator console enable heartbeat telemetry.
+Preserve the MD13 operations guide for marketplace containment and reconciliation.
+
+### Before staffing a round
+
+- Record two different people and coverage hours in the private duty roster.
+  Run `python uat.py ops duty PRIMARY BACKUP` with distinct lowercase aliases
+  while admission is closed. Aliases record operator attestations. They do
+  not authenticate reviewers or contact anyone. No real names in Git.
+- Run `python uat.py verify` for the synthetic round trip and
+  `python uat.py ops monitor` for a point-in-time JSON sample. Check database,
+  migrations, mock configuration, pause, Redis, worker heartbeat, backlog,
+  communications, finance, support, staffing and open incidents. A heartbeat
+  can persist for 60 seconds. Repeat during the exercise. No unattended
+  monitor, external alerting, repair or commercial activity is configured.
+- Use `python uat.py ops status` for current state and `python uat.py ops history`
+  for the newest 50 incident entries with UTC timestamps. The local founder
+  overview includes the assigned leads, active incident and last recovery times.
+  An unstaffed or unhealthy sample is a reason to defer participant admission.
+
+### Incident log and escalation
+
+1. Use `python uat.py ops report P0 CASE-123` for unexpected access, exposure,
+   unexplained financial differences or loss of custody. Use P1 for a service
+   degradation. Use only short, opaque case references. Keep details, affected
+   records and evidence in the restricted case file. P0 tester reports and
+   escalation of defect severity to P0 trigger containment automatically.
+2. Recording either priority immediately stops both admission paths, rotates
+   the access epoch, invalidates tickets and prevents campaign mutations and
+   screenshot removal. One active incident represents the containment period.
+   Link further findings to the private case. In-flight transfers cannot be
+   recalled. Remove forwarding separately, stop consumers, preserve evidence
+   and reconcile in-flight work. If the DB or console fails, isolate the
+   upstream and stop web, field and worker processes immediately. Record
+   the actual detection and containment times separately.
+3. Escalate P0 immediately and unacknowledged P1 at 15 minutes. Confirm
+   containment by 30 minutes and record missed deadlines. Use the latest
+   returned numeric event version for each command. A stale version fails.
+
+       python uat.py ops ack VERSION PRIMARY ACK-123
+       python uat.py ops handoff VERSION BACKUP HANDOFF-123
+       python uat.py ops recovered VERSION BACKUP CHECK-123
+       python uat.py ops closed VERSION PRIMARY REVIEW-123
+
+4. Handoff is optional. The person holding the incident records recovery.
+   The other designated lead records closure after independently checking
+   the evidence, restoration, outstanding operations and disposition of every
+   discrepancy. If no duty roster existed, assign it before acknowledgement.
+   Closure leaves admission closed. Reopening requires an explicit operator
+   action after review. Defects still require their own retest and decision.
+   Never automatically retry a charge, settlement, message or transfer.
+
+### Encrypted recovery drill
+
+Use synthetic data only. Install matching PostgreSQL 16 client tools on PATH.
+Stop admission with `python uat.py access stop`, disconnect ingress, stop web
+and worker processes and quiesce all other database and filesystem writers.
+Retain the application configuration and keys separately under approved custody.
+
+1. Have the custodian supply an independent Fernet key through a private
+   terminal prompt. Never pass it in arguments, tickets or repository files.
+   Run `python uat.py ops backup PRIMARY`. Keep the returned archive UUID,
+   SHA-256 manifest digest, time, build SHA and custody references separately.
+   Preserve the entire encrypted directory under the operator home at
+   `.marketday-md14/recovery/UUID`. This covers the UAT database and retained
+   Testing Center screenshots. It excludes Redis, general media and app keys.
+   New screenshots are checked against their capture digest. Legacy images
+   without that baseline are counted separately and require manual review.
+   The synthetic drill supports a compressed database dump up to 128 MiB.
+2. For off-host qualification use an independently controlled, isolated copy
+   of the same build and UAT profile, with no ingress or consumers. Transfer
+   the sealed directory through approved private custody. Independently
+   confirm the expected digest and key. Never restore an untrusted dump.
+   The receiving console needs its own migrated, closed UAT control database.
+   A database administrator must provide an empty **marketday_uat_drill**
+   database on the isolated PostgreSQL instance with schema creation rights
+   for the restricted UAT role. Do not grant CREATEDB or superuser rights.
+3. Run `python uat.py ops drill BACKUP UUID DIGEST` as a different reviewer.
+   This checks the manifest, database and every retained image, reconstructs
+   screenshots in temporary storage and restores only to the fixed empty
+   drill database. Compare row digests, trigger functions, constraints,
+   indexes, sequences, file inventory and closed admission. The command
+   records success only after comparison. Never point services at the drill
+   database. Preserve failures privately and quarantine a populated target.
+   A fresh empty target is required for any repeat.
+4. Record reviewer, custody, actual recovery point, elapsed outage, final
+   independent reconciliation and disposal authorization. The drill reports
+   restore time only. Targets remain ≤15 minutes of loss and ≤60 minutes to
+   verified service. No automatic promotion, cleanup of the restored DB,
+   downgrade or application-key restoration occurs. Real off-host recovery,
+   independent key access and a staffed incident drill remain separate gates.
+
+Use the disposable database procedure from A.2 with the additional Django
+test label testing_center.operations_tests. Never run fixture tests against
+the active operator database.

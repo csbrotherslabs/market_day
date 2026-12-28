@@ -1,6 +1,7 @@
 """Accept only bounded opaque RGB planes. Never decode user image formats on the server."""
 
 import os
+from hashlib import sha256
 import secrets
 import struct
 import zlib
@@ -54,7 +55,7 @@ def path(name):
 def store(observation, data):
     name = secrets.token_hex(24) + ".png"
     item = Evidence.objects.create(
-        observation=observation, filename=name, size=len(data)
+        observation=observation, filename=name, size=len(data), digest=sha256(data).hexdigest()
     )
     with open(path(name), "xb", opener=lambda p, f: os.open(p, f, 0o600)) as stream:
         stream.write(data)

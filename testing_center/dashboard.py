@@ -14,7 +14,7 @@ from django.utils.timezone import now
 from django.views.decorators.http import require_http_methods
 
 from .access import locked, operate, record
-from . import field
+from . import field, operations
 from .models import Event, Membership, Ticket
 from .models import Run, Defect
 from .views import local, page
@@ -104,6 +104,7 @@ def overview(request):
         request,
         "founder",
         gate=gate,
+        ops=operations.summary(gate),
         field_live=field.live(gate),
         run_count=Run.objects.count(),
         defect_count=Defect.objects.exclude(state="closed").count(),

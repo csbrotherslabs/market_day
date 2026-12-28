@@ -88,14 +88,15 @@ def canonical(definition):
                   definition)
 
 
-def snapshot():
+def snapshot(database=None):
     """Compare every public table and operational trigger, index and constraint."""
+    db = connection if database is None else database
     tables = {}
-    with connection.cursor() as cur:
+    with db.cursor() as cur:
         cur.execute("SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY 1")
         for name, in cur.fetchall():
             digest = sha256()
-            with connection.chunked_cursor() as stream:
+            with db.chunked_cursor() as stream:
                 stream.execute(sql.SQL("SELECT row_to_json(t)::text FROM public.{} t ORDER BY 1")
                                .format(sql.Identifier(name)))
                 for row, in stream:
