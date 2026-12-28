@@ -42,3 +42,5 @@ SESSION_COOKIE_AGE = 3600
 SESSION_COOKIE_SAMESITE = CSRF_COOKIE_SAMESITE = "Strict"
 SECURE_REFERRER_POLICY = "same-origin"
 TEMPLATES[0]["OPTIONS"]["context_processors"].remove("core_app.context_processors.global_ui_context")
+DATA_UPLOAD_MAX_NUMBER_FILES = 1
+FILE_UPLOAD_MAX_MEMORY_SIZE = 3400000

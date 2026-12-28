@@ -1,4 +1,5 @@
 """Installed in the isolated UAT profile only. No marketplace identity links."""
+
 from django.db import models
 
 
@@ -8,7 +9,11 @@ class Gate(models.Model):
     generation = models.PositiveBigIntegerField(default=1)
 
     class Meta:
-        constraints = [models.CheckConstraint(condition=models.Q(pk=1), name="testing_gate_singleton")]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(pk=1), name="testing_gate_singleton"
+            )
+        ]
 
 
 class Tester(models.Model):
@@ -49,3 +54,109 @@ class Event(models.Model):
     subject = models.CharField(max_length=24)
     role = models.CharField(max_length=16)
     epoch = models.PositiveBigIntegerField()
+
+
+class Campaign(models.Model):
+    name = models.CharField(max_length=72, unique=True)
+    created = models.DateTimeField(auto_now_add=True)
+    archived = models.BooleanField(default=False)
+
+    def __str__(self):
+        return self.name
+
+
+class Run(models.Model):
+    campaign = models.ForeignKey(
+        Campaign, on_delete=models.PROTECT, related_name="runs"
+    )
+    code = models.CharField(max_length=3)
+    version = models.PositiveIntegerField(default=1)
+    position = models.PositiveSmallIntegerField(default=0)
+    state = models.CharField(max_length=16, default="ready")
+    started = models.DateTimeField(auto_now_add=True)
+    updated = models.DateTimeField(auto_now=True)
+    draft = models.CharField(max_length=1200, blank=True)
+    simulation = models.JSONField(default=dict)
+    feedback = models.CharField(max_length=600, blank=True)
+    rating = models.PositiveSmallIntegerField(null=True)
+    build = models.CharField(max_length=40)
+
+    @property
+    def script(self):
+        from .scenarios import SCRIPTS
+
+        return SCRIPTS[self.code]
+
+    @property
+    def step(self):
+        return (
+            self.script.steps[self.position]
+            if self.position < len(self.script.steps)
+            else None
+        )
+
+    @property
+    def progress(self):
+        return round(self.position * 100 / len(self.script.steps))
+
+
+class Assignment(models.Model):
+    run = models.ForeignKey(Run, on_delete=models.PROTECT, related_name="team")
+    member = models.ForeignKey(
+        Membership, on_delete=models.PROTECT, related_name="assignments"
+    )
+    seat = models.CharField(max_length=24)
+    role = models.CharField(max_length=16)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["run", "seat"], name="uat_seat"),
+            models.UniqueConstraint(fields=["run", "member"], name="uat_one_seat"),
+        ]
+
+
+class Observation(models.Model):
+    run = models.ForeignKey(Run, on_delete=models.PROTECT, related_name="results")
+    assignment = models.ForeignKey(Assignment, on_delete=models.PROTECT)
+    position = models.PositiveSmallIntegerField()
+    revision = models.PositiveIntegerField()
+    result = models.CharField(max_length=12)
+    note = models.CharField(max_length=1200, blank=True)
+    response = models.CharField(max_length=500, blank=True)
+    device = models.CharField(max_length=50)
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["run", "revision"], name="uat_submit_once")
+        ]
+
+    @property
+    def step(self):
+        return self.run.script.steps[self.position]
+
+
+class Defect(models.Model):
+    run = models.ForeignKey(Run, on_delete=models.PROTECT, related_name="defects")
+    initial = models.OneToOneField(Observation, on_delete=models.PROTECT)
+    severity = models.CharField(max_length=2)
+    state = models.CharField(max_length=16, default="reported")
+    owner = models.CharField(max_length=32, blank=True)
+    updated = models.DateTimeField(auto_now=True)
+
+
+class Change(models.Model):
+    defect = models.ForeignKey(Defect, on_delete=models.PROTECT, related_name="history")
+    state = models.CharField(max_length=16)
+    comment = models.CharField(max_length=600)
+    actor = models.CharField(max_length=32)
+    created = models.DateTimeField(auto_now_add=True)
+
+
+class Evidence(models.Model):
+    observation = models.OneToOneField(
+        Observation, on_delete=models.PROTECT, related_name="image"
+    )
+    filename = models.CharField(max_length=64, unique=True)
+    size = models.PositiveIntegerField()
+    removed = models.DateTimeField(null=True)

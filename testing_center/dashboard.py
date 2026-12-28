@@ -1,4 +1,5 @@
 """Local operator dashboard. No marketplace authority or remote enrollment."""
+
 from base64 import b64encode
 from functools import lru_cache
 
@@ -14,6 +15,7 @@ from django.views.decorators.http import require_http_methods
 
 from .access import locked, operate, record
 from .models import Event, Membership, Ticket
+from .models import Run, Defect
 from .views import local, page
 
 SALT = "md14.founder.v1"
@@ -47,7 +49,9 @@ def overview(request):
     action = request.POST.get("action")
     if action == "enter":
         try:
-            supplied = signing.loads(request.POST.get("token", ""), salt=SALT, max_age=300)
+            supplied = signing.loads(
+                request.POST.get("token", ""), salt=SALT, max_age=300
+            )
         except signing.BadSignature:
             supplied = None
         if supplied != identity(gate):
@@ -76,19 +80,35 @@ def overview(request):
             request.session.flush()
         else:
             alias = request.POST.get("alias")
-            member = Membership.objects.filter(tester__alias=alias).select_related("tester").first()
-            if not member or str(member.tester.generation) != request.POST.get("version"):
+            member = (
+                Membership.objects.filter(tester__alias=alias)
+                .select_related("tester")
+                .first()
+            )
+            if not member or str(member.tester.generation) != request.POST.get(
+                "version"
+            ):
                 raise Http404
             operate(action, alias)
         return redirect(URL)
     members = Membership.objects.select_related("tester").order_by("tester__alias")
     role = request.GET.get("role", "")
     filtered = members.filter(role=role) if role in Membership.Role.values else members
-    return page(request, "founder", gate=gate, total=members.count(),
-                enrolled=members.filter(joined__isnull=False, tester__active=True).count(),
-                suspended=members.filter(tester__active=False).count(),
-                pending=Ticket.objects.filter(epoch=gate.generation, used=None, revoked=None,
-                                              expires__gt=now()).count(),
-                members=Paginator(filtered, 10).get_page(request.GET.get("p")),
-                roles=Membership.Role.choices, role=role if role in Membership.Role.values else "",
-                events=Event.objects.order_by("-pk")[:10], banner=banner())
+    return page(
+        request,
+        "founder",
+        gate=gate,
+        run_count=Run.objects.count(),
+        defect_count=Defect.objects.exclude(state="closed").count(),
+        total=members.count(),
+        enrolled=members.filter(joined__isnull=False, tester__active=True).count(),
+        suspended=members.filter(tester__active=False).count(),
+        pending=Ticket.objects.filter(
+            epoch=gate.generation, used=None, revoked=None, expires__gt=now()
+        ).count(),
+        members=Paginator(filtered, 10).get_page(request.GET.get("p")),
+        roles=Membership.Role.choices,
+        role=role if role in Membership.Role.values else "",
+        events=Event.objects.order_by("-pk")[:10],
+        banner=banner(),
+    )

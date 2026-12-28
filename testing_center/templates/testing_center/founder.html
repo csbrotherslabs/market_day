@@ -33,7 +33,7 @@ details{margin-top:14px}summary{font-weight:650;cursor:pointer;padding:10px 0}
 @media(max-width:850px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr;gap:10px}section,article,.hero{padding:16px}nav{order:3;width:100%;gap:1px}nav a{padding:8px}header strong{font-size:1rem}.hero{background-position:left;box-shadow:inset 0 0 0 200px #002b2366}.hero h2{font-size:1.5rem;text-shadow:0 1px 4px #032}.row form{gap:6px}button{padding:10px}}
 </style>
 <header><strong>Market Day · Testing Center</strong>
-{% if not closed %}<nav><a href="#overview">Overview</a><a href="#testers">Testers</a><a href="#activity">Activity</a></nav>{% endif %}
+{% if not closed %}<nav><a href="#overview">Overview</a><a href="#testers">Testers</a><a href="/uat/review/">Campaigns</a><a href="#activity">Activity</a></nav>{% endif %}
 <em>Local sandbox</em></header>
 <main id="overview">
 {% if closed %}
@@ -75,7 +75,7 @@ if(token){
 <p>Revoking ends the current session and invalidates invitations. Suspension also blocks new invitations.</p></details>
 </section>
 <section><h2>Needs attention</h2><div class="row">Pillow release check <em>Required</em></div><div class="row">Target PostGIS check <em>Required</em></div>
-<p>15 founder scenarios planned. Run results and defects will appear after collection begins.</p>
+<p>{{ run_count }} test runs · {{ defect_count }} open defects. Tester outcomes require founder review.</p><p><a href="/uat/review/">Review campaigns</a></p>
 {% if gate.opened %}<form method="post" action="/uat/founder/" data-alias="all testers">{% csrf_token %}<button class="warn" name="action" value="stop">Stop local testing</button></form>{% endif %}
 </section></div>
 <section id="activity"><div class="row"><h2>Recent activity</h2><a href="/uat/founder/#activity">Refresh</a></div>

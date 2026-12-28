@@ -1,0 +1,60 @@
+{% extends "testing_center/shell.html" %}
+{% block nav %}<nav><a href="/uat/founder/">Overview</a><a href="#runs">Runs</a><a href="#defects">Defects</a><a href="#results">Results</a></nav>{% endblock %}
+{% block main %}
+<div class="row"><h1>Campaigns</h1>
+{% if campaign %}<div class="buttons"><button id="print">Print / PDF</button><a class="btn" href="?c={{ campaign.pk }}&amp;xlsx=1">Excel ↓</a></div>{% endif %}</div>
+<div class="grid noprint"><section><h2>Campaign library</h2>
+<form method="get"><label>Select campaign<select name="c">{% for item in campaigns %}<option value="{{ item.pk }}" {% if item == campaign %}selected{% endif %}>{{ item.name }}{% if item.archived %} · archived{% endif %}</option>{% endfor %}</select></label><button>View</button></form>
+<details {% if not campaign %}open{% endif %}><summary>Create campaign</summary><form method="post">{% csrf_token %}<label>Name<input required maxlength="72" name="name" placeholder="Makola · Round 1"></label><button name="action" value="create" class="primary">Create campaign</button></form></details>
+</section>
+<section>{% if campaign and not campaign.archived %}
+<h2>Assign a scenario</h2>
+<form method="get"><input type="hidden" name="c" value="{{ campaign.pk }}"><label>Scenario<select name="code">{% for k,s in scripts.items %}<option value="{{ k }}" {% if k == code %}selected{% endif %}>{{ k }} · {{ s.title }}</option>{% endfor %}</select></label><button>Load roles</button></form>
+<form method="post">{% csrf_token %}<input type="hidden" name="campaign" value="{{ campaign.pk }}"><input type="hidden" name="code" value="{{ code }}">
+<p>Choose a distinct tester for each seat. Issue missing invitations from the local terminal.</p>
+{% for seat,people in choices %}<label>{{ seat|capfirst }}<select required name="{{ seat }}"><option value="">Select tester</option>{% for person in people %}<option value="{{ person.pk }}">{{ person.tester.alias }}</option>{% endfor %}</select></label>{% endfor %}
+<button class="primary" name="action" value="assign">Assign {{ code }}</button></form>
+{% else %}<h2>15 guided scenarios</h2><p>Create or select an active campaign to assign testers. Sandbox results require separate founder acceptance.</p>{% endif %}</section></div>
+{% if campaign %}
+<h2 id="runs">{{ campaign.name }} {% if campaign.archived %}· Archived{% endif %}</h2>
+<p>Mock rehearsals · Tester observations do not authorize release.</p>
+<div class="cards"><article><b class="big">{{ runs|length }}</b>Test runs</article><article><b class="big">{{ complete }}</b>Completed</article><article><b class="big">{{ unresolved }}</b>Open defects</article><article><b class="big">{{ average|floatformat:1|default:"—" }}</b>Ease out of 5</article></div>
+<section><h2>Participation</h2><small>Attempts include retests. Elapsed time includes waiting for handoffs and reviews.</small>
+{% if duration != None %}<p>Average completed run · {{ duration }} minutes</p>{% endif %}
+{% for entry in by_tester %}<div class="row line"><div><b>{{ entry.assignment__member__tester__alias }} · {{ entry.assignment__role }}</b><small>{{ entry.device }}</small></div>
+<div>{{ entry.passed }} passed · {{ entry.failed }} failed · {{ entry.blocked }} blocked</div></div>{% empty %}<p>Waiting for results.</p>{% endfor %}</section>
+<section><h2>Run progress</h2>{% for run in runs %}<div class="line"><div class="row"><b>#{{ run.pk }} · {{ run.code }} · {{ run.script.title }}</b><em>{{ run.state }} · {{ run.progress }}%</em></div>
+<progress max="7" value="{{ run.position }}" aria-label="Steps complete"></progress>
+{% for task in run.team.all %}<span class="tag">{% if task.seat == run.step.seat %}→ {% endif %}{{ task.seat }} · {{ task.member.tester.alias }}</span> {% endfor %}
+<small>Build {{ run.build|slice:":8" }} · {{ run.updated|date:"d M H:i" }} GMT</small>{{ run.feedback }}</div>{% empty %}<p>Assign a scenario above to start.</p>{% endfor %}
+{% if not campaign.archived and complete == runs|length and complete %}<form method="post">{% csrf_token %}<input type="hidden" name="campaign" value="{{ campaign.pk }}"><button name="action" value="archive">Archive completed campaign</button></form>{% endif %}</section>
+<h2 id="defects">Defect review</h2>
+{% for issue in issues %}
+<article><div class="row"><b>DEF-{{ issue.pk }} · {{ issue.run.code }} · {{ issue.initial.step.action }}</b><em>{{ issue.severity }} · {{ issue.state }}</em></div>
+<div class="grid"><div>{% with o=issue.initial %}<small>{{ o.device }} · Run #{{ o.run_id }} · {{ o.created|date:"d M H:i" }} GMT</small>
+<div class="box"><b>Expected</b><br>{{ o.step.expected }}</div><b>Observed</b><p class="note">{{ o.note }}</p>{% include "testing_center/image.html" %}{% endwith %}
+<h3>Activity</h3>{% for change in issue.history.all %}<div class="line"><b>{{ change.state }} · {{ change.actor }}</b><small>{{ change.created|date:"d M H:i" }} GMT</small>{{ change.comment }}</div>{% endfor %}</div>
+<div><b>Owner · {{ issue.owner|default:"Unassigned" }}</b>
+{% if issue.state != 'closed' and issue.state != 'retest' %}
+<form method="post">{% csrf_token %}<input type="hidden" name="campaign" value="{{ campaign.pk }}"><input type="hidden" name="version" value="{{ issue.run.version }}"><input type="hidden" name="issue" value="{{ issue.pk }}">
+{% if issue.state != "verified" %}<label>Owner alias<input maxlength="32" name="owner" value="{{ issue.owner }}"></label><label>Severity<select name="severity">{% for s in "0123" %}<option {% if issue.severity.1 == s %}selected{% endif %}>P{{ s }}</option>{% endfor %}</select></label>{% endif %}
+<label>Review note or fix reference<textarea name="comment" maxlength="600" required></textarea></label>
+<div class="buttons">{% if issue.state != "verified" %}<button name="action" value="triage">Assign owner</button>{% else %}<button name="action" value="close" class="primary">Accept retest &amp; close</button>{% endif %}
+{% if issue.state == "assigned" or issue.state == "verified" %}<button class="primary" name="action" value="retest">Request retest</button>{% endif %}</div></form>
+{% endif %}</div></div></article>
+{% empty %}<p>No defects reported.</p>{% endfor %}
+<section id="results"><h2>Step results</h2>
+{% for o in observations %}<div class="line"><div class="row"><b>#{{ o.run_id }} · {{ o.step.action }} · {{ o.assignment.member.tester.alias }}</b><span class="tag">{{ o.result }}</span></div><small>{{ o.created|date:"d M H:i" }} GMT · {{ o.device }}</small>
+<p>{{ o.response }}</p><p class="note">{{ o.note }}</p>{% include "testing_center/image.html" %}
+{% if o.image and not o.image.removed %}<form method="post" class="purge">{% csrf_token %}<input type="hidden" name="campaign" value="{{ campaign.pk }}"><input type="hidden" name="image" value="{{ o.image.pk }}"><button name="action" value="purge" class="danger">Remove screenshot</button></form>{% endif %}</div>{% empty %}<p>Waiting for the first observation.</p>{% endfor %}</section>
+<script nonce="{{ nonce }}">
+const selects=document.querySelectorAll("form select[required]");
+function uniqueSeats(){
+ const ids=Array.from(selects,s=>s.value).filter(Boolean);
+ for(const seat of selects)seat.setCustomValidity(seat.value&&ids.filter(id=>id===seat.value).length>1?"Assign independent testers.":"");
+}
+for(const seat of selects)seat.onchange=uniqueSeats;
+document.querySelector('#print').onclick=()=>window.print();
+for(const form of document.querySelectorAll('.purge'))form.onsubmit=()=>confirm('Permanently remove this screenshot? The observation remains.');
+</script>
+{% endif %}{% endblock %}

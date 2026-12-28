@@ -775,3 +775,21 @@ PostgreSQL testing_center.acceptance 15/15, launcher 5/5. Chromium passed
 operator login, suspension, stop and layout widths 1440/390/320. Darkened
 mobile overlay after inspection. Synthetic only, no external access, merge or
 full CI. Pillow and target PostGIS remain gates. Next A.4 tester workspace.
+
+## MD14 A.4–A.9 · Consolidated Testing Center
+
+Branch feature/md14-batch-a-collaborative-testing-center from 79da470.
+[Campaign operator guide](../architecture/MD14_UAT.md). Added tester queues,
+15 seven-step scripts, private annotated evidence, simulated providers, scoped
+handoffs and campaign reporting with defect/retest history. UAT migrations
+0004–0005. No live provider, remote enrollments, production or dev changes.
+
+Disposable local PostgreSQL 16, admission closed before cloning. 23/23 across
+testing_center.acceptance and testing_center.batch_tests, including all 105
+steps, scoped uploads, role separation, stale writes, OTP retry and workbook
+checks. Launcher 5/5 and pip check passed. Chromium at 1440, 390 and 320 px
+verified assignment, autosave, screenshot, defect, retest and mock OTP flows.
+Browser session ended with local gate stopped. No external testers or actual
+marketplace transactions. A.10 retains full CI, manual review, prior A.2 gaps,
+physical device coverage and independent operational gates. Pillow and target
+PostGIS remain release blockers. No merge.

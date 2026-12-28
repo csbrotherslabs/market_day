@@ -134,3 +134,69 @@ Use the role filter, review recent activity and manage individual tester access.
 Invitations, tester assignment and opening the gate remain operator commands.
 The dashboard shares the trusted local operator model. Keep forwarding off.
 No automated test result constitutes founder sign-off.
+
+## A.4–A.9 · Campaign rehearsals
+
+Only the UAT settings install these tables and URLs. On the next local upgrade
+stop both foreground processes, retain keys and volumes, pull the feature branch,
+then use the activated Python 3.12 environment.
+
+    python -m pip install -r requirements-uat.txt
+    python -m pip check
+    python uat.py check
+    python uat.py migrate
+
+Restart web and worker as above. Verify and issue a private founder link. The
+additional openpyxl package enables XLSX export. No production dependency changes.
+Migrations 0004 and 0005 add the rehearsal tables and PostgreSQL append-only
+guards on observations and review history. Preserve historical databases.
+
+### One consolidated exercise for A.10
+
+1. Use separate local browser profiles per participant. Issue links only for
+   synthetic aliases. Keep operator links, codes, alias lists and exports private.
+   No tunnel, live callbacks, real contact information, GPS or actual purchases.
+2. From the founder overview choose Campaigns and create a named round. Choose a
+   scenario, load its roles, select a different eligible tester for each seat and
+   assign. T08 requires seller, errand, buyer and QA. T11 requires two drivers
+   and T13 requires three finance testers. Missing role options require local
+   invitations. Suspended or reassigned participants cannot act. Restore their
+   original test role and issue fresh links before resuming their seat.
+3. A tester opens My tests, resumes the active step and compares the scripted
+   sandbox interaction with the expected result. The expandable timeline gives
+   instructions for the entire run. The 15 scripts contain 105 guided steps.
+   The simulator exercises rehearsal state only. T01 codes belong exclusively
+   to the mock inbox. These are not real authentication credentials. Maps are
+   schematics. Payment and Lumi results are deterministic fixtures. Run the
+   independent marketplace integration suite before any release decision.
+4. Notes autosave while the page is open. Check the saved indicator before
+   leaving. Media attaches only at submission. When a participant finishes a
+   step, the next seat becomes eligible. Active pages check for changes every
+   15 seconds and offer a refresh. Roles share workflow status and the T08
+   decision, not one another's private screenshots or notes.
+5. To exercise evidence, select or paste a synthetic screenshot. Drag to crop,
+   redact, circle or draw an arrow. Verify the final pixels before checking the
+   review box. The browser converts images to opaque RGB. The server accepts
+   only a bounded plane (1,048,576 pixels, 1600 per dimension) and writes a new
+   PNG outside the checkout without decoding uploaded PNG/JPEG or using Pillow.
+   One screenshot per observation, 512 MiB aggregate storage budget. Screenshots
+   are accessible only to the original tester in that role and the founder.
+   At campaign close remove private evidence from Step results after checking
+   incident holds. Backups and downloaded exports require separate retention
+   review. No automated expiry policy or external uploads are enabled.
+6. Failed and blocked steps need an observation. A critical issue requires the
+   operator to stop local testing immediately. The founder assigns an owner
+   alias and severity, records the fix and requests a retest. The same tester
+   receives the step. Failure reopens it. The founder must accept a passing
+   retest before the next step unlocks. Owner labels grant no permissions.
+7. Record the final ease rating and feedback. Review durations (including wait
+   time), outcomes by tester, device and role, and unresolved issues. Print / PDF
+   uses the browser print dialog. XLSX includes runs, results and defects without
+   screenshots or login links. Archive only completed runs as a campaign.
+   Stop local access after the exercise. No state grants founder sign-off.
+
+### Focused checks
+
+Use A.2's disposable database process with admission closed and both test labels
+testing_center.acceptance and testing_center.batch_tests. Never run against the
+operator's working database. Standard project CI and manual review remain A.10.

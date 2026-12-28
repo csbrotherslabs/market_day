@@ -1,0 +1,75 @@
+{% extends "testing_center/shell.html" %}
+{% block nav %}<nav><a href="/uat/session/">My tests</a><a href="/uat/session/#handoffs">Handoffs</a><a href="/uat/session/#reports">My reports</a>{% if active %}<a href="#inbox">Mock inbox</a>{% endif %}</nav>
+<form method="post" action="/uat/leave/">{% csrf_token %}<button>Sign out</button></form>{% endblock %}
+{% block main %}
+<div class="row"><b>Welcome, {{ member.tester.alias }}</b><span class="tag">{{ member.get_role_display }} · Makola Market</span></div>
+<p id="refresh" hidden role="status"><a class="btn" href="/uat/session/">Assignments changed · Refresh</a></p>
+{% if not run %}
+<h1>My tests</h1>
+<div class="hero">{% with next=runs.0 %}{% if next.available %}YOUR TURN · {{ next.campaign }}<h2>{{ next.code }} · {{ next.script.title }}</h2>
+Step {{ next.position|add:"1" }} of 7 · {{ next.state }}<div class="buttons"><a class="btn" href="/uat/work/{{ next.pk }}/">Resume test →</a></div>
+{% else %}<h2>You're up to date</h2>No steps are waiting for you. New handoffs will appear here.{% endif %}{% endwith %}</div>
+<h2 id="handoffs">Assignments &amp; handoffs</h2>
+<div class="cards">{% for item in runs %}<article><small>{{ item.campaign }} · #{{ item.pk }}</small><h3>{{ item.code }} · {{ item.script.title }}</h3>
+<progress aria-label="Steps complete" max="7" value="{{ item.position }}"></progress>
+<div class="row">{{ item.progress }}% {% if item.available %}<em>Your turn · {{ item.state }}</em>{% elif item.state == "ready" %}<span class="tag">Waiting for {{ item.step.seat }}</span>{% else %}<span class="tag">{{ item.state }}</span>{% endif %}</div>
+<div class="buttons"><a class="btn" href="/uat/work/{{ item.pk }}/">View run →</a></div></article>{% empty %}<p>Ask the operator to assign your tester alias to a campaign.</p>{% endfor %}</div>
+<section id="reports"><h2>My reports</h2>{% for o in reports %}<div class="line"><a href="/uat/work/{{ o.run.pk }}/">{{ o.run.code }} · #{{ o.run.pk }} · {{ o.result }}</a><p class="note">{{ o.note }}</p>{% include "testing_center/image.html" %}</div>{% empty %}<p>No issues reported.</p>{% endfor %}</section>
+{% else %}
+<h1>{{ run.code }} · {{ run.script.title }}</h1><p>{{ run.campaign }} · Run #{{ run.pk }} · Mock rehearsal only</p>
+<progress aria-label="Steps complete" max="7" value="{{ run.position }}"></progress>
+<div class="grid"><section>
+{% if active %}
+<div class="row"><span class="tag">Step {{ run.position|add:"1" }} of 7 · {{ run.step.seat }}</span><a href="#report">Report issue</a></div>
+<h2>{{ run.step.instruction }}</h2>
+<div class="box"><b>Expected result</b><br>{{ run.step.expected }}</div>
+{% if run.state == "retest" %}<em>Retest requested</em><p>{{ issue.history.last.comment }}</p>{% endif %}
+<div id="inbox"><h3>{{ run.script.channel }} · Mock inbox</h3>
+<small>Scripted fixture • No external messages, payments or marketplace changes.</small>
+{% if run.script.channel == "Map" %}<div class="map"><b>Makola Market</b><i></i><b>{{ run.simulation.map|default:"Choose a pin" }}</b></div><small>Simulated route · not to scale</small>{% endif %}
+{% if run.code == "T08" %}<div class="box">Roma tomatoes → Round tomatoes<br>2 kg · Same price · GH₵40.00</div>{% endif %}
+{% if pin %}<p>{{ run.simulation.channel }} · Private test code <b>{{ pin }}</b></p>{% endif %}
+{% if run.simulation.notice %}<p>{{ run.simulation.notice }}</p>{% endif %}
+{% if invalid %}<em role="alert">Code mismatch. Check your mock inbox.</em>{% endif %}
+{% if run.simulation.response %}<div class="box" role="status">{{ run.simulation.response }}</div>
+{% else %}<form method="post" id="exercise">{% csrf_token %}<input type="hidden" name="version" value="{{ run.version }}"><input type="hidden" name="action" value="exercise">
+{% if run.step.action == "Verify WhatsApp" or run.step.action == "Verify SMS" %}<label>Mock code<input required type="text" name="pin" inputmode="numeric" pattern="[0-9]{6}" autocomplete="off"></label>{% endif %}
+<div class="buttons">{% if run.step.action == "Decide swap" %}<button name="choice" value="Decline" class="danger">Decline</button><button class="primary" name="choice" value="Approve">Approve swap</button>{% else %}<button class="primary">{{ run.step.action }}</button>{% endif %}</div></form>{% endif %}</div>
+<form id="report" method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="version" value="{{ run.version }}">
+<label>What happened?<textarea name="note" maxlength="1200" rows="3" placeholder="Describe the result and steps to reproduce. No codes or personal data.">{{ run.draft }}</textarea></label>
+<small id="saved" role="status">Notes autosave. Attach the screenshot after running the mock action.</small>
+<details id="proof"><summary>Attach private screenshot</summary>
+{% include "testing_center/capture.html" %}</details>
+<details open><summary>Issue severity</summary><select aria-label="Severity" name="severity"><option value="P2">P2 · Usability</option><option value="P1">P1 · Blocks this step</option><option value="P0">P0 · Critical</option><option value="P3">P3 · Cosmetic</option></select></details>
+{% if run.position == 6 %}<label>How easy was this test?<select name="rating"><option value="">Rate before passing</option>{% for n in "54321" %}<option>{{ n }}</option>{% endfor %}</select></label><label>Suggestions<textarea maxlength="600" name="feedback"></textarea></label>{% endif %}
+<div class="buttons">{% if run.simulation.response %}<button class="primary" name="action" value="passed">Passed</button>{% endif %}
+<button class="danger" name="action" value="failed">Failed</button><button name="action" value="blocked">Blocked</button></div>
+<small>Failed and blocked steps require a note and pause the run for review. Report critical issues to the operator immediately.</small></form>
+{% else %}<h2>{% if run.state == "completed" %}Run completed{% elif run.state == "held" %}Waiting for founder review{% else %}Waiting for {{ run.step.seat }}{% endif %}</h2>
+<p>Only the assigned participant can act. Return to My tests for your next task.</p>
+{% if issue %}<em>Issue #{{ issue.pk }} · {{ issue.state }}</em>{% endif %}
+{% endif %}
+</section><section><h2>Handoff progress</h2><p>Expand any step to preview its expected result.</p>
+{% for s in run.script.steps %}<details class="line" {% if run.position == forloop.counter0 %}open{% endif %}>
+<summary>{% if forloop.counter0 < run.position %}✓{% elif forloop.counter0 == run.position %}→{% else %}{{ forloop.counter }}{% endif %} {{ s.action }} · {{ s.seat }}</summary>{{ s.instruction }}<p>{{ s.expected }}</p></details>{% endfor %}
+{% if run.simulation.swap %}<div class="box">Buyer decision · {{ run.simulation.swap }}</div>{% endif %}
+</section></div>
+<section><h2>My observations</h2>{% for o in history %}<div class="line">{{ o.step.action }} · {{ o.result }}<p class="note">{{ o.note }}</p>{% include "testing_center/image.html" %}</div>{% empty %}No saved results.{% endfor %}</section>
+{% endif %}
+<script nonce="{{ nonce }}">
+let previous;
+async function pulse(){
+ try{
+ const r=await fetch('/uat/work/?pulse=1');
+ if(!r.ok){if(r.status===404) location.replace('/uat/session/');return}
+ const value=JSON.stringify(await r.json());
+ if(previous && previous!==value){
+ const other=JSON.parse(value).filter(([id,rev])=>id!=={{ run.pk|default:"0" }} || !document.querySelector('input[name=version]') || Number(document.querySelector('input[name=version]').value)!==rev);
+ if(other.some(([id,rev])=>!JSON.parse(previous).some(([old,v])=>old===id&&v===rev))||JSON.parse(value).length<JSON.parse(previous).length) document.querySelector('#refresh').hidden=false;
+}
+ previous=value;
+ }catch{}
+}
+pulse();setInterval(pulse,15000);
+</script>
+{% endblock %}
